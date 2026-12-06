@@ -1,12 +1,12 @@
 {
   "name": "knott",
-  "version": "0.3.3",
-  "increment": "03B.1",
-  "baseVersion": "0.3.2",
+  "version": "0.3.4",
+  "increment": "03B.1.1",
+  "baseVersion": "0.3.3",
   "date": "2026-12-06",
   "status": "prototype",
-  "fullArchive": "knott-03B.1-pages-full.tar",
-  "updateArchive": "knott-03B.1-pages-update.tar",
+  "fullArchive": "knott-03B.1.1-fetch-fix-full.tar",
+  "updateArchive": "knott-03B.1.1-fetch-fix-update.tar",
   "changelog": "CHANGELOG.md",
   "updateGuide": "docs/updates.md"
 }

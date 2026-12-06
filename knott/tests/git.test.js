@@ -2,6 +2,71 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GitHubRepository, GitConflictError } from '../core/github.js';
 
+// Browser fetch checks its receiver; arrow-function mocks cannot reproduce it.
+function browserFetchFixture() {
+  const calls = [], original = 'title: Café\n';
+  const initialHead = 'a'.repeat(40), committedHead = 'b'.repeat(40);
+  let head = initialHead;
+  function respond(url, options) {
+    const parsed = new URL(url), path = parsed.pathname.replace('/repos/owner/knott/', '');
+    const body = options.body ? JSON.parse(options.body) : null;
+    calls.push({ path, method: options.method, url });
+    const result = value => ({ ok: true, status: 200, json: async () => value });
+    if (path === 'git/ref/heads/main') return result({ object: { sha: head } });
+    if (path === 'contents/data/strings/games.yaml') return result({ type: 'file', encoding: 'base64', content: Buffer.from(original, 'utf8').toString('base64'), sha: 'blob-one' });
+    if (path === `git/commits/${initialHead}`) return result({ tree: { sha: 'tree-one' } });
+    if (path === 'git/trees') return result({ sha: 'tree-two' });
+    if (path === 'git/commits') return result({ sha: committedHead });
+    if (path === 'git/refs/heads/main') { head = body.sha; return result({ object: { sha: head } }); }
+    if (path === 'actions/workflows/knott-publish.yml/runs') return result({ workflow_runs: [{ id: 23, run_number: 1, run_attempt: 1, head_sha: committedHead, head_branch: 'main', event: 'push', status: 'completed', conclusion: 'success' }] });
+    if (path === 'actions/runs/23/jobs') return result({ jobs: [{ name: 'deploy', status: 'completed', conclusion: 'success' }] });
+    throw new Error(`Unexpected receiver-regression request: ${path}`);
+  }
+  return { calls, original, initialHead, committedHead, respond };
+}
+
+test('default browser fetch keeps the Window receiver for connect, reads, commits and publication', async () => {
+  const previousFetch = globalThis.fetch, f = browserFetchFixture(), receivers = [];
+  globalThis.fetch = async function browserFetch(url, options) {
+    const validReceiver = this === globalThis;
+    receivers.push(validReceiver);
+    if (!validReceiver) throw new TypeError("'fetch' called on an object that does not implement interface Window.");
+    return f.respond(url, options);
+  };
+  try {
+    const git = new GitHubRepository({ owner: 'owner', repo: 'knott', token: 'test-only-token' });
+    assert.equal((await git.connect()).head, f.initialHead);
+    assert.equal((await git.readFile('data/strings/games.yaml')).source, f.original);
+    const receipt = await git.commit([{ path: 'data/strings/games.yaml', base: f.original, source: 'title: Changed\n' }]);
+    assert.equal(receipt.sha, f.committedHead);
+    assert.equal((await git.publication(receipt.sha)).state, 'published');
+    assert.equal(receivers.length, 10);
+    assert.ok(receivers.every(Boolean));
+    assert.deepEqual([...new Set(f.calls.map(call => call.method))].sort(), ['GET', 'PATCH', 'POST']);
+    assert.equal(f.calls.at(-1).path, 'actions/runs/23/jobs');
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('an injected fetcher keeps its own binding and does not fall back to native fetch', async () => {
+  const previousFetch = globalThis.fetch, f = browserFetchFixture(), receiver = { reads: 0 };
+  globalThis.fetch = function unexpectedNativeFetch() { throw new Error('The injected adapter must not call native fetch.'); };
+  async function customFetch(url, options) {
+    assert.equal(this, receiver);
+    this.reads += 1;
+    return f.respond(url, options);
+  }
+  try {
+    const git = new GitHubRepository({ owner: 'owner', repo: 'knott', token: 'test-only-token', fetcher: customFetch.bind(receiver) });
+    assert.equal((await git.connect()).head, f.initialHead);
+    assert.equal((await git.readFile('data/strings/games.yaml')).source, f.original);
+    assert.equal(receiver.reads, 2);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
 function fixture({ race = false, timeoutAfterWrite = false } = {}) {
   const calls = [], files = new Map([['strings/a.yaml', 'title: Café\n'], ['knott.yaml', 'project: Knott\n']]);
   let head = 'head-one';

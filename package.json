@@ -1,9 +1,11 @@
 {
   "name": "knott",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "publish:site": "node knott/publish.mjs",
     "test": "node --test knott/tests/*.test.js"

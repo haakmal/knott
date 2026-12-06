@@ -1,4 +1,12 @@
-# 03B.1 verification
+# 03B.1.1 verification
+
+Tested on Node 24.22.3. The full suite has **100 passing tests**.
+
+The two additional tests cover the actual cause of the reported repository error: an ordinary fetch function that requires its global receiver. The first test failed before the fix with the exact Window-interface message, then passed for connection, reads, commits and publication-status checks after the fix. The second verifies that an explicitly supplied fetcher keeps its own binding.
+
+These are simulated browser-receiver/API tests, not a claim of live browser or authenticated GitHub verification. The previous release checks are retained below.
+
+## 03B.1 verification
 
 Tested on Node 24.22.3. The complete automated suite has **98 passing tests**.
 

@@ -1,5 +1,41 @@
 # Updates
 
+## 03B.1 → 03B.1.1: browser fetch fix
+
+Version **0.3.4** fixes the Window-interface error when connecting a repository. Apply this overlay to **03B.1 / 0.3.3**. The update contains the adapter fix, two regression tests, release metadata and documentation. It does not contain your data, schemas, manifest, themes or workflows. No migration script is needed.
+
+Save/commit local code changes before applying. If you edited the GitHub adapter yourself, merge the single constructor-default change: `fetcher = globalThis.fetch.bind(globalThis)`.
+
+```bash
+git status --short
+git pull --ff-only
+git tag before-knott-03B.1.1
+tar -xf ~/Downloads/knott-03B.1.1-fetch-fix-update.tar
+node --test knott/tests/*.test.js
+git diff --stat
+```
+
+Skip `git pull` if you have no remote. When serving the source, hard-refresh `/knott/` and reconnect. When serving `dist/`, rebuild it first:
+
+```bash
+node knott/publish.mjs --base-url http://localhost:8000/
+```
+
+After checking the changes, publish this code fix through your local Git client:
+
+```bash
+git add knott/core/github.js knott/tests/git.test.js knott/publish.mjs CHANGELOG.md README.md package.json release.json docs/updates.md docs/verification.md
+git commit -m "Fix browser fetch binding in Knott (03B.1.1)"
+git tag v0.3.4
+git push
+git push origin v0.3.4
+```
+
+The existing Pages workflow rebuilds the hosted copy. Wait for deployment, then hard-refresh the hosted `/knott/` and reconnect. A page refresh requires entering the token again because Knott keeps it in page memory. Your saved drafts remain in browser storage.
+
+To roll back a committed patch, `git revert` the patch commit and push the revert. The previous browser connection bug will return with that version.
+
+
 ## 03B → 03B.1
 
 This increment moves the project into `knott/`, `data/`, `fabric/` and `docs/`, adds individual pages and connects publishing to GitHub Actions. Version: **0.3.3**. Apply it to **03B / 0.3.2**.

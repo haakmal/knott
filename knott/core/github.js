@@ -16,7 +16,8 @@ export class GitHubRepository {
   #token;
   #fetcher;
   #busy = false;
-  constructor({ owner, repo, branch = 'main', token, fetcher = globalThis.fetch }) {
+  // Native browser fetch needs its Window/global receiver when called as a stored method.
+  constructor({ owner, repo, branch = 'main', token, fetcher = globalThis.fetch.bind(globalThis) }) {
     if (!/^[a-z0-9_.-]+$/i.test(owner || '') || !/^[a-z0-9_.-]+$/i.test(repo || '') || [owner, repo].some(value => value === '.' || value === '..')) throw new Error('Enter a GitHub owner and repository name.');
     if (!branch || /[\x00-\x20~^:?*\[\\]/.test(branch) || branch.includes('..') || branch.includes('@{') || branch.startsWith('/') || branch.endsWith('/') || branch.endsWith('.') || branch.split('/').some(part => !part || part.startsWith('.') || part.endsWith('.lock'))) throw new Error('Enter a valid branch name.');
     if (typeof token !== 'string' || !token.trim()) throw new Error('A repository access token is needed to connect.');

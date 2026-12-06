@@ -1,5 +1,15 @@
 # Changelog
 
+## 03B.1.1 — Browser fetch fix / 0.3.4 — 2026-12-06
+
+- Fixed repository connection throwing `'fetch' called on an object that does not implement interface Window`. The default native fetch function is now bound to the browser global before the repository adapter stores it.
+- The same corrected request path covers connecting, reading repository files, committing and checking publishing status. Explicitly supplied fetch functions retain their own binding.
+- Added a regression that reproduces the exact failure with a strict browser-style fetch receiver and covers the subsequent read, commit and publication calls. A second regression verifies a custom fetcher is preserved.
+- No collection, schema, manifest, theme, workflow or token-storage changes. This is a direct overlay for 03B.1 / 0.3.3; no migration installer is needed.
+
+Validation: the new receiver regression failed before the fix and passes afterwards. Full automated suite: 100 passing tests. Live authenticated GitHub and real-browser verification remain outstanding.
+
+
 ## 03B.1 — Pages and publishing / 0.3.3 — 2026-12-06
 
 - Consolidated the project into `knott/`, `data/`, `fabric/` and `docs/`; the workbench opens at `/knott/`.
