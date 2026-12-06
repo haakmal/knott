@@ -2,7 +2,7 @@
 
 A small Git-based CMS with an optional static publisher.
 
-**Prototype 03B.3 · 0.3.7**
+**Prototype 03B.3.1 · 0.3.8**
 
 Edit YAML in the browser and publish clean HTML URLs. Ordinary HTML, CSS and JavaScript; no framework, database or package installation.
 

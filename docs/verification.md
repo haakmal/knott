@@ -1,4 +1,14 @@
-# 03B.3 verification
+# 03B.3.1 verification
+
+Tested on Node 24.22.3. The complete suite has **160 passing tests**, including 32 workbench controller cases. Existing cases now also check the visible view label, selected icon and accessible name after switching views, changing strings and filtering to no matches. Appearance assertions cover current-mode sun/moon icons and the action label; publishing assertions cover cloud versus branch icons.
+
+The SVG assets parse and their local CSS mask paths resolve. The control icons were rasterised using their alpha masks and inspected at 14, 28 and 48 pixels against light and dark backgrounds. The new sun has separate rays and is distinct from the Appearance gear. Attribution and licenses accompany the added assets.
+
+The overlay is applied to the delivered 03B.3 source and compared with the complete release. Data, schemas, manifest, saved weaves, frontend files and core API retain their exact bytes. The updated project builds successfully, including the new icon files and the labelled view control.
+
+The asset inspection is not a browser-rendering test. This environment has no working browser binary, so complete layout and browser interaction still need checking normally. No live authenticated GitHub write or deployment was performed here.
+
+## 03B.3 verification
 
 Tested on Node 24.22.3. The full suite has **160 passing tests**. This increment adds 27 checks across the workbench, menu positioning, data/routing, frontend rendering and publisher.
 

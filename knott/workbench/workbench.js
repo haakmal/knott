@@ -45,6 +45,7 @@ function updateStatus() {
   const status = knott.status(), count = status.dirtyCount;
   $('change-count').textContent = count;
   $('commit-label').textContent = publishingEnabled() ? 'Publish' : 'Commit';
+  $('commit-icon').dataset.icon = publishingEnabled() ? 'cloud-arrow-up' : 'code-branch';
   $('commit').disabled = !count || uiBusy; $('commit').hidden = !count;
   $('connection-status').textContent = repository ? `${repoSettings.owner}/${repoSettings.repo} · ${repoSettings.branch}` : 'Local drafts';
   $('connection-button').dataset.connected = String(!!repository);
@@ -134,7 +135,14 @@ async function selectString(name, {initial = false} = {}) {
   markNav(); renderRecords(); updateStatus();
   if (bench === 'strings') await openStructure({skipGuard:true});
 }
+function updateViewControl() {
+  const label=view==='table'?'Table':'List';
+  $('view-label').textContent=label;$('view-icon').dataset.icon=view;
+  $('view-options').setAttribute('aria-label',`View options: ${label}`);$('view-options').title=`View options: ${label}`;
+  $('list-view').setAttribute('aria-pressed',String(view==='list'));$('table-view').setAttribute('aria-pressed',String(view==='table'));
+}
 function renderRecords() {
+  updateViewControl();
   if (context !== 'string' || !schema) {
     const root=$('records');root.replaceChildren();
     if(manifest&&!Object.keys(manifest.strings).length){const empty=el('div',null,'empty');empty.append(el('h3','No strings'),button('New string',newString));root.append(empty);}
@@ -143,7 +151,6 @@ function renderRecords() {
   if (bench === 'strings' && editor?.kind === 'schema') { renderFieldList(editor); return; }
   const query = $('search').value.trim().toLowerCase();
   const records = knots.filter(k => [JSON.stringify(k), ...Object.keys(referenceLabels).map(key => fieldValue(k,key))].join(' ').toLowerCase().includes(query));
-  $('list-view').setAttribute('aria-pressed',String(view === 'list')); $('table-view').setAttribute('aria-pressed',String(view === 'table'));
   const root = $('records'); root.replaceChildren();
   if (!records.length) {
     const empty = el('div', null, 'empty'); empty.append(el('h3',query ? 'No matches' : 'No knots'));
@@ -588,19 +595,19 @@ function showCommit() {
   $('detail').append(el('p',repository?`${repoSettings.owner}/${repoSettings.repo} · ${repoSettings.branch}`:'Connect a repository to commit, or export these drafts for local Git.','hint'));
   $('inspector-actions').append(button('Export drafts',exportDrafts),el('span',null,'grow'));
   if(!repository){$('inspector-actions').append(button('Connect repository',safe(openRepository),'primary'));return;}
-  const actionLabel=publishing?'Publish to GitHub':'Commit to GitHub';
+  const actionLabel=publishing?'Publish to GitHub':'Commit to GitHub', actionIcon=publishing?'cloud-arrow-up':'code-branch';
   const commit=button(actionLabel,safe(async()=>{
     if(!message.input.value.trim())throw new Error('Add a commit message.');
     if(publishing&&repository.branch!==(manifest.publishing?.branch || 'main'))throw new Error(`Publishing uses ${manifest.publishing?.branch || 'main'}. Connect to that branch before publishing.`);
     const pending=knott.changes();if(!pending.length)return;
     if(JSON.stringify(pending)!==JSON.stringify(changes))throw new Error('Drafts changed after this review. Open the review again before publishing or committing.');
     await operation(async()=>{
-      commit.disabled=true;commit.textContent='Committing…';
+      commit.disabled=true;commit.replaceChildren(icon(actionIcon),el('span','Committing…'));
       const result=await repository.commit(pending,message.input.value.trim());await knott.acceptChanges(pending);editor=null;dismiss(true);await reloadCollection();
       notify(`Committed ${pending.length} file${pending.length===1?'':'s'} to ${repoSettings.branch}${result?.sha?` · ${result.sha.slice(0,7)}`:''}.`,'success');
       if(publishing)trackPublication(result.sha);
-    }).finally(()=>{commit.disabled=false;commit.textContent=actionLabel;});
-  }),'primary');$('inspector-actions').append(commit);
+    }).finally(()=>{commit.disabled=false;commit.replaceChildren(icon(actionIcon),el('span',actionLabel));});
+  }),'primary',actionIcon);$('inspector-actions').append(commit);
 }
 
 $('save-structure').onclick=safe(saveEditor);

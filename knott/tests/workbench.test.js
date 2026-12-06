@@ -49,7 +49,9 @@ const select=async(id,value)=>{$(id).value=value;await $(id).fire('change');};
 const entryOnlyControl=()=>$('detail').querySelectorAll('input').find(node=>node.name==='entryOnly');
 const setEntryOnly=async value=>{const input=entryOnlyControl();assert.ok(input,'Missing Entry only toggle');input.checked=value;await input.fire('change');};
 const mode=async value=>{await $(value==='strings'?'bench-fields':'bench-knots').fire('click');};
-await test('workspace starts with a string and no forced editor; automatic mode follows system',()=>{assert.equal($('strings').value,'games');assert.equal($('inspector').hidden,true);assert.equal(document.documentElement.dataset.theme,'dark');assert.equal($('commit').hidden,true);theme.change(false);assert.equal(document.documentElement.dataset.theme,'light');});
+const assertView=value=>{const label=value==='table'?'Table':'List';assert.equal($('view-label').textContent,label);assert.equal($('view-icon').dataset.icon,value);assert.equal($('view-options').attributes['aria-label'],`View options: ${label}`);assert.equal($('view-options').title,`View options: ${label}`);assert.equal($(`${value}-view`).attributes['aria-pressed'],'true');};
+const assertTheme=value=>{assert.equal(document.documentElement.dataset.theme,value);assert.equal($('theme-toggle').querySelector('span').dataset.icon,value==='dark'?'moon':'sun');assert.equal($('theme-toggle').ariaLabel,value==='dark'?'Switch to light':'Switch to dark');};
+await test('workspace starts with a string and no forced editor; automatic mode follows system',()=>{assert.equal($('strings').value,'games');assert.equal($('inspector').hidden,true);assertTheme('dark');assert.equal($('commit').hidden,true);assertView('table');theme.change(false);assertTheme('light');});
 await test('strings are labelled collections; Knots, Fields and Presentation act within their context',async()=>{
   assert.equal($('bench'),undefined);
   assert.deepEqual($('strings').children.filter(option=>option.value).map(option=>option.textContent),['Games','Play history']);
@@ -71,6 +73,7 @@ await test('closed inspector displays all schema columns; open inspector uses co
 });
 await test('list presentation preserves labels and complete supporting values',async()=>{
   await $('list-view').fire('click');
+  assertView('list');
   const first=$('records').querySelectorAll('button')[0];
   assert.ok(first.textContent.includes('CategoriesAbstract · Strategy'));
   assert.ok(first.textContent.includes('AvailableYes'));
@@ -78,6 +81,7 @@ await test('list presentation preserves labels and complete supporting values',a
   assert.ok(!$('records').querySelectorAll('button')[0].textContent.includes('AvailableYes'));
   await $('close').fire('click');
   await $('table-view').fire('click');
+  assertView('table');
 });
 await test('every record field has contextual help, including boolean and text areas',async()=>{
   await record('Azul');
@@ -88,7 +92,7 @@ await test('every record field has contextual help, including boolean and text a
   assert.ok(hints.every(h=>h.querySelector('summary').attributes['aria-label'].startsWith('Help:')));
   await $('close').fire('click');
 });
-await test('manual switch overrides system; Automatic can be restored',async()=>{await $('theme-toggle').fire('click');assert.equal(document.documentElement.dataset.theme,'dark');theme.change(false);assert.equal(document.documentElement.dataset.theme,'dark');await $('appearance').fire('click');const mode=$('detail').querySelectorAll('select')[0];mode.value='auto';await mode.fire('change');assert.equal(document.documentElement.dataset.theme,'light');await $('close').fire('click');});
+await test('manual switch overrides system; Automatic can be restored',async()=>{await $('theme-toggle').fire('click');assertTheme('dark');theme.change(false);assertTheme('dark');await $('appearance').fire('click');const mode=$('detail').querySelectorAll('select')[0];mode.value='auto';await mode.fire('change');assertTheme('light');await $('close').fire('click');});
 await test('record edits guard string navigation and Save stages a knot',async()=>{await record('Azul');await edit('notes','Workspace check');confirmAnswer=false;await select('strings','plays');assert.equal($('strings').value,'games');assert.equal($('inspector-title').textContent,'Azul');confirmAnswer=true;await click($('inspector-actions'),'Save');assert.equal((await knott.get('games')).find(g=>g.id==='azul').notes,'Workspace check');assert.equal($('commit').hidden,false);});
 await test('field selection retains schema edits and saves whole schema from selection area',async()=>{await mode('strings');assert.equal($('inspector').hidden,true);await record('Title');await $('new').fire('click');const label=$('detail').querySelectorAll('input')[0];label.value='Studio note';await label.fire('input');await record('Minimum players');await $('close').fire('click');assert.equal($('bench-fields').attributes['aria-pressed'],'true');assert.equal($('inspector').hidden,true);assert.equal($('structure-state').hidden,false);await $('save-structure').fire('click');assert.ok((await knott.schema('games')).fields.some(f=>f.label==='Studio note'));assert.equal($('inspector').hidden,true);assert.equal($('structure-state').hidden,true);});
 await test('new knot can be saved using generated form and Source remains accessible',async()=>{await mode('knots');await $('new').fire('click');await edit('title','Test game');await click($('inspector-actions'),'Save');assert.ok((await knott.get('games')).some(g=>g.title==='Test game'));await $('source-tab').fire('click');assert.match($('detail').querySelector('textarea').value,/Test game/);await $('form-tab').fire('click');assert.ok($('detail').querySelector('form'));});
@@ -148,18 +152,27 @@ await test('mobile width preserves the selected Table or List view and inspector
   const originalWidth=window.innerWidth;window.innerWidth=390;
   try {
     await $('table-view').fire('click');
+    assertView('table');
     const columns=$('records').querySelectorAll('th').length;assert.ok(columns>7);
     assert.equal($('table-view').attributes['aria-pressed'],'true');
     assert.ok($('records').querySelector('table'));assert.equal($('records').querySelector('.record-list'),null);
     await $('list-view').fire('click');
+    assertView('list');
     assert.equal($('list-view').attributes['aria-pressed'],'true');
     assert.equal($('records').querySelector('table'),null);assert.ok($('records').querySelector('.record-list'));
     assert.ok($('records').querySelectorAll('button')[0].textContent.includes('Extra valueanother value'));
+    $('search').value='no matching record for view test';await $('search').fire('input');
+    assert.equal($('records').querySelectorAll('button').length,0);assertView('list');
+    await $('table-view').fire('click');assertView('table');
+    assert.equal($('records').querySelector('table'),null); // No matches still keeps the selected mode visible.
+    await $('list-view').fire('click');await select('strings','plays');assertView('list');
+    assert.ok($('records').querySelector('.record-list'));
+    await select('strings','games');assertView('list');
     await $('table-view').fire('click');await record('Azul');
     assert.equal($('inspector').hidden,false);assert.equal($('records').querySelectorAll('th').length,4);
     await $('close').fire('click');
     assert.equal($('inspector').hidden,true);assert.equal($('records').querySelectorAll('th').length,columns);
-    assert.equal($('table-view').attributes['aria-pressed'],'true');
+    assertView('table');
   } finally { window.innerWidth=originalWidth; }
 });
 await test('publishing settings open without staging and Save deliberately stages configuration',async()=>{
@@ -169,9 +182,11 @@ await test('publishing settings open without staging and Save deliberately stage
   const enabled=$('detail').querySelectorAll('input').find(n=>n.name==='publishing-enabled');
   enabled.checked=false;await enabled.fire('change');
   assert.equal((await knott.config()).publishing.enabled,true);assert.equal($('edit-state').textContent,'Unsaved');
-  await click($('inspector-actions'),'Save');assert.equal((await knott.config()).publishing.enabled,false);assert.equal($('commit-label').textContent,'Commit');
+  await click($('inspector-actions'),'Save');assert.equal((await knott.config()).publishing.enabled,false);assert.equal($('commit-label').textContent,'Commit');assert.equal($('commit-icon').dataset.icon,'code-branch');
   await $('commit').fire('click');assert.equal($('inspector-title').textContent,'Commit changes');
-  await knott.setPublishing({enabled:true});await $('close').fire('click');
+  await $('publishing-settings').fire('click');const restored=$('detail').querySelectorAll('input').find(n=>n.name==='publishing-enabled');
+  restored.checked=true;await restored.fire('change');await click($('inspector-actions'),'Save');
+  assert.equal($('commit-label').textContent,'Publish');assert.equal($('commit-icon').dataset.icon,'cloud-arrow-up');
 });
 await test('a knot retains its stable page slug when its title changes and duplicates get a fresh slug',async()=>{
   await select('strings','games');await record('Test game');
@@ -255,7 +270,9 @@ await test('publishing refuses a different connected branch before any Git mutat
   await $('project-settings').fire('click');
   const inputs=$('detail').querySelectorAll('input');inputs[0].value='owner/knott';inputs[1].value='other';inputs[2].value='private-session-token';
   await click($('inspector-actions'),'Connect repository');
-  await $('commit').fire('click');await click($('inspector-actions'),'Publish to GitHub');
+  await $('commit').fire('click');
+  assert.equal($('inspector-actions').querySelectorAll('button').find(node=>node.textContent==='Publish to GitHub').querySelector('span').dataset.icon,'cloud-arrow-up');
+  await click($('inspector-actions'),'Publish to GitHub');
   assert.match($('toast-message').textContent,/Connect to that branch/);
   assert.ok(calls.every(call=>call.options.method==='GET'));assert.equal(calls.length,1);assert.ok(knott.changes().length);
   assert.ok(![...storage.values()].some(value=>value.includes('private-session-token')));
@@ -266,6 +283,11 @@ await test('publishing refuses a different connected branch before any Git mutat
   await click($('inspector-actions'),'Publish to GitHub');
   assert.match($('toast-message').textContent,/Drafts changed after this review/);
   assert.ok(calls.every(call=>call.options.method==='GET'));assert.equal(calls.length,2);
+  await $('publishing-settings').fire('click');let enabled=$('detail').querySelectorAll('input').find(n=>n.name==='publishing-enabled');
+  enabled.checked=false;await enabled.fire('change');await click($('inspector-actions'),'Save');await $('commit').fire('click');
+  assert.equal($('inspector-actions').querySelectorAll('button').find(node=>node.textContent==='Commit to GitHub').querySelector('span').dataset.icon,'code-branch');
+  await $('publishing-settings').fire('click');enabled=$('detail').querySelectorAll('input').find(n=>n.name==='publishing-enabled');
+  enabled.checked=true;await enabled.fire('change');await click($('inspector-actions'),'Save');
   globalThis.fetch=originalFetch;
 });
 await test('connection indicator tracks successful connection, invalid credentials and disconnection',async()=>{

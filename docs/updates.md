@@ -1,5 +1,38 @@
 # Updates
 
+## 03B.3 → 03B.3.1: clearer controls
+
+Version **0.3.8** gives the view selector a current Table/List label and matching icon, separates Presentation/Appearance/Publishing symbols, replaces the light-mode symbol with a clear sun, and renames Open fabric to Open website in the app. Apply the **update** TAR to **03B.3 / 0.3.7**. The **full** TAR is a fresh starter for an empty folder.
+
+The update contains workbench code and local icon assets, tests, release metadata and guides. It does not contain your data, schemas, manifest, saved weaves or frontend themes. Commit local changes first, and merge the affected workbench files if you customised them.
+
+```bash
+git status --short
+git pull --ff-only
+git tag before-knott-03B.3.1
+tar -xf ~/Downloads/knott-03B.3.1-controls-update.tar
+node --test knott/tests/*.test.js
+git diff --stat
+```
+
+Skip `git pull` if there is no remote. Serve the source with `python3 -m http.server 8000`, then hard-refresh `/knott/`. Check both view choices, light/dark mode and the project menu. If serving `dist/`, rebuild before refreshing:
+
+```bash
+node knott/publish.mjs --base-url http://localhost:8000/
+```
+
+After reviewing the changes:
+
+```bash
+git add knott/index.html knott/workbench knott/tests/workbench.test.js knott/publish.mjs docs/workbench.md docs/updates.md docs/verification.md README.md CHANGELOG.md package.json release.json
+git commit -m "Clarify Knott view labels and action icons (03B.3.1)"
+git tag v0.3.8
+git push
+git push origin v0.3.8
+```
+
+Wait for Pages deployment and hard-refresh the hosted workbench so its new CSS and SVGs load together. Saved browser drafts remain available. To roll back, `git revert` the update commit and push the revert.
+
 ## 03B.2.1 → 03B.3: entry-only knots
 
 Version **0.3.7** adds the Entry only record toggle and anchors String actions beneath its own button. Apply the **update** TAR to **03B.2.1 / 0.3.6**. It includes system code and the shared `fabric/app.js` renderer, tests and guides. It contains no collection YAML, schemas, manifest, saved weaves or theme templates/styles. The **full** TAR is a starter for a separate empty folder.

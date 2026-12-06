@@ -1,5 +1,16 @@
 # Changelog
 
+## 03B.3.1 — Clearer controls / 0.3.8 — 2026-12-06
+
+- Made the view selector show Table or List beside its matching icon. The visible label, accessible name and selection state stay synchronised after view changes, string changes and empty searches.
+- Gave Presentation a sliders icon, Appearance a gear and Publishing a cloud upload icon. Publish actions use the same publishing symbol; Commit and Repository retain their Git branch icon.
+- Replaced the light-mode sun silhouette with a circular disc and separate rays. Dark mode retains its moon, and the theme button continues to describe its action accessibly.
+- Renamed Open fabric to Open website in the project menu, retaining the external-link icon. The documented fabric concept and actual project paths remain intact.
+- Bundled the added icons locally with source attribution and licenses. No icon runtime, font or network dependency was introduced.
+- Updated the workbench and update guides. This is an overlay for 03B.3 / 0.3.7 and requires no data or configuration migration.
+
+Validation: 160 automated tests pass with expanded controller assertions for the view label/icon, current appearance and Publish/Commit state. The icons were rendered and inspected at 14, 28 and 48 pixels in light and dark colours; this is an asset check, not a live-browser layout test. Release archives and the generated site were checked separately.
+
 ## 03B.3 — Entry-only knots / 0.3.7 — 2026-12-06
 
 - Anchored String actions beneath its own button. The popup shifts only when needed to stay within the viewport, and recalculates after resizing or wrapping.

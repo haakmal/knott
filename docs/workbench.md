@@ -1,10 +1,10 @@
 # Workbench
 
-**Prototype 03B.3 · 0.3.7**
+**Prototype 03B.3.1 · 0.3.8**
 
 Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. The contextual **Presentation** button controls the selected string's display.
 
-Select a record to open the right editor; close it for the full-width table. The view menu switches Table/List. Table keeps its columns on small screens and scrolls horizontally within the data pane; List wraps the same values into labelled rows. You can also focus the table region and scroll with the arrow keys. Question icons open hints.
+Select a record to open the right editor; close it for the full-width table. The view control shows the current **Table** or **List** label and matching icon; open it to switch. Table keeps its columns on small screens and scrolls horizontally within the data pane; List wraps the same values into labelled rows. You can also focus the table region and scroll with the arrow keys. Presentation uses a separate sliders icon. Question icons open hints.
 
 ## Knots and fields
 
@@ -51,10 +51,12 @@ Restore the manifest entry through Git or a manual edit using the original data/
 
 One notification at the bottom centre stays visible for ten seconds of active countdown time. Hovering over it or focusing a control inside pauses the remaining time. The border shows the countdown; the **×** button dismisses it immediately. Brighter green and red accents mark success/error borders and connection state. The interface otherwise retains its monochrome appearance.
 
-**Appearance** offers Automatic/Light/Dark and spacing density; the header button switches light/dark.
+**Appearance**, marked with a gear, offers Automatic/Light/Dark and spacing density. The header button shows a sun in light mode and a moon in dark mode; its accessible name describes the switch it will make.
 
 ## Project menu
 
 **Repository** connects GitHub and exports/discards drafts. **Publishing** selects branch, theme, homepage string and pages. Disabling a string's Pages keeps its list labels as plain text, including in source previews. Save, then review **Publish**; data-only setups use **Commit**.
+
+Publishing and Publish use the cloud upload icon; Commit and Repository use the Git branch. **Open website** opens the site homepage using the external-link icon.
 
 **Check publishing** checks the matching commit's deployment and links to GitHub if status is unavailable. See [Publishing](publishing.md). Weave functions remain usable while the Loom UI is deferred.
