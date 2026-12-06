@@ -14,14 +14,7 @@
     <h1 id="title"><!--knott:title-->Knott<!--/knott:title--></h1>
     <link rel="stylesheet" href="../../../fabric/weaves/style.css">
 <section class="knott-weave" data-knott-weave="available-game-picker"></section>
-<script type="module">
-  import { createKnott } from "../../../knott/core/knott.js";
-  import { mountWeaves } from "../../../fabric/weaves/runtime.js";
-
-  // Load the published configuration and data, without browser drafts.
-  const knott = createKnott({ storage: null });
-  await mountWeaves(document, { knott });
-</script>
+<script type="module" src="../../../fabric/weaves/embed.js"></script>
     <!--knott:content-->
     <p id="status" role="status">Loading…</p>
     <div id="knots"></div>
