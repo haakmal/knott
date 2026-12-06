@@ -1,6 +1,7 @@
 import { knott } from '../core/knott.js';
 import { parse, stringify } from '../core/yaml.js';
 import { GitHubRepository } from '../core/github.js';
+import { createRepositorySession } from '../core/repository-session.js';
 import { monitorPublication } from '../core/publishing.js';
 import { assertSchema } from '../core/validation.js';
 import { el, button, display, download, tarFiles, icon, helpHint } from './dom.js';
@@ -17,8 +18,12 @@ let uiBusy = false, bench = 'knots';
 let publication = null, publicationMonitor = null;
 let activeWorkspace = 'workbench', loom = null, loomMount = null, workspaceRequest = 0;
 let projectEditor = null, projectReturnFocus = null, pendingProjectFocus = null;
+let connectionAttempt = 0, connecting = false;
 const workspaceFocus = { workbench: null, loom: null };
-const publicationKey = `knott:publication:${new URL('../../', import.meta.url).href}`;
+const projectRoot = new URL('../../', import.meta.url).href;
+const publicationKey = `knott:publication:${projectRoot}`;
+const repositorySettingsKey = `knott:repository:${projectRoot}`;
+const repositorySession = createRepositorySession({ project: projectRoot });
 const publishingEnabled = () => manifest?.publishing?.enabled === true;
 const safe = action => (...args) => Promise.resolve().then(() => action(...args)).catch(showError);
 const titleOf = record => display(record[schema?.presentation?.primary || schema?.fields?.[0]?.name || 'id'] ?? record.id);
@@ -44,8 +49,11 @@ async function operation(action) {
   }
 }
 function showError(error) {
-  const message = error?.message || String(error);
-  if(error?.status===401){publicationMonitor?.stop();repository?.disconnect();repository=null;updateStatus();if(projectEditor?.kind==='commit')showCommit();}
+  let message = error?.message || String(error);
+  if(error?.status===401&&!error.connectionHandled){
+    const warning=disconnectRepository();if(warning)message+=` ${warning}`;
+    if(projectEditor?.kind==='commit')showCommit({reviewState:projectEditor.reviewState});
+  }
   notify(message, 'error');
 }
 function updateStatus() {
@@ -56,12 +64,13 @@ function updateStatus() {
   $('commit').disabled = !count || uiBusy; $('commit').hidden = !count;
   $('connection-status').textContent = repository ? `${repoSettings.owner}/${repoSettings.repo} · ${repoSettings.branch}` : 'Local drafts';
   $('connection-button').dataset.connected = String(!!repository);
-  $('connection-label').textContent = repository ? 'Connected' : 'Local';
+  $('connection-label').textContent = repository ? 'Connected' : connecting ? 'Connecting…' : 'Local';
   $('connection-button').title = repository ? `Connected to ${repoSettings.owner}/${repoSettings.repo} · ${repoSettings.branch}` : 'Connect a repository';
   if(projectEditor?.kind==='repository') {
-    if(projectEditor.connectionNode)projectEditor.connectionNode.textContent=repository?'Connected':'Not connected';
-    if(projectEditor.connectAction)projectEditor.connectAction.textContent=repository?'Reconnect':'Connect repository';
-    if(projectEditor.disconnectAction)projectEditor.disconnectAction.hidden=!repository;
+    if(projectEditor.connectionNode)projectEditor.connectionNode.textContent=repository?'Connected':connecting?'Connecting…':'Not connected';
+    if(projectEditor.connectAction)projectEditor.connectAction.textContent=connecting?'Connecting…':repository?'Reconnect':'Connect repository';
+    if(projectEditor.disconnectAction)projectEditor.disconnectAction.hidden=!repository&&!connecting&&!repositorySession.load();
+    if(projectEditor.reviewAction)projectEditor.reviewAction.disabled=!repository||!count||uiBusy;
   }
   $('file-status').textContent = count ? `${count} file${count === 1 ? '' : 's'} pending` : '';
   $('status').textContent = status.storageWarning || '';
@@ -603,28 +612,83 @@ async function openPublishing() {
   });
   $('project-actions').append(el('span',null,'grow'),button('Save',current.save,'primary','floppy-disk'));
 }
+function repositoryDetails(value) {
+  if(!value || typeof value.owner!=='string' || typeof value.repo!=='string')return {};
+  const owner=value.owner.trim(),repo=value.repo.trim(),branch=typeof value.branch==='string'&&value.branch.trim()?value.branch.trim():'main';
+  if(!/^[a-z0-9_.-]+$/i.test(owner)||!/^[a-z0-9_.-]+$/i.test(repo)||[owner,repo].some(part=>part==='.'||part==='..'))return {};
+  return {owner,repo,branch};
+}
+function sameRepository(left,right) {
+  return !!left && !!right && left.owner===right.owner && left.repo===right.repo && left.branch===right.branch;
+}
+function disconnectRepository() {
+  connectionAttempt++;connecting=false;publicationMonitor?.stop();repository?.disconnect();repository=null;
+  const {warning}=repositorySession.clear();updateStatus();return warning;
+}
+async function connectRepository(credentials,{remember=false}={}) {
+  const ticket=++connectionAttempt;connecting=true;updateStatus();
+  let next;
+  try {
+    next=new GitHubRepository(credentials);await next.connect();
+    if(ticket!==connectionAttempt){next.disconnect();return null;}
+    publicationMonitor?.stop();repository?.disconnect();repository=next;repoSettings=repositoryDetails(credentials);
+    const stored=repositorySession.save(credentials,{remember});
+    try{localStorage.setItem(repositorySettingsKey,JSON.stringify(repoSettings));}catch{/* The saved connection also carries its scoped settings. */}
+    return stored;
+  }catch(error){
+    next?.disconnect();
+    if(ticket!==connectionAttempt)return null;
+    if(error.status===401){
+      const saved=repositorySession.load();
+      if(sameRepository(saved,credentials)&&saved.token===credentials.token){
+        const {warning}=repositorySession.clear();if(warning)error.message+=` ${warning}`;
+        repository?.disconnect();repository=null;publicationMonitor?.stop();
+      }
+      error.connectionHandled=true;
+    }
+    throw error;
+  }finally{if(ticket===connectionAttempt){connecting=false;updateStatus();}}
+}
+async function reconnectSavedRepository() {
+  if(connectionAttempt||connecting||repository)return;
+  const saved=repositorySession.load();if(!saved)return;
+  try {
+    const result=await connectRepository(saved,{remember:saved.remember});
+    if(result?.warning)notify(result.warning);
+  }catch(error){showError(error);}
+}
 async function openRepository() {
   const current=projectPanel('Repository','repository');if(!current)return;
-  const explanation=el('p',repository?'Connected':'Not connected','info');current.connectionNode=explanation;$('project-detail').append(explanation);
+  const saved=repositorySession.load();
+  const explanation=el('p',repository?'Connected':connecting?'Connecting…':'Not connected','info');current.connectionNode=explanation;$('project-detail').append(explanation);
   const repo=formField('GitHub repository',repoSettings.owner?`${repoSettings.owner}/${repoSettings.repo}`:'',()=>{},{hint:'owner/repository'});
   const branch=formField('Branch',repoSettings.branch || 'main',()=>{});
-  const token=formField('Access token','',()=>{},{type:'password',hint:'A fine-grained token for this repository with Contents: read and write. Actions: read is optional for publishing status. Kept in memory for this session only.'});token.input.autocomplete='off';token.input.spellcheck=false;
-  $('project-detail').append(repo.wrapper,branch.wrapper,token.wrapper);
+  const token=formField('Access token','',()=>{},{type:'password',hint:'Contents: read and write for this repository. Actions: read is optional for publishing status. Leave blank to reuse a saved token for exactly this repository and branch. Tokens stay in this browser, never in project files.'});token.input.name='repository-token';token.input.autocomplete='off';token.input.spellcheck=false;
+  const remember=toggle('Remember on this device',sameRepository(saved,repoSettings)&&saved.remember,()=>{});
+  const rememberInput=remember.querySelector('input');rememberInput.name='remember-repository';
+  const rememberField=el('div',null,'field'),rememberHead=el('div',null,'field-head');
+  rememberHead.append(remember,helpHint('The default connection lasts for this tab’s session and survives refresh. Remembering keeps it in this browser until Disconnect. Local and hosted sites have separate browser storage.','Help: Remember on this device'));rememberField.append(rememberHead);
+  $('project-detail').append(repo.wrapper,branch.wrapper,token.wrapper,rememberField);
   const connect=button(repository?'Reconnect':'Connect repository',safe(async()=>{
     const parts=repo.input.value.trim().replace(/^https:\/\/github.com\//,'').replace(/\/$/,'').split('/');
     if(parts.length!==2||!parts.every(Boolean))throw new Error('Enter a repository as owner/repository.');
-    if(!token.input.value.trim())throw new Error('Enter an access token for this editing session.');
     const settings={owner:parts[0],repo:parts[1].replace(/\.git$/,''),branch:branch.input.value.trim() || 'main'};
+    const available=repositorySession.load();
+    const accessToken=token.input.value.trim() || (sameRepository(available,settings)?available.token:'');
+    if(!accessToken)throw new Error('Enter an access token for this repository and branch.');
     connect.disabled=true;connect.textContent='Connecting…';
     try {
-      await operation(async()=>{
-        const next=new GitHubRepository({...settings,token:token.input.value.trim()});await next.connect();
-        publicationMonitor?.stop();repository?.disconnect();repository=next;repoSettings=settings;token.input.value='';savePreference('knott-repository',JSON.stringify(settings));
-      });await openRepository();notify('Repository connected.','success');
-    }finally{connect.disabled=false;connect.textContent='Connect repository';}
+      const result=await operation(()=>connectRepository({...settings,token:accessToken},{remember:rememberInput.checked}));
+      token.input.value='';
+      if(result){await openRepository();notify(result.warning || 'Repository connected.',result.warning?'info':'success');}
+    }finally{connect.disabled=false;connect.textContent=repository?'Reconnect':'Connect repository';}
   }),'primary');
   current.connectAction=connect;$('project-actions').append(connect);
-  if(repository){const disconnect=button('Disconnect',()=>{publicationMonitor?.stop();repository?.disconnect();repository=null;updateStatus();openRepository();notify('Disconnected. Local drafts are retained.');});current.disconnectAction=disconnect;$('project-actions').append(disconnect);}
+  const disconnect=button('Disconnect',()=>{
+    const warning=disconnectRepository();openRepository();notify(warning || 'Disconnected. Saved credentials forgotten; local drafts are retained.');
+  });
+  disconnect.hidden=!repository&&!connecting&&!saved;current.disconnectAction=disconnect;$('project-actions').append(disconnect);
+  const check=button('Review GitHub changes',safe(()=>reviewGitHubChanges()),'', 'code-branch');check.disabled=!repository||!knott.changes().length;current.reviewAction=check;$('project-detail').append(check);
   const changes=knott.changes();
   const heading=el('div',null,'section-heading');heading.append(el('h3','Local drafts'),el('span',String(changes.length),'small muted'));$('project-detail').append(heading);
   const exportButton=button('Export drafts',()=>exportDrafts());exportButton.disabled=!changes.length;
@@ -642,30 +706,149 @@ function exportDrafts() {
   const changes=knott.changes();if(!changes.length){notify('There are no saved drafts to export.');return;}
   download('knott-drafts.tar',tarFiles(changes));notify(`${changes.length} changed file${changes.length===1?'':'s'} exported. Drafts remain here until committed or discarded.`);
 }
-function showCommit() {
+function selectedReviewChanges(changes, selection) {
+  const selected=changes.filter(file=>selection.has(file.path));
+  const pending=new Map(knott.changes().map(file=>[file.path,file]));
+  for(const file of selected)if(JSON.stringify(pending.get(file.path))!==JSON.stringify(file))throw new Error('Drafts changed after this review. Open the review again before publishing or committing.');
+  return selected;
+}
+function guardReconciliation(paths) {
+  const changed=new Set(paths), definition=manifest.strings[stringName];
+  const workbenchAffected=changed.has('knott.yaml') || (definition&&(changed.has(definition.data)||changed.has(definition.schema)));
+  if(editor?.dirty&&workbenchAffected)throw new Error('Save or discard the unfinished Workbench form before resolving its files. Your form is unchanged.');
+  if(loom?.isDirty()&&(changed.has('knott.yaml')||changed.has(manifest.weaves || 'fabric/weaves/saved.yaml')))throw new Error('Save or discard the unfinished Loom form before resolving its configuration file. Your form is unchanged.');
+}
+async function refreshReconciledEditors(paths, previousManifest) {
+  const changed=new Set(paths), previous=previousManifest.strings[stringName];
+  const affected=changed.has('knott.yaml') || (previous&&(changed.has(previous.data)||changed.has(previous.schema)));
+  const fieldName=editor?.kind==='schema'&&typeof editor.openField==='number'?editor.data.fields[editor.openField]?.name:null;
+  await renderNav();
+  if(!manifest.strings[stringName]){
+    const first=Object.keys(manifest.strings)[0];
+    if(first)await selectString(first,{initial:true});else emptyWorkspace();
+  }else{
+    await reloadCollection();
+    if(affected&&editor&&!editor.dirty){
+      if(editor.kind==='record'){
+        const record=knots.find(item=>item.id===editor.originalId);
+        if(!record){editor=null;selected=null;$('inspector').hidden=true;markNav();renderRecords();}
+        else{editor.data=structuredClone(record);editor.source=editor.tab==='source'?stringify(record):null;await renderEditor();}
+      }else if(editor.kind==='schema'){
+        editor.data=structuredClone(schema);editor.originalKeys=new Set(schema.fields.map(field=>field.name));
+        editor.source=editor.tab==='source'?stringify(schema):null;
+        if(fieldName){const index=schema.fields.findIndex(field=>field.name===fieldName);editor.openField=index<0?null:index;if(index<0)$('inspector').hidden=true;}
+        if(!$('inspector').hidden)await renderEditor();else renderFieldList(editor);
+      }
+    }
+  }
+  if(loom)await loom.refresh();
+  updateStatus();
+}
+async function reviewGitHubChanges({changes=knott.changes(),reviewState,review}={}) {
+  if(!repository)throw new Error('Connect a repository before reviewing GitHub changes.');
+  if(!changes.length){notify('There are no selected drafts to review.');return;}
+  const connected=repository;
+  const result=review || await operation(()=>connected.review(changes));
+  if(repository!==connected)throw new Error('The repository connection changed. Review these files again.');
+  const state=reviewState || {selection:new Set(changes.map(file=>file.path)),message:'Update Knott data'};
+  const current=projectPanel('Review GitHub changes','reconcile');if(!current)return;
+  current.reviewState=state;
+  const conflicts=result.files.filter(file=>file.status==='conflict');
+  const applied=result.files.filter(file=>file.status==='already-applied');
+  $('project-detail').append(el('p',conflicts.length?`${conflicts.length} file${conflicts.length===1?' differs':'s differ'} from GitHub. Choose a resolution for each. Applying updates local drafts; Publish is a separate step.`:applied.length?'Some selected drafts already match GitHub. Apply to acknowledge them locally.':'The selected drafts have no file conflicts with GitHub. Return to review to publish them.','info'));
+  const choices=[];
+  for(const file of result.files){
+    const section=el('section',null,'reconcile-file');
+    section.append(el('h3',file.path));
+    if(file.status!=='conflict'){
+      section.append(el('p',file.status==='already-applied'?'Already matches GitHub':'Ready to commit','hint'));
+      $('project-detail').append(section);continue;
+    }
+    const remote=el('details',null,'file-list');remote.append(el('summary','GitHub source'),el('pre',file.remoteSource===null?'This file does not exist in GitHub.':file.remoteSource));section.append(remote);
+    let draft=file.source, choice='';
+    const resolution=formField('Resolution','',()=>{},{options:[{value:'',label:'Choose a resolution'},{value:'github',label:'Use GitHub'},{value:'draft',label:'Use edited draft'}]});
+    resolution.input.name='conflict-resolution';resolution.input.dataset.path=file.path;
+    for(const option of resolution.input.children)if(option.value==='github')option.disabled=file.remoteSource===null;
+    const proposed=formField('Proposed YAML',draft,value=>{draft=value;modifiedProject();},{type:'textarea',hint:'Review or edit the complete file. Use edited draft keeps this text against the reviewed GitHub version. No GitHub file changes until you publish.'});
+    proposed.input.className='source-editor';proposed.input.rows=10;proposed.input.name='conflict-source';proposed.input.dataset.path=file.path;
+    resolution.input.addEventListener('change',()=>{
+      const next=resolution.input.value;
+      if(!['','github','draft'].includes(next)||(next==='github'&&file.remoteSource===null)){resolution.input.value=choice;return;}
+      choice=next;proposed.input.readOnly=choice==='github';proposed.input.value=choice==='github'?file.remoteSource:draft;
+      modifiedProject();updateApply();
+    });
+    section.append(resolution.wrapper,proposed.wrapper);$('project-detail').append(section);
+    choices.push({file,chosen:()=>choice,resolved:()=>choice==='github'?file.remoteSource:draft});
+  }
+  const applyResolution=safe(async()=>{
+    if(projectEditor!==current||uiBusy)return;
+    if(repository!==connected)throw new Error('The repository connection changed. Review these files again.');
+    if(choices.some(item=>!item.chosen()))throw new Error('Choose a resolution for every conflicting file.');
+    const entries=[...applied.map(file=>({...file,resolvedSource:file.remoteSource})),...choices.map(item=>({...item.file,resolvedSource:item.resolved()}))];
+    if(!entries.length)return;
+    guardReconciliation(entries.map(file=>file.path));
+    const previousManifest=manifest;
+    await operation(async()=>{await knott.reconcileChanges(entries);await refreshReconciledEditors(entries.map(file=>file.path),previousManifest);});
+    current.dirty=false;showCommit({reviewState:state});notify('Resolutions saved locally. Review the selected files before publishing.','success');
+  });
+  const apply=button('Apply resolutions',applyResolution,'primary','check');
+  function updateApply(){apply.disabled=uiBusy||(!choices.length&&!applied.length)||choices.some(item=>!item.chosen());}
+  current.save=applyResolution;
+  $('project-actions').append(button('Export drafts',exportDrafts),button('Back to review',()=>showCommit({reviewState:state}),'quiet'),el('span',null,'grow'),apply);
+  updateApply();
+}
+function showCommit({reviewState}={}) {
   const publishing=publishingEnabled();
-  if(!projectPanel(publishing?'Publish changes':'Commit changes','commit'))return;
+  const current=projectPanel(publishing?'Publish changes':'Commit changes','commit');if(!current)return;
   const changes=knott.changes();
-  $('project-detail').append(el('p',`${changes.length} changed file${changes.length===1?'':'s'}. Review the source below; all files will be saved in one commit.`, 'info'));
+  const state=reviewState || {selection:new Set(changes.map(file=>file.path)),message:'Update Knott data'};
+  current.reviewState=state;
+  const count=el('p','','info');count.setAttribute('aria-live','polite');$('project-detail').append(count);
   const files=el('div',null,'file-list');
-  for(const file of changes){const detail=el('details'),summary=el('summary',file.path);detail.append(summary,el('pre',file.source));files.append(detail);} $('project-detail').append(files);
-  const message=formField('Commit message','Update Knott data',()=>{},{hint:publishing?'This commit starts the publishing workflow. Deployment is confirmed separately in the status bar.':undefined});$('project-detail').append(message.wrapper);
+  let commit,check;
+  function updateSelection(){
+    const selected=changes.filter(file=>state.selection.has(file.path)).length;
+    count.textContent=`${selected} of ${changes.length} file${changes.length===1?'':'s'} selected. Unselected files stay as local drafts.`;
+    if(commit)commit.disabled=!selected||uiBusy;if(check)check.disabled=!selected||uiBusy;
+  }
+  for(const file of changes){
+    const row=el('div',null,'review-file'),include=el('input');include.type='checkbox';include.checked=state.selection.has(file.path);include.name='publish-file';include.dataset.path=file.path;
+    const label=el('label',file.path,'checkbox-label');label.prepend(include);
+    include.addEventListener('change',()=>{include.checked?state.selection.add(file.path):state.selection.delete(file.path);updateSelection();});
+    const detail=el('details'),summary=el('summary','Source');detail.append(summary,el('pre',file.source));row.append(label,detail);files.append(row);
+  }
+  $('project-detail').append(files);
+  const message=formField('Commit message',state.message,value=>{state.message=value;},{hint:publishing?'This commit starts the publishing workflow. Deployment is confirmed separately in the status bar.':undefined});message.input.name='commit-message';$('project-detail').append(message.wrapper);
   $('project-detail').append(el('p',repository?`${repoSettings.owner}/${repoSettings.repo} · ${repoSettings.branch}`:'Connect a repository to commit, or export these drafts for local Git.','hint'));
-  $('project-actions').append(button('Export drafts',exportDrafts),el('span',null,'grow'));
-  if(!repository){$('project-actions').append(button('Connect repository',safe(openRepository),'primary'));return;}
+  $('project-actions').append(button('Export drafts',exportDrafts));
+  if(!repository){$('project-actions').append(el('span',null,'grow'),button('Connect repository',safe(openRepository),'primary'));updateSelection();return;}
+  check=button('Check GitHub',safe(async()=>{
+    const pending=selectedReviewChanges(changes,state.selection);if(!pending.length)return;
+    state.message=message.input.value;
+    await reviewGitHubChanges({changes:pending,reviewState:state});
+  }),'quiet','code-branch');$('project-actions').append(check,el('span',null,'grow'));
   const actionLabel=publishing?'Publish to GitHub':'Commit to GitHub', actionIcon=publishing?'cloud-arrow-up':'code-branch';
-  const commit=button(actionLabel,safe(async()=>{
+  commit=button(actionLabel,safe(async()=>{
     if(!message.input.value.trim())throw new Error('Add a commit message.');
     if(publishing&&repository.branch!==(manifest.publishing?.branch || 'main'))throw new Error(`Publishing uses ${manifest.publishing?.branch || 'main'}. Connect to that branch before publishing.`);
-    const pending=knott.changes();if(!pending.length)return;
-    if(JSON.stringify(pending)!==JSON.stringify(changes))throw new Error('Drafts changed after this review. Open the review again before publishing or committing.');
-    await operation(async()=>{
-      commit.disabled=true;commit.replaceChildren(icon(actionIcon),el('span','Committing…'));
-      const result=await repository.commit(pending,message.input.value.trim());await knott.acceptChanges(pending);closeProject(true);await reloadCollection();
-      notify(`Committed ${pending.length} file${pending.length===1?'':'s'} to ${repoSettings.branch}${result?.sha?` · ${result.sha.slice(0,7)}`:''}.`,'success');
-      if(publishing)trackPublication(result.sha);
-    }).finally(()=>{commit.disabled=false;commit.replaceChildren(icon(actionIcon),el('span',actionLabel));});
-  }),'primary',actionIcon);$('project-actions').append(commit);
+    const pending=selectedReviewChanges(changes,state.selection);if(!pending.length)return;
+    state.message=message.input.value;
+    try{
+      await operation(async()=>{
+        commit.disabled=true;commit.replaceChildren(icon(actionIcon),el('span','Committing…'));
+        const result=await repository.commit(pending,state.message.trim());await knott.acceptChanges(pending);closeProject(true);await reloadCollection();
+        const written=result.files ?? pending.length;
+        if(written===0)notify('Selected files already match GitHub. Local drafts acknowledged.','success');
+        else{
+          notify(`Committed ${written} file${written===1?'':'s'} to ${repoSettings.branch}${result?.sha?` · ${result.sha.slice(0,7)}`:''}.`,'success');
+          if(publishing)trackPublication(result.sha);
+        }
+      });
+    }catch(error){
+      if(error.code!=='CONFLICT')throw error;
+      await reviewGitHubChanges({changes:pending,reviewState:state,review:error.review});
+    }finally{commit.replaceChildren(icon(actionIcon),el('span',actionLabel));updateSelection();}
+  }),'primary',actionIcon);$('project-actions').append(commit);updateSelection();
 }
 
 $('save-structure').onclick=safe(saveEditor);
@@ -707,7 +890,9 @@ document.addEventListener('keydown',event=>{
     if(['record','schema'].includes(editor?.kind))return safe(saveEditor)();
   }
 });
-try { const saved=localStorage.getItem('knott-theme');themePreference=['light','dark','auto'].includes(saved)?saved:'auto';document.documentElement.dataset.density=localStorage.getItem('knott-density') || 'comfortable';repoSettings=JSON.parse(localStorage.getItem('knott-repository') || '{}'); }catch{}applyTheme();
+try { const saved=localStorage.getItem('knott-theme');themePreference=['light','dark','auto'].includes(saved)?saved:'auto';document.documentElement.dataset.density=localStorage.getItem('knott-density') || 'comfortable'; }catch{}applyTheme();
+try{repoSettings=repositoryDetails(JSON.parse(localStorage.getItem(repositorySettingsKey) || localStorage.getItem('knott-repository') || '{}'));}catch{}
+const savedConnection=repositorySession.load();if(savedConnection)repoSettings=repositoryDetails(savedConnection);
 try {
   const saved=JSON.parse(localStorage.getItem(publicationKey) || 'null');
   const prefix=`https://github.com/${encodeURIComponent(repoSettings.owner)}/${encodeURIComponent(repoSettings.repo)}/actions/`;
@@ -719,3 +904,5 @@ try{
   if(first)await selectString(first,{initial:true});else emptyWorkspace();
   if(new URLSearchParams(globalThis.location?.search || '').get('view')==='loom')await switchWorkspace('loom');
 }catch(error){$('heading').textContent='Unable to load';showError(error);}
+
+void reconnectSavedRepository();

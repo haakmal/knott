@@ -8,7 +8,7 @@ import { assertRecords, isObject, validKey } from './core/validation.js';
 import { normalizeBasePath, knotSlug, stringPath, isEntryOnly } from './core/routes.js';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
-const VERSION = '0.4.4';
+const VERSION = '0.4.5';
 const OUTPUT_MARKER = '.knott-output.json';
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 

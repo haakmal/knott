@@ -24,6 +24,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     for (const entry of data.files) {
       safePath(entry.path);
       if (next.has(entry.path) || typeof entry.source !== 'string' || !(entry.base === null || typeof entry.base === 'string')) throw new Error('Invalid draft');
+      if (entry.previous !== undefined && (!Array.isArray(entry.previous) || entry.previous.some(source => source !== null && typeof source !== 'string'))) throw new Error('Invalid acknowledged-source history');
       parse(entry.source); next.set(entry.path, entry);
     }
     return next;
@@ -83,6 +84,17 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       try { callback({ string: name, ...detail }); } catch (error) { console.warn('Knott subscriber failed:', error); }
     }
   }
+  // Previous acknowledged bytes only live with a pending publication receipt.
+  // They distinguish intermediate Pages deployments from a newer remote edit.
+  function withBase(snapshot, base, source = snapshot.source) {
+    const origin = Object.hasOwn(snapshot, 'origin') ? snapshot.origin : snapshot.base;
+    const previous = new Set(snapshot.previous || []);
+    previous.add(snapshot.base); previous.add(origin);
+    previous.delete(base); previous.delete(origin);
+    const next = { ...snapshot, source, base, origin };
+    if (previous.size) next.previous = [...previous]; else delete next.previous;
+    return next;
+  }
   async function published(path, fresh = false, optional = false) {
     safePath(path);
     if (!fresh && cache.has(path)) return cache.get(path);
@@ -95,12 +107,12 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     safePath(path);
     const snapshot = snapshots.get(path);
     if (snapshot && snapshot.source !== snapshot.base && !fresh) return snapshot.source;
-    const source = await published(path, fresh, optional || snapshot?.base === null);
+    const source = await published(path, fresh, optional || snapshot?.base === null || snapshot?.origin === null || snapshot?.previous?.includes(null));
     if (!snapshot) return source;
     if (snapshot.source !== snapshot.base) return snapshot.source;
     // A committed snapshot bridges the Pages deployment delay, then yields
     // to a different, newer published version on explicit refresh.
-    if (source === snapshot.source || (source !== snapshot.origin && source !== null)) {
+    if (source === snapshot.source || (source !== snapshot.origin && source !== null && !snapshot.previous?.includes(source))) {
       const next = new Map(snapshots); next.delete(path);
       try { persist(next); } catch { /* Keep any newer external snapshot. */ }
       return snapshots.get(path)?.source ?? source;
@@ -156,12 +168,12 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     return id === undefined ? records : records.find(record => record.id === id) ?? null;
   }
   async function schema(name) { return load((await definition(name)).schema); }
-  async function assertPageRoutes(manifest, changedName, changedRecords) {
+  async function assertPageRoutes(manifest, changedName, changedRecords, getRecords = get) {
     const paths = new Set();
     for (const name of Object.keys(manifest.strings)) {
       const path = stringPath(manifest, name);
       if (path === null) continue;
-      const records = name === changedName ? changedRecords : await get(name);
+      const records = name === changedName ? changedRecords : await getRecords(name);
       for (const endpoint of [path, ...records.filter(record => !isEntryOnly(record)).map(record => `${path}/${knotSlug(record)}`)]) {
         if (paths.has(endpoint)) throw new Error(`Duplicate publishing path or page slug: ${endpoint}.`);
         paths.add(endpoint);
@@ -189,9 +201,9 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       safePath(path); parse(source);
       const existing = next.get(path);
       const original = existing ? existing.base : await published(path, false, true);
-      const origin = existing ? existing.origin : original;
+      const origin = existing && Object.hasOwn(existing, 'origin') ? existing.origin : original;
       if (source === original && !existing) continue;
-      next.set(path, { path, source, base: original, origin });
+      next.set(path, { ...existing, path, source, base: original, origin });
     }
     persist(next);
     notify(topic, { type: 'change' });
@@ -243,7 +255,9 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (Object.hasOwn(patch, 'id') && patch.id !== id) throw new Error('A knot id is stable and cannot be changed.');
       const records = await get(name), index = records.findIndex(record => record.id === id);
       if (index === -1) throw new Error(`Knot not found: ${id}.`);
-      records[index] = { ...records[index], ...copy(patch), id };
+      const updated = { ...records[index], ...copy(patch), id };
+      if (sameData(updated, records[index])) return copy(records[index]);
+      records[index] = updated;
       await validateRecords(name, records);
       await stageMany([{ path: (await definition(name)).data, source: stringify(records) }], name); return copy(records[index]);
     });
@@ -371,13 +385,72 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       notify('*', { type: 'reset' });
     });
   }
+  /** Adopt reviewed Git versions or stage edited resolutions, without writing Git. */
+  async function reconcileChanges(entries) {
+    return locked(async () => {
+      if (!Array.isArray(entries) || !entries.length) throw new Error('Choose at least one file to resolve.');
+      const paths = new Set(), prepared = entries.map(entry => {
+        safePath(entry?.path);
+        if (paths.has(entry.path)) throw new Error(`Repeated resolved file: ${entry.path}.`);
+        paths.add(entry.path);
+        if (typeof entry.source !== 'string' || !(entry.base === null || typeof entry.base === 'string')) throw new Error('Every resolution needs the reviewed local source and base.');
+        if (!(entry.remoteSource === null || typeof entry.remoteSource === 'string')) throw new Error('Every resolution needs the reviewed GitHub source, or null for a missing file.');
+        if (typeof entry.resolvedSource !== 'string') throw new Error('A resolution must contain YAML text. File deletion is not implicit.');
+        parse(entry.resolvedSource);
+        return { path: entry.path, source: entry.source, base: entry.base, remoteSource: entry.remoteSource, resolvedSource: entry.resolvedSource };
+      });
+      const checkDrafts = () => {
+        for (const entry of prepared) {
+          const current = snapshots.get(entry.path);
+          if (!current || current.source !== entry.source || current.base !== entry.base) {
+            const error = new Error(`${entry.path}: the local draft changed after this review. Review it again before resolving.`);
+            error.code = 'DRAFT_CONFLICT'; throw error;
+          }
+        }
+      };
+      checkDrafts();
+      const managed = await trackedPaths();
+      for (const entry of prepared) if (!managed.has(entry.path)) throw new Error(`${entry.path}: this file is not managed by Knott.`);
+      const resolved = new Map(prepared.map(entry => [entry.path, entry.resolvedSource]));
+      const candidate = async (path, optional = false) => {
+        safePath(path);
+        const source = resolved.has(path) ? resolved.get(path) : await readFile(path, { optional });
+        return source === null ? null : parse(source);
+      };
+      const manifest = await candidate('knott.yaml');
+      if (!isObject(manifest) || !isObject(manifest.strings)) throw new Error('knott.yaml must define a strings mapping.');
+      const records = new Map(), schemas = new Map();
+      await Promise.all(Object.entries(manifest.strings).map(async ([name, definition]) => {
+        if (!validKey(name) || !isObject(definition)) throw new Error(`Invalid string definition: ${name}.`);
+        const [data, structure] = await Promise.all([candidate(definition.data), candidate(definition.schema)]);
+        if (!Array.isArray(data)) throw new Error(`${name}: expected a list of knots.`);
+        assertSchema(structure);
+        for (const field of structure.fields) if (field.type === 'reference' && !Object.hasOwn(manifest.strings, field.string)) throw new Error(`Unknown reference string: ${field.string}.`);
+        records.set(name, data); schemas.set(name, structure);
+      }));
+      await Promise.all([...records].map(([name, data]) => assertRecords(data, schemas.get(name), other => records.get(other))));
+      await assertPageRoutes(manifest, null, null, name => records.get(name));
+      if (manifest.weaves !== undefined && typeof manifest.weaves !== 'string') throw new Error('The weaves setting must be a repository path.');
+      const weavePath = manifest.weaves || 'fabric/weaves/saved.yaml', weaves = await candidate(weavePath, true);
+      if (weaves !== null && !Array.isArray(weaves)) throw new Error('Saved weaves must be a list.');
+      // A formerly managed weave path may still be among the reviewed files.
+      const currentWeavePath = (await config()).weaves || 'fabric/weaves/saved.yaml';
+      for (const entry of prepared) if ((entry.path === currentWeavePath || entry.path === weavePath) && !Array.isArray(parse(entry.resolvedSource))) throw new Error('Saved weaves must be a list.');
+      checkDrafts();
+      const next = new Map(snapshots);
+      for (const entry of prepared) next.set(entry.path, withBase(snapshots.get(entry.path), entry.remoteSource, entry.resolvedSource));
+      persist(next); migration = undefined;
+      notify('*', { type: 'reconcile' });
+      return { files: prepared.length, dirtyCount: changes().length };
+    });
+  }
   async function acceptChanges(committed = changes()) {
     return locked(async () => {
       const next = new Map(snapshots);
       for (const file of committed) {
         const current = next.get(file.path); if (!current) continue;
         // Retain newer in-page edits against the just-committed source.
-        next.set(file.path, { ...current, base: file.source });
+        next.set(file.path, withBase(current, file.source));
       }
       try { persist(next); } catch (error) {
         // Git already succeeded. Keep the acknowledged state for storage errors,
@@ -393,7 +466,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     try { adoptExternal(storage.getItem(key)); }
     catch { storageWarning = 'Another tab supplied unreadable drafts. Export current work before reloading.'; }
   });
-  return Object.freeze({ config, get, schema, refresh, add, update, remove, setSchema, createString, removeString, setPublishing, setFabric, setStringPublishing, readFile, stageFile, files, changes, status, subscribe, resetDrafts, acceptChanges });
+  return Object.freeze({ config, get, schema, refresh, add, update, remove, setSchema, createString, removeString, setPublishing, setFabric, setStringPublishing, readFile, stageFile, files, changes, status, subscribe, resetDrafts, reconcileChanges, acceptChanges });
 }
 
 export const knott = createKnott();

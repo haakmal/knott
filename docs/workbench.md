@@ -1,6 +1,6 @@
 # Workbench
 
-**Prototype 03C.4 · 0.4.4**
+**Prototype 03C.5 · 0.4.5**
 
 Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. The contextual **Presentation** button controls the selected string's display.
 
@@ -57,7 +57,9 @@ One notification at the bottom centre stays visible for ten seconds of active co
 
 ## Project menu
 
-**Repository** connects GitHub and exports/discards drafts. **Publishing** selects branch, theme, homepage string and pages. These settings, Appearance and publish review open in a project dialog, leaving the current workspace and its unfinished form intact. Disabling a string's Pages keeps its list labels as plain text, including in source previews. Save, then review **Publish**; data-only setups use **Commit**.
+**Repository** connects GitHub, reviews remote changes and exports/discards drafts. Connections survive refresh in the same tab. Select **Remember on this device**, then connect or **Reconnect**, to keep the credential after closing it. **Disconnect** forgets this project's saved connection and retains drafts. Credentials are separate from YAML, exports and commits.
+
+**Publishing** selects branch, theme, homepage string and pages. These settings, Appearance and publish review open in a project dialog, leaving the current workspace and its unfinished form intact. Disabling a string's Pages keeps its list labels as plain text, including in source previews. Save, then review **Publish**; data-only setups use **Commit**. Include only the files you want to publish; unchecked files remain drafts. See [Publishing](publishing.md) for GitHub conflict review.
 
 Publishing and Publish use the cloud upload icon; Commit and Repository use the Git branch. **Open website** opens the site homepage using the external-link icon.
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 03C.5 — Repository continuity and recovery / 0.4.5 — 2026-12-06
+
+- Retained a verified repository connection across refreshes using project-scoped tab storage. Added explicit **Remember on this device**, one guarded automatic reconnect, and Disconnect that forgets saved credentials while keeping content drafts. Credentials remain outside managed files, exports and Git commits.
+- Added file selection to publish review so an unrelated saved draft can remain pending. Selected sources are checked against the reviewed versions before publishing.
+- Added read-only GitHub review and an explicit browser resolution workflow. Remote and proposed YAML can be compared, combined and validated locally before returning to normal publication. Real conflicts retain their drafts and never force the Git branch.
+- Recognised exact already-applied source without another Git write. Entirely up-to-date selections acknowledge locally without claiming a new commit or deployment.
+- Fixed successive acknowledged commits being replaced by an intermediate Pages deployment. Temporary receipts retain known prior sources until the deployed content catches up, including newly committed files that are not yet served.
+- Avoided formatting-only collection drafts when an unchanged record is saved through its generated form. Explicit source edits remain intact.
+- Updated connection, publish selection and recovery documentation, including protection of unfinished affected forms and reloading reconciled clean editors.
+
+Validation: all 217 tests pass. Coverage includes credential persistence, reconnect races, selected publication, explicit conflict resolution, already-applied drafts and delayed Pages deployments. The project builds eight pages, and the overlay is checked against 03C.4. Browser rendering and live authenticated deployment remain unverified; see `docs/verification.md`.
+
 ## 03C.4 — Loom types / 0.4.4 — 2026-12-06
 
 - Replaced the configuration panel's type heading with a labelled Type dropdown: Randomiser, Filtered list and Counter. Each can now be created directly in Loom, using the same String and condition controls.

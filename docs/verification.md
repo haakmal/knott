@@ -1,4 +1,14 @@
-# 03C.4 verification
+# 03C.5 verification
+
+Tested on Node 24.22.3. The complete suite has **217 passing tests**, with none skipped, including 42 Workbench controller cases and ten repository-session cases. Credential checks cover refresh restoration, explicit device persistence, Disconnect, denied storage, invalid saved credentials, temporary network failures and newer manual actions taking precedence over a pending reconnect.
+
+Git and draft checks cover selected-file commits, exact already-applied sources, immutable-head review, non-forced branch updates, genuine conflicts and explicit local reconciliation. Resolutions validate the combined managed data, preserve unrelated drafts and reject stale snapshots or invalid YAML without partial changes. Successive acknowledged commits remain available while Pages serves an older or intermediate deployment, including temporary missing-file responses for new files.
+
+Workbench checks exercise edited and remote resolutions, retained commit messages and file selections, refreshed clean inspectors, protection of affected unfinished forms and preservation of unrelated Loom input. A fully already-applied selection clears its local drafts without creating a commit or starting deployment monitoring. These use simulated Git responses and DOM/controller harnesses; live authenticated GitHub writes and full browser rendering remain unverified here.
+
+The project builds eight pages under a project URL prefix. The update overlay is compared with the delivered 03C.4 source and the full release. Collection data, schemas, saved weaves, homepage and themes remain unchanged by the code update.
+
+## 03C.4 verification
 
 The full suite has **187 passing tests**, with none skipped. The Loom controller checks create, save and reopen all three types, preserve typed conditions, names, sources, selected records, explicit display fields and saved IDs, and restore Button text when returning to Randomiser. Switching back without any other edit restores a clean form. Save, discard and Copy embed remain consistent with the existing draft workflow.
 

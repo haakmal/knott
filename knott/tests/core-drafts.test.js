@@ -176,11 +176,143 @@ test('committed snapshots bridge deployment delay and yield to refreshed source'
   await next.refresh('things');
   assert.equal((await next.get('things', 'one')).title, 'Updated elsewhere');
 });
+test('successive acknowledgements survive intermediate deployments and clear history after Pages catches up', async () => {
+  const f = fixture(), k = f.make(), path = 'strings/things.yaml';
+  await k.update('things', 'one', { title: 'B' }); const b = k.changes(); await k.acceptChanges(b);
+  await k.update('things', 'one', { title: 'C' }); const c = k.changes(); await k.acceptChanges(c);
+  f.sources.set(path, b[0].source);
+  const reopened = f.make();
+  assert.equal((await reopened.get('things', 'one')).title, 'C'); assert.equal(reopened.changes().length, 0);
+  await reopened.update('things', 'one', { title: 'D' });
+  const d = reopened.changes(); assert.equal(d[0].base, c[0].source); await reopened.acceptChanges(d);
+  const again = f.make(); f.sources.set(path, c[0].source);
+  assert.equal((await again.get('things', 'one')).title, 'D');
+  await again.refresh('things'); assert.equal((await again.get('things', 'one')).title, 'D');
+  f.sources.set(path, d[0].source); await again.refresh('things');
+  const storage = JSON.parse([...f.saved.values()][0]);
+  assert.equal(storage.files.some(file => file.path === path), false);
+  const external = parse(d[0].source); external[0].title = 'Later external edit';
+  f.sources.set(path, stringify(external)); await again.refresh('things');
+  assert.equal((await again.get('things', 'one')).title, 'Later external edit');
+});
+test('newly acknowledged files bridge a Pages 404 until their files are deployed', async () => {
+  const f = fixture(), k = f.make();
+  await k.createString({ id: 'notes', label: 'Notes', fields: [{ name: 'title', type: 'text' }] });
+  await k.add('notes', { title: 'First note' });
+  const committed = k.changes(); await k.acceptChanges(committed);
+  const reopened = f.make();
+  assert.equal((await reopened.get('notes'))[0].title, 'First note'); assert.equal(reopened.changes().length, 0);
+  for (const file of committed) f.sources.set(file.path, file.source);
+  await reopened.refresh('notes');
+  assert.equal((await reopened.get('notes'))[0].title, 'First note');
+});
+test('unchanged generated record saves preserve source bytes while explicit source edits remain drafts', async () => {
+  const f = fixture(), path = 'strings/things.yaml';
+  const original = '# Keep this formatting\n- {id: one, title: One, quantity: 2, extra: keep me}\n';
+  f.sources.set(path, original); const k = f.make();
+  await k.update('things', 'one', { title: 'One', quantity: 2 });
+  assert.equal(k.changes().length, 0); assert.equal(await k.readFile(path), original);
+  const explicit = '# Intentionally edited source\n' + original;
+  await k.stageFile(path, explicit); await k.update('things', 'one', { title: 'One' });
+  assert.equal(k.changes().length, 1); assert.equal(k.changes()[0].source, explicit);
+});
+test('edited resolutions use the inspected Git base; choosing Git clears only that draft and bridges lag', async () => {
+  const f = fixture(), k = f.make(), path = 'strings/things.yaml';
+  await k.update('things', 'one', { title: 'Local edit' });
+  await k.stageFile('fabric/weaves/saved.yaml', '- id: picker\n  type: randomiser\n  source: things\n');
+  const expected = k.changes().find(file => file.path === path), unrelated = k.changes().find(file => file.path !== path);
+  await assert.rejects(k.reconcileChanges([{ ...unrelated, remoteSource: unrelated.base, resolvedSource: 'wrong: shape\n' }]), /Saved weaves must be a list/);
+  assert.deepEqual(k.changes(), [expected, unrelated]);
+  const remote = parse(expected.base); remote[0].extra = 'Remote notes';
+  const remoteSource = stringify(remote), merged = parse(expected.source); merged[0].extra = 'Remote notes';
+  let notifications = 0; const stop = k.subscribe('*', () => { notifications++; });
+  const receipt = await k.reconcileChanges([{ ...expected, remoteSource, resolvedSource: stringify(merged) }]);
+  assert.deepEqual(receipt, { files: 1, dirtyCount: 2 }); assert.equal(notifications, 1);
+  const rebased = k.changes().find(file => file.path === path);
+  assert.equal(rebased.base, remoteSource); assert.equal(parse(rebased.source)[0].title, 'Local edit');
+  assert.equal(parse(rebased.source)[0].extra, 'Remote notes');
+  assert.deepEqual(k.changes().find(file => file.path !== path), unrelated);
+  await k.reconcileChanges([{ ...rebased, remoteSource, resolvedSource: remoteSource }]);
+  assert.equal(notifications, 2); assert.deepEqual(k.changes(), [unrelated]);
+  const reopened = f.make(); assert.equal((await reopened.get('things', 'one')).extra, 'Remote notes');
+  f.sources.set(path, remoteSource); await reopened.refresh('things');
+  assert.equal((await reopened.get('things', 'one')).title, 'One'); assert.deepEqual(reopened.changes(), [unrelated]);
+  stop();
+});
+test('combined schema and data resolutions validate together and fail atomically when incomplete', async () => {
+  const f = fixture(), k = f.make();
+  const schema = await k.schema('things'); schema.fields.push({ name: 'code', type: 'text' });
+  await k.setSchema('things', schema); await k.update('things', 'one', { title: 'Draft' });
+  const before = k.changes(), structure = before.find(file => file.path === 'schemas/things.yaml'), data = before.find(file => file.path === 'strings/things.yaml');
+  const required = parse(structure.source); required.fields.find(field => field.name === 'code').required = true;
+  const populated = parse(data.source); populated[0].code = 'A1';
+  const schemaResolution = { ...structure, remoteSource: structure.base, resolvedSource: stringify(required) };
+  const dataResolution = { ...data, remoteSource: data.base, resolvedSource: stringify(populated) };
+  await assert.rejects(k.reconcileChanges([schemaResolution]), /code is required/);
+  assert.deepEqual(k.changes(), before);
+  await k.reconcileChanges([schemaResolution, dataResolution]);
+  assert.equal((await k.schema('things')).fields.find(field => field.name === 'code').required, true);
+  assert.equal((await k.get('things', 'one')).code, 'A1');
+});
+test('reference integrity is checked against the whole resolution batch', async () => {
+  const k = fixture().make();
+  await k.update('things', 'one', { title: 'Draft' }); await k.add('visits', { thing: 'one', date: '2026-12-05' });
+  const before = k.changes(), entries = before.map(file => ({ ...file, remoteSource: file.base, resolvedSource: '[]\n' }));
+  await assert.rejects(k.reconcileChanges(entries.filter(file => file.path === 'strings/things.yaml')), /referenced knot/);
+  assert.deepEqual(k.changes(), before);
+  await k.reconcileChanges(entries);
+  assert.deepEqual(await k.get('things'), []); assert.deepEqual(await k.get('visits'), []);
+});
+test('manifest resolutions reject invalid String IDs even when pages are disabled', async () => {
+  const k = fixture().make(); await k.setFabric({ theme: 'index' });
+  const expected = k.changes().find(file => file.path === 'knott.yaml'), before = k.changes();
+  for (const name of ['Games', 'bad name', 'id']) {
+    const manifest = parse(expected.source);
+    manifest.strings[name] = { ...manifest.strings.things, publish: { enabled: false } };
+    await assert.rejects(k.reconcileChanges([{ ...expected, remoteSource: expected.base, resolvedSource: stringify(manifest) }]), /Invalid string definition/);
+    assert.deepEqual(k.changes(), before);
+  }
+});
+test('missing remote files can be restored, while malformed, stale and implicit-deletion resolutions cannot replace drafts', async () => {
+  const f = fixture(), k = f.make(), path = 'strings/things.yaml';
+  await k.update('things', 'one', { title: 'Draft' }); const expected = k.changes()[0];
+  const entry = { ...expected, remoteSource: null, resolvedSource: expected.source };
+  for (const [entries, pattern] of [
+    [[{ ...entry, resolvedSource: null }], /YAML text/],
+    [[{ ...entry, resolvedSource: '- id: [invalid' }], /flow|end|closed|sequence|Unexpected/i],
+    [[{ ...entry, resolvedSource: 'not: records\n' }], /list of knots/],
+    [[entry, entry], /Repeated/],
+    [[{ ...entry, path: '../outside.yaml' }], /relative/]
+  ]) { await assert.rejects(k.reconcileChanges(entries), pattern); assert.deepEqual(k.changes(), [expected]); }
+  await k.update('things', 'one', { title: 'Later local edit' }); const later = k.changes();
+  await assert.rejects(k.reconcileChanges([entry]), error => error.code === 'DRAFT_CONFLICT'); assert.deepEqual(k.changes(), later);
+  await k.reconcileChanges([{ ...later[0], remoteSource: null, resolvedSource: later[0].source }]);
+  assert.equal(k.changes()[0].base, null);
+  f.sources.delete(path); await k.acceptChanges(k.changes());
+  assert.equal((await f.make().get('things', 'one')).title, 'Later local edit');
+});
+test('another tab updating drafts during resolution validation prevents a partial local overwrite', async () => {
+  const f = fixture(), k = f.make();
+  await k.update('things', 'one', { title: 'Draft' }); const expected = k.changes()[0];
+  let enter, release;
+  const entered = new Promise(resolve => { enter = resolve; });
+  const paused = new Promise(resolve => { release = resolve; });
+  f.control.beforeRead = path => { if (path === 'schemas/visits.yaml') { enter(); return paused; } };
+  const pending = k.reconcileChanges([{ ...expected, remoteSource: expected.base, resolvedSource: expected.base }]);
+  await entered; f.control.beforeRead = null;
+  const other = f.make(); await other.update('things', 'one', { title: 'Newer other-tab draft' });
+  const newest = [...f.saved.values()][0]; release();
+  await assert.rejects(pending, error => error.code === 'DRAFT_CONFLICT');
+  assert.equal([...f.saved.values()][0], newest); assert.equal((await k.get('things', 'one')).title, 'Newer other-tab draft');
+});
 test('storage failures reject saves and keep the previous draft', async () => {
   const f = fixture(), k = f.make();
   await k.update('things', 'one', { title: 'Saved draft' });
   f.storage.setItem = () => { throw new Error('Quota'); };
   await assert.rejects(k.update('things', 'one', { title: 'Unsaved' }), /storage/);
   assert.equal((await k.get('things', 'one')).title, 'Saved draft');
+  const expected = k.changes()[0];
+  await assert.rejects(k.reconcileChanges([{ ...expected, remoteSource: expected.base, resolvedSource: expected.base }]), /storage/);
+  assert.deepEqual(k.changes(), [expected]);
   assert.equal(k.status().storageAvailable, false);
 });

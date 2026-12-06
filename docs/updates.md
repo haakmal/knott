@@ -1,5 +1,36 @@
 # Updates
 
+## 03C.4 → 03C.5: repository continuity and recovery
+
+Version **0.4.5** keeps verified connections across refreshes, adds an optional remembered device, lets publish review include selected files, and provides a browser review for files changed in GitHub. It also corrects stale publication receipts and recognises already-applied drafts.
+
+Apply the **update** TAR over **03C.4 / 0.4.4**. The full TAR is a starter for an empty folder. Save open forms and export pending drafts before updating. Keep those drafts in the browser: applying the code update does not require discarding them. Commit local file edits, then pull any CMS commits before extracting the update:
+
+```bash
+git status --short
+git pull --ff-only
+tar -xf ~/Downloads/knott-03C.5-repository-recovery-update.tar
+git diff --stat
+```
+
+Skip `git pull` if there is no remote. Merge affected application or guide files if you customised them. Collection data, schemas, saved weave configurations, homepage and themes are preserved by the update.
+
+```bash
+node --test knott/tests/*.test.js
+git add knott/core/github.js knott/core/knott.js \
+  knott/core/repository-session.js knott/workbench/workbench.js \
+  knott/workbench/styles/workbench.css knott/tests \
+  knott/publish.mjs docs README.md CHANGELOG.md package.json release.json
+git commit -m "Keep repository connections and review GitHub conflicts (03C.5)"
+git push
+```
+
+After deployment, hard-refresh the workbench. Enter the token once to establish the new saved connection. Refreshing that tab should reconnect automatically. To keep the connection after closing the browser, select **Remember on this device** before connecting; if already connected, change the checkbox and choose **Reconnect** to apply it. Token fields remain blank when the dialog reopens. Disconnect forgets the saved connection while keeping drafts.
+
+For an existing conflict, open publish review and choose **Check GitHub**, or use **Repository → Review GitHub changes**. Compare the remote and proposed sources, choose an explicit resolution for each conflicting file, then **Apply resolutions** and review the resulting publication. Applying a resolution is local and does not push. To publish a weave while reviewing an unrelated Games draft, uncheck the Games file; it remains pending. See [Publishing](publishing.md#review-a-file-changed-in-github).
+
+To roll back, revert this code update's commit and push. Export drafts first if you have unresolved work. If you enabled a remembered connection, Disconnect before reverting because the older interface has no control to remove the newer credential storage. Reverting the code does not undo resolutions in browser drafts. Published resolutions and later content commits can be reverted separately through Git.
+
 ## 03C.3 → 03C.4: choose a weave type
 
 Version **0.4.4** lets Loom create **Randomisers**, **Filtered lists** and **Counters** through a Type dropdown at the top of the configuration panel. It uses the current runtime and saved weave format. Apply the **update** TAR over **03C.3 / 0.4.3**. The full TAR is a starter for an empty folder.

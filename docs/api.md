@@ -69,6 +69,10 @@ Restore its manifest entry through Git or manual editing with the original data/
 
 `resetDrafts()` discards drafts. `acceptChanges(files)` acknowledges committed versions while deployment catches up. These are async except `changes` and `status`.
 
+`reconcileChanges(entries)` applies explicitly reviewed file resolutions as one local transaction. Each entry contains the inspected draft's `path`, `base` and `source`, the GitHub `remoteSource` (text or `null` for a missing file), and the chosen `resolvedSource` text. It checks the expected drafts, validates the combined managed data and uses the inspected remote source as the new base. Choosing the remote text clears only that pending file. It does not commit, force a branch update or discard unrelated drafts. Use the Workbench's GitHub review for normal editing; `acceptChanges()` is for confirmed writes or exactly already-applied source, not bypassing a conflict.
+
+The GitHub adapter's `review(changes)` reads one immutable head and returns per-file `ready`, `already-applied` or `conflict` states. `commit()` skips exact already-applied files, returns their count as `alreadyApplied`, and reports the number of actual writes in `files`. If `files` is zero, no new commit or publishing run was created.
+
 To ignore browser drafts:
 
 ```js

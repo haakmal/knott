@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
 class Element {
   constructor(tag='div') { this.tagName=tag.toUpperCase();this.children=[];this.dataset={};this.attributes={};this.events={};this.value='';this.hidden=false;this.open=false;this.className='';this.ownerDocument=globalThis.document;this._text='';this.style={setProperty(name,value){this[name]=value;},removeProperty(name){delete this[name];}}; }
   get textContent(){return this._text+this.children.map(c=>c.textContent).join('');}
@@ -68,12 +69,58 @@ const progress=new Element('rect');progress.setAttribute('data-toast-progress','
 const timer=new Element('svg');timer.className='toast-timer';timer.append(progress);
 $('toast').append(timer,$('toast-message'),$('toast-close'));
 for(const node of nodes.values())node.ownerDocument=globalThis.document;
-Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}});
+Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
+const sessionStorageValues=new Map();
+Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{getItem:k=>sessionStorageValues.get(k)??null,setItem:(k,v)=>sessionStorageValues.set(k,v),removeItem:k=>sessionStorageValues.delete(k)}});
 const projectBase=new URL('../../',import.meta.url), fixtureBase=new URL('./fixtures/project/',import.meta.url);
 globalThis.fetch=async url=>{try{const path=new URL(url).href.slice(projectBase.href.length);const content=await readFile(new URL(path,fixtureBase),'utf8');return {ok:true,status:200,text:async()=>content};}catch{return {ok:false,status:404,text:async()=>''};}};
+const reconnectMode=process.env.KNOTT_TEST_RECONNECT_UI;
+let releaseConnection,bootRequests=0;
+if(reconnectMode){
+  const {createRepositorySession}=await import('../core/repository-session.js');
+  createRepositorySession({project:projectBase.href}).save({owner:'owner',repo:'remembered',branch:'main',token:'remembered-test-token'},{remember:reconnectMode==='device'});
+  storage.set('knott-repository',JSON.stringify({owner:'legacy',repo:'different',branch:'old'}));
+  const sourceFetch=globalThis.fetch;
+  globalThis.fetch=async(url,options)=>{
+    if(!String(url).startsWith('https://api.github.com/'))return sourceFetch(url,options);
+    bootRequests++;
+    if(reconnectMode==='offline')throw new Error('Test network unavailable');
+    if(reconnectMode==='expired')return {ok:false,status:401,json:async()=>({message:'Bad credentials'})};
+    if(['disconnect-race','replace-race'].includes(reconnectMode)&&bootRequests===1)await new Promise(resolve=>{releaseConnection=resolve;});
+    return {ok:true,status:200,json:async()=>({object:{sha:'a'.repeat(40)}})};
+  };
+}
 const nativeTimeout=globalThis.setTimeout;globalThis.setTimeout=(fn,ms,...args)=>{const timer=nativeTimeout(fn,ms,...args);if(ms>=5000)timer.unref();return timer;};
 await import('../workbench/workbench.js');
 const {knott}=await import('../core/knott.js');
+if(reconnectMode){
+  const settle=async()=>{for(let index=0;index<12;index++)await new Promise(resolve=>setImmediate(resolve));};
+  const press=async text=>{const action=$('project-actions').querySelectorAll('button').find(node=>node.textContent===text);assert.ok(action);await action.fire('click');};
+  await settle();
+  if(reconnectMode==='disconnect-race'){
+    assert.equal($('connection-label').textContent,'Connecting…');await $('connection-button').fire('click');await press('Disconnect');releaseConnection();await settle();
+    assert.equal($('connection-label').textContent,'Local');
+    assert.ok(![...storage.values(),...sessionStorageValues.values()].some(value=>value.includes('remembered-test-token')));
+  }else if(reconnectMode==='replace-race'){
+    await $('connection-button').fire('click');const inputs=$('project-detail').querySelectorAll('input');inputs[0].value='owner/replacement';inputs[1].value='next';inputs[2].value='replacement-test-token';
+    await press('Connect repository');releaseConnection();await settle();
+    assert.equal($('connection-label').textContent,'Connected');assert.match($('connection-status').textContent,/owner\/replacement · next/);
+    assert.ok([...sessionStorageValues.values()].some(value=>value.includes('replacement-test-token')));
+    assert.ok(![...storage.values(),...sessionStorageValues.values()].some(value=>value.includes('remembered-test-token')));
+  }else if(reconnectMode==='expired'){
+    assert.equal($('connection-label').textContent,'Local');assert.equal(bootRequests,1);
+    assert.ok(![...storage.values(),...sessionStorageValues.values()].some(value=>value.includes('remembered-test-token')));
+  }else if(reconnectMode==='offline'){
+    assert.equal($('connection-label').textContent,'Local');assert.equal(bootRequests,1);
+    assert.ok([...sessionStorageValues.values()].some(value=>value.includes('remembered-test-token')));
+  }else{
+    assert.equal($('connection-label').textContent,'Connected');assert.equal(bootRequests,1);assert.match($('connection-status').textContent,/owner\/remembered · main/);
+    await $('connection-button').fire('click');assert.equal($('project-detail').querySelectorAll('input')[2].value,'');
+    assert.equal($('project-detail').querySelectorAll('input').find(node=>node.name==='remember-repository').checked,reconnectMode==='device');
+  }
+  assert.ok(!JSON.stringify(await knott.files()).includes('remembered-test-token'));
+  process.exit(0);
+}
 const click=async (root,text)=>{const b=root.querySelectorAll('button').find(b=>b.textContent===text);assert.ok(b,`Missing button: ${text}`);await b.fire('click');};
 const record=async label=>{const b=$('records').querySelectorAll('button').find(b=>b.textContent.startsWith(label));assert.ok(b,`Missing row: ${label}`);await b.fire('click');};
 const edit=async(name,value)=>{const n=$($('project-dialog').open?'project-detail':'detail').querySelectorAll('input,textarea,select').find(n=>n.name===name);assert.ok(n,`Missing field: ${name}`);n.value=value;await n.fire('input');};
@@ -347,6 +394,41 @@ await test('connection indicator tracks successful connection, invalid credentia
     assert.ok(![...storage.values()].some(value=>value.includes('fresh-session-token')));assert.ok(knott.changes().length);
   } finally {globalThis.fetch=originalFetch;}
 });
+await test('repository credentials survive refresh, remain scoped, and Disconnect forgets both storage modes',async()=>{
+  const sourceFetch=globalThis.fetch,calls=[];
+  globalThis.fetch=async(url,options)=>{
+    if(!String(url).startsWith('https://api.github.com/'))return sourceFetch(url,options);
+    calls.push({url,options});return {ok:true,status:200,json:async()=>({object:{sha:'b'.repeat(40)}})};
+  };
+  try{
+    await $('connection-button').fire('click');let inputs=$('project-detail').querySelectorAll('input');
+    inputs[0].value='owner/persistent';inputs[1].value='main';inputs[2].value='private-persistence-test-token';
+    await click($('project-actions'),'Connect repository');
+    assert.ok([...sessionStorageValues.values()].some(value=>value.includes('private-persistence-test-token')));
+    assert.ok(![...storage.values()].some(value=>value.includes('private-persistence-test-token')));
+    assert.ok(!JSON.stringify(await knott.files()).includes('private-persistence-test-token'));
+    inputs=$('project-detail').querySelectorAll('input');assert.equal(inputs[2].value,'');
+    inputs.find(node=>node.name==='remember-repository').checked=true;
+    await click($('project-actions'),'Reconnect');
+    assert.ok([...storage.values()].some(value=>value.includes('private-persistence-test-token')));
+    assert.ok(![...sessionStorageValues.values()].some(value=>value.includes('private-persistence-test-token')));
+    inputs=$('project-detail').querySelectorAll('input');inputs[1].value='another-branch';const before=calls.length;
+    await click($('project-actions'),'Reconnect');assert.equal(calls.length,before);assert.match($('toast-message').textContent,/Enter an access token/);
+    inputs[1].value='main';inputs.find(node=>node.name==='remember-repository').checked=false;
+    await click($('project-actions'),'Reconnect');
+    assert.ok([...sessionStorageValues.values()].some(value=>value.includes('private-persistence-test-token')));
+    assert.ok(![...storage.values()].some(value=>value.includes('private-persistence-test-token')));
+    const pending=knott.changes();await click($('project-actions'),'Disconnect');
+    assert.ok(![...storage.values(),...sessionStorageValues.values()].some(value=>value.includes('private-persistence-test-token')));
+    assert.deepEqual(knott.changes(),pending);
+  }finally{globalThis.fetch=sourceFetch;}
+});
+await test('startup reconnects tab/device credentials once and handles rejection, offline and connection races',()=>{
+  for(const mode of ['tab','device','expired','offline','disconnect-race','replace-race']){
+    const result=spawnSync(process.execPath,[new URL(import.meta.url).pathname],{encoding:'utf8',env:{...process.env,KNOTT_TEST_RECONNECT_UI:mode},timeout:15000});
+    assert.equal(result.status,0,`${mode}: ${result.stderr || result.stdout}`);
+  }
+});
 await test('Workbench and Loom retain dirty records, view state and focus; shortcuts save only the visible workspace',async()=>{
   await $('project-close').fire('click');await select('strings','games');await mode('knots');await record('Azul');
   const savedNote=(await knott.get('games','azul')).notes;
@@ -455,6 +537,128 @@ await test('a successful commit acknowledges saved drafts without replacing unfi
   await $('publishing-settings').fire('click');const restored=$('project-detail').querySelectorAll('input').find(node=>node.name==='publishing-enabled');
   restored.checked=true;await restored.fire('change');await click($('project-actions'),'Save');
 });
+const {parse:parseYAML,stringify:stringifyYAML}=await import('../core/yaml.js');
+const {GitHubRepository,GitConflictError}=await import('../core/github.js');
+const settleUI=async()=>{for(let index=0;index<10;index++)await new Promise(resolve=>setImmediate(resolve));};
+async function withRepositoryUI(overrides,action){
+  const originals=Object.fromEntries(['connect','review','commit','publication'].map(name=>[name,GitHubRepository.prototype[name]]));
+  const receipts={commits:[],publications:0};
+  GitHubRepository.prototype.connect=async function(){this.head='e'.repeat(40);return {head:this.head};};
+  GitHubRepository.prototype.publication=async function(sha){receipts.publications++;return {sha,state:'published',label:'Published',url:'https://github.com/owner/knott/actions/runs/1'};};
+  GitHubRepository.prototype.commit=async function(files,message){receipts.commits.push({files:structuredClone(files),message});return {files:files.length,alreadyApplied:0,sha:'f'.repeat(40)};};
+  for(const [key,value] of Object.entries(overrides))GitHubRepository.prototype[key]=value;
+  try{
+    await $('project-settings').fire('click');const inputs=$('project-detail').querySelectorAll('input');inputs[0].value='owner/knott';inputs[1].value='main';inputs[2].value='reconcile-ui-test-token';
+    await click($('project-actions'),$('project-actions').querySelectorAll('button').some(node=>node.textContent==='Reconnect')?'Reconnect':'Connect repository');
+    await $('project-close').fire('click');await action(receipts);
+  }finally{
+    confirmAnswer=true;await $('project-settings').fire('click');await click($('project-actions'),'Disconnect');await $('project-close').fire('click');
+    for(const [name,method] of Object.entries(originals))GitHubRepository.prototype[name]=method;
+  }
+}
+async function includeOnly(paths){
+  for(const input of $('project-detail').querySelectorAll('input').filter(node=>node.name==='publish-file')){input.checked=paths.includes(input.dataset.path);await input.fire('change');}
+}
+async function stageWeaveName(name){
+  const path=(await knott.config()).weaves,values=parseYAML(await knott.readFile(path));values[0].name=name;await knott.stageFile(path,stringifyYAML(values));await settleUI();return path;
+}
+const resolution=()=> $('project-detail').querySelectorAll('select').find(node=>node.name==='conflict-resolution');
+const proposed=()=> $('project-detail').querySelectorAll('textarea').find(node=>node.name==='conflict-source');
+async function chooseResolution(value){const control=resolution();assert.ok(control);control.value=value;await control.fire('change');}
+
+await test('selected-file publishing ignores newer unselected drafts and preserves them locally',async()=>{
+  const gamesPath=(await knott.config()).strings.games.data;
+  await knott.update('games','azul',{notes:'A Games draft outside this publish.'});
+  const weavePath=await stageWeaveName('Selected weave');
+  await withRepositoryUI({},async receipts=>{
+    await $('commit').fire('click');await includeOnly([]);
+    assert.equal($('project-actions').querySelectorAll('button').find(node=>node.textContent==='Publish to GitHub').disabled,true);
+    await includeOnly([weavePath]);
+    await knott.update('games','azul',{notes:'A newer unselected Games draft.'});await settleUI();
+    await click($('project-actions'),'Publish to GitHub');
+    assert.deepEqual(receipts.commits[0].files.map(file=>file.path),[weavePath]);
+    assert.ok(knott.changes().some(file=>file.path===gamesPath&&file.source.includes('A newer unselected Games draft.')));
+    assert.ok(!knott.changes().some(file=>file.path===weavePath));
+  });
+});
+
+await test('a conflict review applies an explicit merged draft, preserves selection/message and refreshes a clean affected form',async()=>{
+  const gamesPath=(await knott.config()).strings.games.data;
+  const local=await knott.get('games');local.push({id:'reconciliation-local',title:'Local addition',categories:[],available:true});
+  await knott.stageFile(gamesPath,stringifyYAML(local));await settleUI();
+  const remote=local.filter(record=>record.id!=='reconciliation-local').map(record=>record.id==='azul'?{...record,notes:'GitHub notes retained by the merge',entryOnly:true}:record);
+  const remoteSource=stringifyYAML(remote),merged=stringifyYAML([...remote,local.at(-1)]);
+  const weavePath=await stageWeaveName('Saved counter before conflict');
+  await record('Azul');const oldNotes=$('detail').querySelectorAll('textarea').find(node=>node.name==='notes');
+  await $('loom-view').fire('click');const unfinished=$('loom-workspace').querySelectorAll('input').find(node=>node.name==='name');unfinished.value='Unfinished unrelated weave';await unfinished.fire('input');
+  let attempts=0;
+  await withRepositoryUI({commit:async function(files,message){
+    attempts++;
+    if(attempts===1)throw new GitConflictError('Games changed in GitHub.',{head:'e'.repeat(40),files:files.map(file=>({...file,remoteSource:file.path===gamesPath?remoteSource:file.base,status:file.path===gamesPath?'conflict':'ready'}))});
+    return {files:files.length,alreadyApplied:0,sha:'f'.repeat(40)};
+  }},async()=>{
+    await $('commit').fire('click');await includeOnly([gamesPath,weavePath]);
+    await edit('commit-message','Publish the reviewed game data');
+    await click($('project-actions'),'Publish to GitHub');
+    assert.equal($('project-title').textContent,'Review GitHub changes');
+    assert.equal($('project-actions').querySelectorAll('button').find(node=>node.textContent==='Apply resolutions').disabled,true);
+    const before=knott.changes();await chooseResolution('draft');proposed().value=merged;await proposed().fire('input');
+    assert.deepEqual(knott.changes(),before);await click($('project-actions'),'Apply resolutions');await settleUI();
+    assert.equal(attempts,1);assert.equal($('project-title').textContent,'Publish changes');
+    assert.equal($('project-detail').querySelectorAll('input').find(node=>node.name==='commit-message').value,'Publish the reviewed game data');
+    assert.deepEqual($('project-detail').querySelectorAll('input').filter(node=>node.name==='publish-file'&&node.checked).map(node=>node.dataset.path).sort(),[gamesPath,weavePath].sort());
+    const reconciled=knott.changes().find(file=>file.path===gamesPath);assert.equal(reconciled.base,remoteSource);
+    assert.equal((await knott.get('games','azul')).entryOnly,true);assert.ok(await knott.get('games','reconciliation-local'));
+    const refreshedNotes=$('detail').querySelectorAll('textarea').find(node=>node.name==='notes');assert.notEqual(refreshedNotes,oldNotes);assert.equal(refreshedNotes.value,'GitHub notes retained by the merge');
+    assert.equal(unfinished.value,'Unfinished unrelated weave');assert.ok($('loom-workspace').contains(unfinished));
+    await click($('project-actions'),'Publish to GitHub');assert.equal(attempts,2);
+    assert.equal(unfinished.value,'Unfinished unrelated weave');assert.ok(!knott.changes().some(file=>[gamesPath,weavePath].includes(file.path)));
+  });
+  await $('loom-discard').fire('click');await $('workbench-view').fire('click');await $('close').fire('click');
+});
+
+await test('Use GitHub guards an affected unfinished form and then clears only that file draft',async()=>{
+  const gamesPath=(await knott.config()).strings.games.data;
+  await knott.update('games','azul',{notes:'Local version before choosing GitHub'});const weavePath=await stageWeaveName('Weave draft retained after GitHub choice');
+  const remote=(await knott.get('games')).map(record=>record.id==='azul'?{...record,notes:'Accepted GitHub note'}:record),remoteSource=stringifyYAML(remote);
+  await record('Azul');await edit('notes','Unfinished affected record');const note=$('detail').querySelectorAll('textarea').find(node=>node.name==='notes');
+  await withRepositoryUI({review:async files=>({head:'e'.repeat(40),files:files.map(file=>({...file,remoteSource,status:'conflict'}))})},async()=>{
+    await $('commit').fire('click');await includeOnly([gamesPath]);await click($('project-actions'),'Check GitHub');await chooseResolution('github');
+    assert.equal(proposed().readOnly,true);assert.equal(proposed().value,remoteSource);
+    await click($('project-actions'),'Apply resolutions');assert.match($('toast-message').textContent,/unfinished Workbench form/);
+    assert.ok($('detail').contains(note));assert.equal(note.value,'Unfinished affected record');assert.ok(knott.changes().some(file=>file.path===gamesPath));
+    await $('project-close').fire('click');await $('close').fire('click');await record('Azul');
+    await $('commit').fire('click');await includeOnly([gamesPath]);await click($('project-actions'),'Check GitHub');await chooseResolution('github');await click($('project-actions'),'Apply resolutions');await settleUI();
+    assert.ok(!knott.changes().some(file=>file.path===gamesPath));assert.ok(knott.changes().some(file=>file.path===weavePath));
+    assert.equal((await knott.get('games','azul')).notes,'Accepted GitHub note');assert.equal($('detail').querySelectorAll('textarea').find(node=>node.name==='notes').value,'Accepted GitHub note');
+    assert.equal($('project-actions').querySelectorAll('button').find(node=>node.textContent==='Publish to GitHub').disabled,true);
+  });
+  await $('close').fire('click');
+});
+
+await test('missing remote files cannot be accepted implicitly and invalid proposed YAML preserves drafts',async()=>{
+  const gamesPath=(await knott.config()).strings.games.data;await knott.update('games','azul',{notes:'Explicitly restoring a deleted file'});
+  await withRepositoryUI({review:async files=>({head:'e'.repeat(40),files:files.map(file=>({...file,remoteSource:null,status:'conflict'}))})},async()=>{
+    await $('commit').fire('click');await includeOnly([gamesPath]);await click($('project-actions'),'Check GitHub');
+    assert.equal(resolution().children.find(node=>node.value==='github').disabled,true);
+    await chooseResolution('github');assert.equal(resolution().value,'');
+    await chooseResolution('draft');const valid=proposed().value,before=knott.changes();proposed().value='[unclosed';await proposed().fire('input');
+    await click($('project-actions'),'Apply resolutions');assert.equal($('project-title').textContent,'Review GitHub changes');assert.deepEqual(knott.changes(),before);
+    assert.equal(proposed().value,'[unclosed');assert.equal($('toast').dataset.kind,'error');
+    proposed().value=valid;await proposed().fire('input');await click($('project-actions'),'Apply resolutions');
+    assert.equal(knott.changes().find(file=>file.path===gamesPath).base,null);
+  });
+});
+
+await test('already-applied selected files are acknowledged without starting publication',async()=>{
+  const path=await stageWeaveName('Already in GitHub');
+  await withRepositoryUI({commit:async files=>({files:0,alreadyApplied:files.length,sha:'e'.repeat(40)})},async receipts=>{
+    await $('commit').fire('click');await includeOnly([path]);await click($('project-actions'),'Publish to GitHub');
+    assert.ok(!knott.changes().some(file=>file.path===path));assert.equal(receipts.publications,0);
+    assert.match($('toast-message').textContent,/already match GitHub/);
+  });
+});
+
 await test('string removal reports inbound references in one toast and keeps the selected string',async()=>{
   await $('project-close').fire('click');
   await select('strings','games');const before=JSON.stringify(knott.changes());

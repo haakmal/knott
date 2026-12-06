@@ -1,8 +1,8 @@
-// Small GitHub Git Data API adapter. No token is written to browser storage.
+// Small GitHub Git Data API adapter. Tokens stay private here; the workbench owns persistence.
 import { safePath } from './knott.js';
 
 export class GitConflictError extends Error {
-  constructor(message) { super(message); this.name = 'GitConflictError'; this.code = 'CONFLICT'; }
+  constructor(message, review) { super(message); this.name = 'GitConflictError'; this.code = 'CONFLICT'; if (review) this.review = review; }
 }
 
 const segment = value => encodeURIComponent(value);
@@ -11,6 +11,18 @@ const fromBase64 = value => {
   const binary = atob(value.replace(/\s/g, ''));
   return new TextDecoder().decode(Uint8Array.from(binary, character => character.charCodeAt(0)));
 };
+
+function submittedChanges(changes) {
+  if (!Array.isArray(changes) || !changes.length) throw new Error('There are no changes to commit.');
+  const paths = new Set();
+  return changes.map(change => {
+    safePath(change?.path);
+    if (paths.has(change.path)) throw new Error(`Repeated changed file: ${change.path}.`);
+    paths.add(change.path);
+    if (typeof change.source !== 'string' || !(change.base === null || typeof change.base === 'string')) throw new Error('Every change needs source text and its original base.');
+    return { path: change.path, source: change.source, base: change.base };
+  });
+}
 
 export class GitHubRepository {
   #token;
@@ -82,31 +94,35 @@ export class GitHubRepository {
     if (deploy?.status === 'completed' && deploy.conclusion === 'success') return { ...receipt, state: 'published', label: 'Published' };
     return { ...receipt, state: 'complete', label: 'Workflow completed — check deployment' };
   }
+  /** Compare every submitted file at one immutable head without writing to Git. */
+  async review(changes) {
+    const submitted = submittedChanges(changes), { head } = await this.connect(), files = [];
+    for (const change of submitted) {
+      const current = await this.readFile(change.path, head), remoteSource = current?.source ?? null;
+      const status = remoteSource === change.source ? 'already-applied' : remoteSource === change.base ? 'ready' : 'conflict';
+      files.push({ ...change, remoteSource, status });
+    }
+    return { head, files };
+  }
   async commit(changes, message = 'Update Knott data') {
     if (this.#busy) throw new Error('A commit is already in progress.');
-    if (!Array.isArray(changes) || !changes.length) throw new Error('There are no changes to commit.');
+    const submitted = submittedChanges(changes);
     if (typeof message !== 'string' || !message.trim()) throw new Error('Enter a commit message.');
-    const paths = new Set();
-    for (const change of changes) {
-      safePath(change.path);
-      if (paths.has(change.path)) throw new Error(`Repeated changed file: ${change.path}.`);
-      paths.add(change.path);
-      if (typeof change.source !== 'string' || !(change.base === null || typeof change.base === 'string')) throw new Error('Every change needs source text and its original base.');
-    }
     this.#busy = true;
     try {
       // Resolve one head, then read every base at that immutable commit.
-      // An unrelated commit is safe; changed managed files are never overwritten.
-      const { head } = await this.connect();
-      for (const change of changes) {
-        const current = await this.readFile(change.path, head);
-        if ((current?.source ?? null) !== change.base) throw new GitConflictError(`${change.path} changed in GitHub. Your drafts are kept. Pull the newer files, reconcile them and try again.`);
-      }
+      // Retry-safe identical files need no write. Different content stays a conflict.
+      const review = await this.review(submitted), { head } = review;
+      const conflict = review.files.find(file => file.status === 'conflict');
+      if (conflict) throw new GitConflictError(`${conflict.path} changed in GitHub. Your drafts are kept. Review the GitHub version and resolve this file before trying again.`, review);
+      const pending = review.files.filter(file => file.status === 'ready');
+      const alreadyApplied = review.files.length - pending.length;
+      if (!pending.length) return { sha: head, url: `https://github.com/${this.repository}/commit/${head}`, files: 0, alreadyApplied };
       const parent = await this.request(`git/commits/${segment(head)}`);
       if (!parent.tree?.sha) throw new Error('GitHub did not return the base tree.');
       const tree = await this.request('git/trees', { method: 'POST', body: {
         base_tree: parent.tree.sha,
-        tree: changes.map(change => ({ path: change.path, mode: '100644', type: 'blob', content: change.source }))
+        tree: pending.map(change => ({ path: change.path, mode: '100644', type: 'blob', content: change.source }))
       } });
       const commit = await this.request('git/commits', { method: 'POST', body: { message: message.trim(), tree: tree.sha, parents: [head] } });
       try {
@@ -117,13 +133,13 @@ export class GitHubRepository {
         // branch once, without sending the commit again.
         try {
           const ref = await this.request(`git/ref/heads/${pathSegments(this.branch)}`);
-          if (ref.object?.sha === commit.sha) { this.head = commit.sha; return { sha: commit.sha, url: commit.html_url || `https://github.com/${this.repository}/commit/${commit.sha}`, files: changes.length }; }
+          if (ref.object?.sha === commit.sha) { this.head = commit.sha; return { sha: commit.sha, url: commit.html_url || `https://github.com/${this.repository}/commit/${commit.sha}`, files: pending.length, alreadyApplied }; }
         } catch { /* Original outcome remains uncertain. */ }
         const uncertain = new Error('The commit outcome could not be confirmed. Drafts are kept. Check the GitHub branch before trying again.');
         uncertain.code = 'UNCERTAIN'; throw uncertain;
       }
       this.head = commit.sha;
-      return { sha: commit.sha, url: commit.html_url || `https://github.com/${this.repository}/commit/${commit.sha}`, files: changes.length };
+      return { sha: commit.sha, url: commit.html_url || `https://github.com/${this.repository}/commit/${commit.sha}`, files: pending.length, alreadyApplied };
     } finally { this.#busy = false; }
   }
   disconnect() { this.#token = ''; this.head = null; }

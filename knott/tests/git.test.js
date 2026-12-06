@@ -114,6 +114,52 @@ test('changed remote content prevents any Git mutation', async () => {
   await assert.rejects(f.git.commit([{ path: 'strings/a.yaml', source: 'New', base: 'Stale' }]), GitConflictError);
   assert.equal(f.calls.filter(call => call.method !== 'GET').length, 0);
 });
+test('review reads every file at one immutable head and file conflicts retain the complete review', async () => {
+  const f = fixture();
+  const changes = [
+    { path: 'strings/new.yaml', source: '[]\n', base: null },
+    { path: 'knott.yaml', source: f.files.get('knott.yaml'), base: 'An older manifest' },
+    { path: 'strings/a.yaml', source: 'title: My draft\n', base: 'An older source' }
+  ];
+  const original = structuredClone(changes), review = await f.git.review(changes);
+  assert.equal(review.head, 'head-one');
+  assert.deepEqual(review.files.map(file => file.status), ['ready', 'already-applied', 'conflict']);
+  assert.deepEqual(review.files.map(file => file.remoteSource), [null, f.files.get('knott.yaml'), f.files.get('strings/a.yaml')]);
+  assert.ok(f.calls.filter(call => call.path.startsWith('contents/')).every(call => new URL(call.url).searchParams.get('ref') === review.head));
+  await assert.rejects(f.git.commit(changes), error => {
+    assert.equal(error.code, 'CONFLICT'); assert.deepEqual(error.review, review); return true;
+  });
+  assert.ok(f.calls.every(call => call.method === 'GET')); assert.deepEqual(changes, original);
+});
+test('already-applied retries return the existing head without creating a commit or pushing a ref', async () => {
+  const f = fixture();
+  const receipt = await f.git.commit([
+    { path: 'strings/a.yaml', source: f.files.get('strings/a.yaml'), base: 'Earlier source' },
+    { path: 'knott.yaml', source: f.files.get('knott.yaml'), base: null }
+  ]);
+  assert.deepEqual(receipt, { sha: 'head-one', url: 'https://github.com/owner/knott/commit/head-one', files: 0, alreadyApplied: 2 });
+  assert.ok(f.calls.every(call => call.method === 'GET'));
+});
+test('a mixed retry writes only ready files in one atomic commit', async () => {
+  const f = fixture();
+  const receipt = await f.git.commit([
+    { path: 'strings/a.yaml', source: 'title: Changed\n', base: f.files.get('strings/a.yaml') },
+    { path: 'knott.yaml', source: f.files.get('knott.yaml'), base: 'Earlier manifest' }
+  ]);
+  assert.equal(receipt.files, 1); assert.equal(receipt.alreadyApplied, 1);
+  const tree = f.calls.find(call => call.path === 'git/trees');
+  assert.deepEqual(tree.body.tree, [{ path: 'strings/a.yaml', mode: '100644', type: 'blob', content: 'title: Changed\n' }]);
+  assert.equal(f.calls.filter(call => call.path === 'git/commits').length, 1);
+  assert.deepEqual(f.calls.at(-1).body, { sha: 'commit-two', force: false });
+});
+test('formatting-only differences still require an explicit resolution', async () => {
+  const f = fixture(), base = f.files.get('strings/a.yaml');
+  f.files.set('strings/a.yaml', 'title: "Café"\n');
+  const changes = [{ path: 'strings/a.yaml', source: 'title: Edited\n', base }];
+  assert.equal((await f.git.review(changes)).files[0].status, 'conflict');
+  await assert.rejects(f.git.commit(changes), GitConflictError);
+  assert.ok(f.calls.every(call => call.method === 'GET'));
+});
 test('a newly created local file cannot replace an existing remote file', async () => {
   const f = fixture();
   await assert.rejects(f.git.commit([{ path: 'strings/a.yaml', source: 'New', base: null }]), /changed in GitHub/);
