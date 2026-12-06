@@ -1,5 +1,19 @@
 # Changelog
 
+## 03B.2 — Workbench clarity / 0.3.5 — 2026-12-06
+
+- Made the labelled String selector the workbench context. Knots and Fields now switch within the selected string; the former Strings mode is labelled Fields to distinguish a collection from its field definitions.
+- Moved Presentation beside these controls. Opening it retains an in-progress schema draft. Added a labelled String actions menu for creation, export and removal.
+- Added `removeString()` and a confirmation explaining that removal unregisters the collection while retaining its YAML files and saved file drafts. Incoming schema references and saved weaves block removal. The homepage falls back to a remaining string; removing the last string leaves a usable empty project.
+- Protected retained local file drafts against accidental replacement when reusing a removed string key. Existing Git checks also protect retained remote files.
+- Consolidated transient notifications into one centred toast. It closes after ten seconds, pauses its remaining time on hover or keyboard focus, and has a close button. Its animated border follows the same countdown; reduced-motion preferences use a static border. Errors no longer appear again in the editor or footer, and typing does not dismiss them.
+- Added a visible Connected/Local control. Green/red dots show session connection state; success/error toast borders use the same limited colour exception. Disconnect and direct invalid-credential responses clear the connection indicator.
+- Standardised checkbox padding, label spacing and two-column groups in record, field and Presentation controls. Added labelled checkbox groups and input-to-help associations. Reference choices now retain valid zero and false display values.
+- Allowed narrow header controls to wrap and anchored String actions to its context to avoid overflowing a narrow pane. Kept the flat bordered design, existing light/dark controls and deferred Loom UI.
+- Kept publishing settings usable after removing the final string. Updated the compact guides and retained the previous native-fetch binding fix.
+
+Validation: 132 automated tests pass, including countdown/hover/focus/close behavior, navigation, connection state, form semantics and retained-file removal. A remove-last-string build produced an empty homepage and working workbench without deleting source YAML. This is a direct overlay for 03B.1.1 / 0.3.4; no data or folder migration is required. Real-browser visual and authenticated GitHub verification remain outstanding.
+
 ## 03B.1.1 — Browser fetch fix / 0.3.4 — 2026-12-06
 
 - Fixed repository connection throwing `'fetch' called on an object that does not implement interface Window`. The default native fetch function is now bound to the browser global before the repository adapter stores it.

@@ -5,21 +5,19 @@ import { monitorPublication } from '../core/publishing.js';
 import { assertSchema } from '../core/validation.js';
 import { el, button, display, download, tarFiles, icon, helpHint } from './dom.js';
 import { recordFields, fieldTypes } from './fields.js';
+import { createToast } from './toasts.js';
 
 const $ = id => document.getElementById(id);
+const toaster = createToast($('toast'), { duration: 10000 });
 let manifest, stringName, schema, knots = [], selected = null, view = 'table', context = 'string';
-let editor = null, repository = null, repoSettings = {}, request = 0, renderTicket = 0, toastTimer, referenceLabels = {};
+let editor = null, repository = null, repoSettings = {}, request = 0, renderTicket = 0, referenceLabels = {};
 let uiBusy = false, bench = 'knots';
 let publication = null, publicationMonitor = null;
 const publicationKey = `knott:publication:${new URL('../../', import.meta.url).href}`;
 const publishingEnabled = () => manifest?.publishing?.enabled === true;
 const safe = action => (...args) => Promise.resolve().then(() => action(...args)).catch(showError);
 const titleOf = record => display(record[schema?.presentation?.primary || schema?.fields?.[0]?.name || 'id'] ?? record.id);
-function notify(message) {
-  $('toast').textContent = message; $('toast').hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 5500);
-  $('status').textContent = knott.status().storageWarning || message;
-}
+function notify(message, kind = 'info') { toaster.show(message, { kind }); }
 function draftNotice(action = 'Draft saved') {
   return knott.status().storageAvailable ? `${action} locally.` : `${action} for this visit only. Export drafts before leaving.`;
 }
@@ -38,18 +36,25 @@ async function operation(action) {
 }
 function showError(error) {
   const message = error?.message || String(error);
-  if (!$('inspector').hidden) { $('inspector-error').textContent = message; $('inspector-error').hidden = false; }
-  notify(message);
+  if(error?.status===401){publicationMonitor?.stop();repository?.disconnect();repository=null;updateStatus();if(editor?.kind==='commit')showCommit();}
+  notify(message, 'error');
 }
-function clearError() { $('inspector-error').hidden = true; $('inspector-error').textContent = ''; }
 function updateStatus() {
   const status = knott.status(), count = status.dirtyCount;
   $('change-count').textContent = count;
   $('commit-label').textContent = publishingEnabled() ? 'Publish' : 'Commit';
   $('commit').disabled = !count || uiBusy; $('commit').hidden = !count;
-  $('connection-status').textContent = repository ? `${repoSettings.repo} / ${repoSettings.branch}` : 'Local';
+  $('connection-status').textContent = repository ? `${repoSettings.owner}/${repoSettings.repo} · ${repoSettings.branch}` : 'Local drafts';
+  $('connection-button').dataset.connected = String(!!repository);
+  $('connection-label').textContent = repository ? 'Connected' : 'Local';
+  $('connection-button').title = repository ? `Connected to ${repoSettings.owner}/${repoSettings.repo} · ${repoSettings.branch}` : 'Connect a repository';
+  if(editor?.kind==='repository') {
+    if(editor.connectionNode)editor.connectionNode.textContent=repository?'Connected':'Not connected';
+    if(editor.connectAction)editor.connectAction.textContent=repository?'Reconnect':'Connect repository';
+    if(editor.disconnectAction)editor.disconnectAction.hidden=!repository;
+  }
   $('file-status').textContent = count ? `${count} file${count === 1 ? '' : 's'} pending` : '';
-  $('status').textContent = status.storageWarning || (count ? 'Drafts saved' : '');
+  $('status').textContent = status.storageWarning || '';
   const link = $('publication-status'), matches = publication && publication.repository === `${repoSettings.owner}/${repoSettings.repo}` && publication.branch === repoSettings.branch;
   link.hidden = !matches;
   if (matches) { link.textContent = publication.label; link.href = publication.url; link.title = `Commit ${publication.sha.slice(0,7)}. ${publication.detail || 'Open publishing status in GitHub.'}`; }
@@ -57,7 +62,7 @@ function updateStatus() {
 }
 function modified() {
   if (!editor) return;
-  editor.dirty = true; $('edit-state').textContent = 'Unsaved'; $('structure-state').hidden = !(editor.kind === 'schema' && $('inspector').hidden); clearError();
+  editor.dirty = true; $('edit-state').textContent = 'Unsaved'; $('structure-state').hidden = !(editor.kind === 'schema' && $('inspector').hidden);
 }
 function canLeave() {
   if (uiBusy) return false;
@@ -67,35 +72,37 @@ function canLeave() {
 function panel(title, kind, tabs = false) {
   $('inspector').hidden = false; $('structure-state').hidden=true; $('inspector-title').textContent = title; $('record-menu').hidden = true; $('record-menu').open = false; $('record-actions').replaceChildren();
   $('inspector-tabs').hidden = !tabs; $('edit-state').textContent = editor?.dirty ? 'Unsaved' : '';
-  $('detail').replaceChildren(); $('inspector-actions').replaceChildren(); clearError();
+  $('detail').replaceChildren(); $('inspector-actions').replaceChildren();
   if(bench==='knots')renderRecords();
 }
 function dismiss(force = false) {
   if (!force && !canLeave()) return;
-  editor = null; selected = null; $('inspector').hidden = true; $('structure-state').hidden=true; clearError();
+  editor = null; selected = null; $('inspector').hidden = true; $('structure-state').hidden=true;
   bench = 'knots'; markNav(); renderRecords();
 }
 function markNav() {
-  $('bench').value = bench;
+  $('bench-knots').setAttribute('aria-pressed',String(bench==='knots'));
+  $('bench-fields').setAttribute('aria-pressed',String(bench==='strings'));
+  $('presentation').setAttribute('aria-pressed',String(editor?.kind==='schema'&&editor.openField==='presentation'&&!$('inspector').hidden));
   $('strings').value = stringName || '';
   $('heading').textContent = bench === 'strings' ? 'Fields' : 'Knots';
   $('empty-work').textContent = bench === 'strings' ? 'Select a field' : 'Select a knot';
   $('new').title = $('new').ariaLabel = bench === 'strings' ? 'New field' : 'New knot';
   $('new-label').textContent=$('new').title;
-  $('workspace-hint').textContent=bench==='strings'?'Choose a field to edit its definition. Save stages the whole string structure. Presentation sets the columns shown while editing knots.':'Select a string, then open a knot to edit it. Close the editor to see every schema field. Use the view menu to switch between table and list.';
+  $('workspace-hint').textContent=bench==='strings'?'Fields define the selected string. Choose a field to edit it. Presentation controls its list labels and page fields. Save stages the whole structure.':'A string is a collection, such as Games or Recipes. Open a knot to edit it. Fields defines its data; Presentation controls how it appears.';
   $('view-menu').hidden = bench === 'strings';
   $('structure-state').hidden = !(bench === 'strings' && editor?.dirty && $('inspector').hidden);
-  $('bench').disabled = !schema; $('new').disabled = !schema;
+  $('bench-knots').disabled = !schema; $('bench-fields').disabled = !schema; $('presentation').disabled = !schema; $('new').disabled = !schema;
   $('export-string').disabled = !stringName;
+  $('remove-string').disabled = !stringName;
 }
 async function renderNav() {
   manifest = await knott.config();
   const items = Object.entries(manifest.strings).map(([name, definition]) => {
     const item = el('option', definition.label || name); item.value = name; return item;
   });
-  const create = el('option', '+ New string'); create.value = '@new-string';
-  const blank = el('option', 'Select string'); blank.value = ''; blank.disabled = true; blank.hidden = true;
-  $('strings').replaceChildren(blank, ...items, create); markNav();
+  const blank = el('option', items.length ? 'Select string' : 'No strings'); blank.value = ''; blank.disabled = true; blank.hidden = !!items.length;
+  $('strings').replaceChildren(blank, ...items); $('strings').disabled = !items.length; markNav();
 }
 async function referenceMap(structure) {
   const labels = {};
@@ -107,6 +114,11 @@ async function referenceMap(structure) {
   return labels;
 }
 function fieldValue(record, name) { return referenceLabels[name]?.[record[name]] ?? display(record[name]); }
+function emptyWorkspace() {
+  request++;editor=null;selected=null;stringName=null;schema=null;knots=[];referenceLabels={};bench='knots';
+  $('inspector').hidden=true;$('structure-state').hidden=true;$('new').hidden=true;$('toolbar').hidden=true;
+  markNav();renderRecords();updateStatus();
+}
 async function selectString(name, {initial = false} = {}) {
   if (!initial && !canLeave()) { markNav(); return; }
   const ticket = ++request;
@@ -121,7 +133,11 @@ async function selectString(name, {initial = false} = {}) {
   if (bench === 'strings') await openStructure({skipGuard:true});
 }
 function renderRecords() {
-  if (context !== 'string' || !schema) { $('records').replaceChildren(); return; }
+  if (context !== 'string' || !schema) {
+    const root=$('records');root.replaceChildren();
+    if(manifest&&!Object.keys(manifest.strings).length){const empty=el('div',null,'empty');empty.append(el('h3','No strings'),button('New string',newString));root.append(empty);}
+    return;
+  }
   if (bench === 'strings' && editor?.kind === 'schema') { renderFieldList(editor); return; }
   const query = $('search').value.trim().toLowerCase();
   const records = knots.filter(k => [JSON.stringify(k), ...Object.keys(referenceLabels).map(key => fieldValue(k,key))].join(' ').toLowerCase().includes(query));
@@ -227,7 +243,7 @@ async function renderEditor() {
     $('record-menu').hidden = false;
     $('record-actions').append(button('Delete',safe(async()=>{
       if (!confirm(`Delete “${titleOf(current.data)}”? This change will be a local draft until committed.`)) return;
-      await operation(async()=>{await knott.remove(stringName,current.originalId); editor = null; dismiss(true); await reloadCollection();}); notify(draftNotice('Knot removal saved'));
+      await operation(async()=>{await knott.remove(stringName,current.originalId); editor = null; dismiss(true); await reloadCollection();}); notify(draftNotice('Knot removal saved'),'success');
     }),'quiet','trash'));
     $('record-actions').append(button('Duplicate',safe(async()=>{
       if (!canLeave()) return;
@@ -238,11 +254,12 @@ async function renderEditor() {
     }),'quiet','copy'));
   }
   const save=button('Save',safe(saveEditor),'primary','floppy-disk');save.title='Save local draft';actions.append(el('span',null,'grow'),save);
+  markNav();
 }
 async function saveEditor() {
   if (uiBusy || !editor || !['record','schema'].includes(editor.kind)) return;
   const wasHidden=$('inspector').hidden;
-  const current=editor; clearError();
+  const current=editor;
   if (current.tab === 'form' && current.form && !current.form.reportValidity()) return;
   applySource();
   await operation(async()=>{
@@ -260,7 +277,7 @@ async function saveEditor() {
     current.dirty=false; $('structure-state').hidden=true; current.source = current.tab === 'source' ? stringify(current.data) : null;
     await reloadCollection(); if(!wasHidden)await renderEditor();
   });
-  notify(draftNotice('Saved'));
+  notify(draftNotice('Saved'),'success');
 }
 async function reloadCollection() {
   await renderNav();
@@ -277,7 +294,9 @@ function formField(label, value, onInput, {type='text',hint,readOnly=false,optio
   else { input=el('input'); input.type=type; }
   input.id=id; input.value=value ?? ''; input.readOnly=readOnly;
   input.addEventListener(options?'change':'input',()=>onInput(input.value,input));
-  const head=el('div',null,'field-head'); head.append(text); if(hint)head.append(helpHint(hint,`Help: ${label}`)); wrapper.append(head,input);
+  const head=el('div',null,'field-head');head.append(text);
+  if(hint){const help=helpHint(hint,`Help: ${label}`),description=help.querySelector('p');description.id=`${id}-hint`;input.setAttribute('aria-describedby',description.id);head.append(help);}
+  wrapper.append(head,input);
   return {wrapper,input};
 }
 function toggle(label, checked, change) { const text=el('label',label,'checkbox-label'), input=el('input'); input.type='checkbox'; input.checked=checked; input.onchange=()=>change(input.checked); text.prepend(input); return text; }
@@ -293,7 +312,6 @@ function renderFieldList(current) {
   });
   if(!list.children.length)list.append(el('div','No fields','empty'));
   root.append(list);
-  if(!query)root.append(button('Presentation',safe(()=>pick('presentation')),'record'+(current.openField==='presentation'?' active':'')));
 }
 async function addField() {
   if(editor?.kind!=='schema')return;
@@ -313,19 +331,22 @@ function renderStructure(current) {
     const isExisting=current.originalKeys.has(field.name);
     const key=formField('Field key',field.name,value=>{field.name=value.trim();modified();},{readOnly:isExisting,hint:isExisting?'Existing keys stay stable. Labels can change freely.':'Use a key such as title or player_count.'});
     const type=formField('Type',field.type,value=>{field.type=value;delete field.default;modified();renderEditor();},{options:fieldTypes,hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
-    body.append(label.wrapper,key.wrapper,type.wrapper,formField('Help text',field.description || '',value=>{if(value.trim())field.description=value;else delete field.description;modified();},{type:'textarea',hint:'Optional. Appears only when the field help icon is opened.'}).wrapper,toggle('Required',field.required===true,value=>{field.required=value;modified();}));
+    const flags=el('div',null,'checkbox-grid');flags.setAttribute('role','group');flags.setAttribute('aria-label','Field options');
+    flags.append(toggle('Required',field.required===true,value=>{field.required=value;modified();}));
+    if(field.type==='number')flags.append(toggle('Whole numbers only',field.integer===true,value=>{field.integer=value;modified();}));
+    if(field.type==='boolean')flags.append(toggle('Default value: on',field.default===true,value=>{field.default=value;modified();}));
+    body.append(label.wrapper,key.wrapper,type.wrapper,formField('Help text',field.description || '',value=>{if(value.trim())field.description=value;else delete field.description;modified();},{type:'textarea',hint:'Optional. Appears only when the field help icon is opened.'}).wrapper,flags);
     if (field.type === 'number') {
       const row=el('div',null,'field-row');
       for(const [key,label] of [['min','Minimum'],['max','Maximum']]) row.append(formField(label,field[key],value=>{if(value==='')delete field[key];else field[key]=Number(value);modified();},{type:'number'}).wrapper);
-      body.append(row,toggle('Whole numbers only',field.integer===true,value=>{field.integer=value;modified();}));
+      body.append(row);
     }
     if (field.type==='select') body.append(formField('Options',(field.options||[]).map(v=>typeof v==='object'?v.value:v).join('\n'),value=>{field.options=value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);modified();},{type:'textarea',hint:'One option per line.'}).wrapper);
     if (field.type==='reference') {
       if (!field.string) field.string=Object.keys(manifest.strings)[0];
       body.append(formField('Reference string',field.string,value=>{field.string=value;delete field.display;modified();},{options:Object.entries(manifest.strings).map(([value,def])=>({value,label:def.label || value}))}).wrapper);
     }
-    if(field.type==='boolean') body.append(toggle('Default value: on',field.default===true,value=>{field.default=value;modified();}));
-    else if(field.type!=='reference') body.append(formField('Default value',field.type==='list'?(field.default||[]).join('\n'):field.default,value=>{
+    if(!['boolean','reference'].includes(field.type)) body.append(formField('Default value',field.type==='list'?(field.default||[]).join('\n'):field.default,value=>{
       if(value==='')delete field.default;
       else field.default=field.type==='number'?Number(value):field.type==='list'?value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean):value;
       modified();
@@ -342,24 +363,58 @@ function renderStructure(current) {
     },'','trash'));body.append(controls);root.append(body); return;
   }
   root.append(formField('Primary label',structure.presentation.primary,value=>{structure.presentation.primary=value;modified();},{hint:'The first column and the main label of a knot.',options:[{value:'id',label:'ID'},...structure.fields.map(f=>({value:f.name,label:f.label || f.name}))]}).wrapper);
-  const secondary=el('div',null,'field');const secondaryHead=el('div',null,'field-head');secondaryHead.append(el('span','Supporting fields','field-label'),helpHint('Shown alongside the primary label when the inspector is open. Closing the inspector displays all schema fields.','Help: Supporting fields'));secondary.append(secondaryHead);
-  for(const field of structure.fields) secondary.append(toggle(field.label || field.name,(structure.presentation.secondary||[]).includes(field.name),checked=>{const values=new Set(structure.presentation.secondary||[]);checked?values.add(field.name):values.delete(field.name);structure.presentation.secondary=[...values];modified();}));
+  const secondary=el('div',null,'field'),secondaryHead=el('div',null,'field-head'),secondaryLabel=el('span','Supporting fields','field-label');secondaryLabel.id='supporting-fields-heading';
+  secondaryHead.append(secondaryLabel,helpHint('Shown alongside the primary label when the inspector is open. Closing the inspector displays all schema fields.','Help: Supporting fields'));secondary.append(secondaryHead);
+  const secondaryOptions=el('div',null,'checkbox-grid');secondaryOptions.setAttribute('role','group');secondaryOptions.setAttribute('aria-labelledby',secondaryLabel.id);
+  for(const field of structure.fields) secondaryOptions.append(toggle(field.label || field.name,(structure.presentation.secondary||[]).includes(field.name),checked=>{const values=new Set(structure.presentation.secondary||[]);checked?values.add(field.name):values.delete(field.name);structure.presentation.secondary=[...values];modified();}));
+  secondary.append(secondaryOptions);
   root.append(secondary);
-  const detail=el('div',null,'field'), detailHead=el('div',null,'field-head');
-  detailHead.append(el('span','Page fields','field-label'),helpHint('Each page shows all fields by default. Choose fields to limit the expanded view; their order follows the selection list in the YAML source.','Help: Page fields'));
-  detail.append(detailHead,toggle('Show all fields',!Array.isArray(structure.presentation.detail),checked=>{
+  const detail=el('div',null,'field'), detailHead=el('div',null,'field-head'),detailLabel=el('span','Page fields','field-label');detailLabel.id='page-fields-heading';
+  detailHead.append(detailLabel,helpHint('Each page shows all fields by default. Choose fields to limit the expanded view; their order follows the selection list in the YAML source.','Help: Page fields'));
+  const detailOptions=el('div',null,'checkbox-grid');detailOptions.setAttribute('role','group');detailOptions.setAttribute('aria-labelledby',detailLabel.id);
+  detailOptions.append(toggle('Show all fields',!Array.isArray(structure.presentation.detail),checked=>{
     if(checked)delete structure.presentation.detail;else structure.presentation.detail=structure.fields.map(field=>field.name);
     modified();renderEditor();
   }));
-  if(Array.isArray(structure.presentation.detail))for(const field of structure.fields)detail.append(toggle(field.label||field.name,structure.presentation.detail.includes(field.name),checked=>{
+  if(Array.isArray(structure.presentation.detail))for(const field of structure.fields)detailOptions.append(toggle(field.label||field.name,structure.presentation.detail.includes(field.name),checked=>{
     const values=new Set(structure.presentation.detail);checked?values.add(field.name):values.delete(field.name);structure.presentation.detail=[...values];modified();
   }));
-  root.append(detail);
+  detail.append(detailHead,detailOptions);root.append(detail);
 }
 async function openStructure({skipGuard=false}={}) {
   if(!skipGuard && !canLeave())return;
   bench='strings'; markNav(); $('search').value='';
   selected=null;editor={kind:'schema',data:structuredClone(schema),dirty:false,tab:'form',source:null,originalKeys:new Set(schema.fields.map(f=>f.name)),openField:null};$('inspector').hidden=true;renderRecords();
+}
+async function openPresentation() {
+  if(uiBusy||!schema)return;
+  if(editor?.kind!=='schema') {
+    if(!canLeave())return;
+    await openStructure({skipGuard:true});
+  }
+  applySource();editor.tab='form';editor.openField='presentation';bench='strings';
+  await renderEditor();
+}
+async function switchBench(next) {
+  if(uiBusy||!schema)return;
+  if(next==='strings'&&editor?.kind==='schema') {
+    applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderFieldList(editor);return;
+  }
+  if(!canLeave())return;
+  if(next==='strings')await openStructure({skipGuard:true});
+  else{dismiss(true);$('search').value='';renderRecords();}
+}
+async function removeCurrentString() {
+  if(!stringName||!canLeave())return;
+  const name=stringName, label=manifest.strings[name].label||name;
+  if(!confirm(`Remove “${label}” from the workbench and site configuration? Its YAML files will remain in Git. This change is saved as a local draft.`))return;
+  await operation(async()=>{
+    await knott.removeString(name);
+    editor=null;selected=null;stringName=null;schema=null;knots=[];referenceLabels={};$('inspector').hidden=true;
+    await renderNav();const next=Object.keys(manifest.strings)[0];
+    if(next)await selectString(next,{initial:true});else emptyWorkspace();
+  });
+  notify(draftNotice(`Removed ${label} from the project`),'success');
 }
 function newString() {
   if(!canLeave())return;
@@ -373,7 +428,7 @@ function newString() {
     await operation(async()=>{
       await knott.createString({id:key,label:label.trim(),fields:[{name:'title',label:'Title',type:'text',required:true}]});
       editor.dirty=false;await renderNav();await selectString(key,{initial:true});await openStructure({skipGuard:true});
-    });notify(draftNotice('String created'));
+    });notify(draftNotice('String created'),'success');
   }),'primary'));labelField.input.focus();
 }
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
@@ -408,7 +463,7 @@ function trackPublication(sha, workflow = manifest?.publishing?.workflow || 'kno
   publicationMonitor=monitorPublication(current,sha,{workflow,onChange:result=>{
     if(repository!==current)return;
     rememberPublication({...metadata,...result});
-    if(result.state==='published')notify('Published. The deployment completed.');
+    if(result.state==='published')notify('Published. The deployment completed.','success');
   }});
 }
 function checkPublication() {
@@ -430,7 +485,7 @@ async function openPublishing() {
   const branch=formField('Publishing branch',settings.branch,value=>{settings.branch=value.trim();modified();},{hint:'Connect to this same branch before publishing. The workflow reads this setting from knott.yaml.'});branch.input.name='publishing-branch';root.append(branch.wrapper);
   const themes=[...new Set(['index','editorial','table',fabric.theme])];
   root.append(formField('Theme',fabric.theme,value=>{fabric.theme=value;modified();},{options:themes,hint:'The homepage and individual pages use this theme. Theme files remain ordinary editable HTML and CSS in fabric/themes/.'}).wrapper);
-  root.append(formField('Homepage string',fabric.string,value=>{fabric.string=value;modified();},{options:Object.entries(manifest.strings).map(([value,definition])=>({value,label:definition.label || value})),hint:'The string shown on the homepage. Enable pages below for clickable clean URLs.'}).wrapper);
+  const home=formField('Homepage string',fabric.string,value=>{fabric.string=value;modified();},{options:Object.entries(manifest.strings).map(([value,definition])=>({value,label:definition.label || value})),hint:'The string shown on the homepage. Enable pages below for clickable clean URLs.'});home.input.disabled=!Object.keys(manifest.strings).length;root.append(home.wrapper);
   const pageHeading=el('div',null,'section-heading');pageHeading.append(el('h3','Pages'),helpHint('Enable individual pages for each string that needs them. These switches control generated pages, not data privacy. Source data used by the browser workbench is included in the public site.','Help: Pages'));root.append(pageHeading);
   for(const [name,value] of Object.entries(pages)) {
     const group=el('div',null,'field');
@@ -450,14 +505,14 @@ async function openPublishing() {
   $('inspector-actions').append(el('span',null,'grow'),button('Save',safe(async()=>{
     if(editor!==current)return;
     if(!settings.branch)throw new Error('Enter a publishing branch.');
-    if(!fabric.string)throw new Error('Create a string before selecting a homepage.');
+    if(!fabric.string&&Object.keys(manifest.strings).length)throw new Error('Choose a homepage string.');
     await operation(async()=>{
       // Only explicitly changed settings are staged; unrelated manifest values survive.
       // The small core exposes separate setters. If a later setter fails, keep
       // the input open and explicitly identify any earlier saved drafts.
       let saved=0;
       try {
-        if(JSON.stringify(fabric)!==JSON.stringify(original.fabric)){await knott.setFabric(fabric);saved++;}
+        if(JSON.stringify(fabric)!==JSON.stringify(original.fabric)){const patch={...fabric};if(!patch.string)delete patch.string;await knott.setFabric(patch);saved++;}
         for(const [name,value] of Object.entries(pages))if(JSON.stringify(value)!==JSON.stringify(original.pages[name])){await knott.setStringPublishing(name,value);saved++;}
         if(JSON.stringify(settings)!==JSON.stringify(original.settings)){await knott.setPublishing(settings);saved++;}
       } catch(error) {
@@ -465,13 +520,13 @@ async function openPublishing() {
         throw error;
       }
       current.dirty=false;await renderNav();dismiss(true);updateStatus();
-    });notify(draftNotice('Publishing settings saved'));
+    });notify(draftNotice('Publishing settings saved'),'success');
   }),'primary','floppy-disk'));
 }
 async function openRepository() {
   if(!canLeave())return;
   bench='knots';selected=null;markNav();editor={kind:'repository',dirty:false};renderRecords();panel('Repository','');
-  const explanation=el('p',repository?'Connected':'Not connected','info');$('detail').append(explanation);
+  const explanation=el('p',repository?'Connected':'Not connected','info');editor.connectionNode=explanation;$('detail').append(explanation);
   const repo=formField('GitHub repository',repoSettings.owner?`${repoSettings.owner}/${repoSettings.repo}`:'',()=>{},{hint:'owner/repository'});
   const branch=formField('Branch',repoSettings.branch || 'main',()=>{});
   const token=formField('Access token','',()=>{},{type:'password',hint:'A fine-grained token for this repository with Contents: read and write. Actions: read is optional for publishing status. Kept in memory for this session only.'});token.input.autocomplete='off';token.input.spellcheck=false;
@@ -486,11 +541,11 @@ async function openRepository() {
       await operation(async()=>{
         const next=new GitHubRepository({...settings,token:token.input.value.trim()});await next.connect();
         publicationMonitor?.stop();repository?.disconnect();repository=next;repoSettings=settings;token.input.value='';savePreference('knott-repository',JSON.stringify(settings));
-      });await openRepository();notify('Repository connected. Review pending files before committing.');
+      });await openRepository();notify('Repository connected.','success');
     }finally{connect.disabled=false;connect.textContent='Connect repository';}
   }),'primary');
-  $('inspector-actions').append(connect);
-  if(repository)$('inspector-actions').append(button('Disconnect',()=>{publicationMonitor?.stop();repository.disconnect();repository=null;updateStatus();openRepository();notify('Disconnected. Local drafts are retained.');}));
+  editor.connectAction=connect;$('inspector-actions').append(connect);
+  if(repository){const disconnect=button('Disconnect',()=>{publicationMonitor?.stop();repository?.disconnect();repository=null;updateStatus();openRepository();notify('Disconnected. Local drafts are retained.');});editor.disconnectAction=disconnect;$('inspector-actions').append(disconnect);}
   const changes=knott.changes();
   const heading=el('div',null,'section-heading');heading.append(el('h3','Local drafts'),el('span',String(changes.length),'small muted'));$('detail').append(heading);
   const exportButton=button('Export drafts',()=>exportDrafts());exportButton.disabled=!changes.length;
@@ -498,7 +553,7 @@ async function openRepository() {
     if(!confirm('Discard every saved local draft and return to the published files? Export your drafts first if you want to keep them.'))return;
     await operation(async()=>{await knott.resetDrafts();editor=null;dismiss(true);await renderNav();});
     if(!manifest.strings[stringName])stringName=Object.keys(manifest.strings)[0];
-    if(stringName)await selectString(stringName);else newString();
+    if(stringName)await selectString(stringName);else emptyWorkspace();
     notify('Local drafts discarded. Published files remain unchanged.');
   }),'quiet');reset.disabled=!changes.length;
   $('detail').append(exportButton,reset);
@@ -528,7 +583,7 @@ function showCommit() {
     await operation(async()=>{
       commit.disabled=true;commit.textContent='Committing…';
       const result=await repository.commit(pending,message.input.value.trim());await knott.acceptChanges(pending);editor=null;dismiss(true);await reloadCollection();
-      notify(`Committed ${pending.length} file${pending.length===1?'':'s'} to ${repoSettings.branch}${result?.sha?` · ${result.sha.slice(0,7)}`:''}.`);
+      notify(`Committed ${pending.length} file${pending.length===1?'':'s'} to ${repoSettings.branch}${result?.sha?` · ${result.sha.slice(0,7)}`:''}.`,'success');
       if(publishing)trackPublication(result.sha);
     }).finally(()=>{commit.disabled=false;commit.textContent=actionLabel;});
   }),'primary');$('inspector-actions').append(commit);
@@ -536,13 +591,15 @@ function showCommit() {
 
 $('save-structure').onclick=safe(saveEditor);
 $('new').onclick=safe(()=>bench==='strings'?addField():newRecord());
-$('bench').onchange=safe(async()=>{const next=$('bench').value;if(!canLeave()){markNav();return;}if(!schema){markNav();return;}if(next==='strings')await openStructure({skipGuard:true});else{dismiss(true);$('search').value='';renderRecords();}});
-$('strings').onchange=safe(async()=>{const next=$('strings').value;if(next==='@new-string'){markNav();newString();}else if(canLeave()){await operation(()=>selectString(next,{initial:true})).catch(error=>{markNav();throw error;});}else markNav();});
+$('bench-knots').onclick=safe(()=>switchBench('knots'));$('bench-fields').onclick=safe(()=>switchBench('strings'));$('presentation').onclick=safe(openPresentation);
+$('strings').onchange=safe(async()=>{const next=$('strings').value;if(canLeave()){await operation(()=>selectString(next,{initial:true})).catch(error=>{markNav();throw error;});}else markNav();});
 $('search').oninput=renderRecords;$('list-view').onclick=()=>{view='list';renderRecords();};$('table-view').onclick=()=>{view='table';renderRecords();};
 function closeEditor(){if(uiBusy)return;if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderFieldList(editor);}catch(error){showError(error);}return;}dismiss();}
 $('close').onclick=closeEditor;$('form-tab').onclick=safe(()=>switchEditorTab('form'));$('source-tab').onclick=safe(()=>switchEditorTab('source'));
 $('appearance').onclick=appearance;$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
+$('connection-button').onclick=safe(openRepository);
 $('publishing-settings').onclick=safe(openPublishing);
+$('new-string').onclick=newString;$('remove-string').onclick=safe(removeCurrentString);
 $('export-string').onclick=safe(async()=>{if(stringName)download(`${stringName}.yaml`,await knott.readFile(manifest.strings[stringName].data),'text/yaml');});
 $('theme-toggle').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 systemTheme.addEventListener('change',()=>{if(themePreference==='auto')applyTheme();});
@@ -558,5 +615,5 @@ try {
 knott.subscribe('*',safe(async()=>{await renderNav();if(context==='string'&&manifest.strings[stringName]){knots=await knott.get(stringName);renderRecords();}updateStatus();}));
 try{
   await renderNav();const first=Object.keys(manifest.strings)[0];
-  if(first)await selectString(first,{initial:true});else{$('new').hidden=true;$('toolbar').hidden=true;newString();}
+  if(first)await selectString(first,{initial:true});else emptyWorkspace();
 }catch(error){$('heading').textContent='Unable to load';showError(error);}

@@ -13,6 +13,7 @@ export const fieldTypes = ['text','textarea','markdown','number','boolean','date
 export async function recordFields(schema, data, knott, onChange) {
   const form = el('form');
   form.addEventListener('submit', e => e.preventDefault());
+  let checkboxGroup;
   for (const field of schema.fields) {
     const wrapper = el('div', null, 'field');
     const id = `field-${++controlSequence}`;
@@ -33,7 +34,10 @@ export async function recordFields(schema, data, knott, onChange) {
         if (field.type === 'reference' && field.string) {
           const records = await knott.get(field.string);
           const relatedSchema = await knott.schema(field.string);
-          options = records.map(k => ({value:k.id,label:k[field.display || relatedSchema.presentation?.primary || 'title'] || k.id}));
+          options = records.map(k => {
+            const value = k[field.display || relatedSchema.presentation?.primary || 'title'];
+            return {value:k.id, label:value == null || value === '' ? k.id : value};
+          });
         } else options = (field.options || []).map(x => typeof x === 'object' ? x : {value:x,label:x});
         for (const option of options) { const node = el('option',String(option.label)); node.value = String(option.value); input.append(node); }
         input.value = data[field.name] ?? '';
@@ -55,9 +59,21 @@ export async function recordFields(schema, data, knott, onChange) {
     const help = field.description || fieldHelp[field.type];
     if (help) {
       const head=el('div',null,'field-head');
-      label.replaceWith(head);head.append(label,helpHint(help,`Help: ${field.label || field.name}`));
+      const hint=helpHint(help,`Help: ${field.label || field.name}`);
+      const description=hint.querySelector('p');description.id=`${id}-help`;
+      input.setAttribute('aria-describedby',description.id);
+      label.replaceWith(head);head.append(label,hint);
     }
-    form.append(wrapper);
+    if (field.type === 'boolean') {
+      if (!checkboxGroup) {
+        checkboxGroup=el('div',null,'checkbox-grid');
+        form.append(checkboxGroup);
+      }
+      checkboxGroup.append(wrapper);
+    } else {
+      checkboxGroup=undefined;
+      form.append(wrapper);
+    }
   }
   return form;
 }

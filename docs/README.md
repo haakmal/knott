@@ -1,5 +1,13 @@
 # Short guide
 
+| Term | Meaning | Examples |
+| --- | --- | --- |
+| String | A collection | Games, Play history, Recipes |
+| Knot | One record in a string | Azul, one play session, one recipe |
+| Field | A typed value in a knot | Title, player count, date, notes |
+
+Choose a **String**, then use **Knots** for its records or **Fields** for its structure. **Presentation** controls how those fields appear in the lists and pages.
+
 | Task | Guide |
 | --- | --- |
 | Run the prototype or start a repository | [Getting started](getting-started.md) |

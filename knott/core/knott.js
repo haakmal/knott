@@ -266,9 +266,39 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       const structure = { presentation: { primary: fields[0]?.name || 'id', secondary: [] }, fields: copy(fields) }; assertSchema(structure);
       for (const field of fields) if (field.type === 'reference' && field.string !== id && !Object.hasOwn(manifest.strings, field.string)) throw new Error(`Unknown reference string: ${field.string}.`);
       const def = { label: String(label || id), schema: `data/schemas/${id}.yaml`, data: `data/strings/${id}.yaml` };
-      if (await published(def.schema, false, true) !== null || await published(def.data, false, true) !== null) throw new Error('Files already exist for that string key. Choose a different key.');
+      if (snapshots.has(def.schema) || snapshots.has(def.data) || await published(def.schema, false, true) !== null || await published(def.data, false, true) !== null) throw new Error('Files already exist for that string key, including any retained drafts. Restore the string definition in knott.yaml or choose a different key.');
       manifest.strings[id] = def;
       await stageMany([{ path: 'knott.yaml', source: stringify(manifest) }, { path: def.schema, source: stringify(structure) }, { path: def.data, source: stringify([]) }], id); return copy(def);
+    });
+  }
+  /** Remove a collection registration. Its data, schema and pending drafts remain intact. */
+  async function removeString(name) {
+    return locked(async () => {
+      const manifest = await config();
+      if (!Object.hasOwn(manifest.strings, name)) throw new Error(`Unknown string: ${name}.`);
+      const removed = manifest.strings[name];
+      const files = [safePath(removed.data), safePath(removed.schema)];
+      for (const other of Object.keys(manifest.strings)) {
+        if (other === name) continue;
+        const structure = await schema(other); assertSchema(structure);
+        const field = structure.fields.find(field => field.type === 'reference' && field.string === name);
+        if (field) throw new Error(`This string is referenced by ${manifest.strings[other].label || other} (${field.label || field.name}). Change or remove that reference field first.`);
+      }
+      const weavePath = safePath(manifest.weaves || 'fabric/weaves/saved.yaml');
+      let weaves;
+      try { weaves = await load(weavePath, { optional: true }); }
+      catch (error) { throw new Error(`Saved weaves could not be checked. Fix ${weavePath} before removing this string. ${error.message}`); }
+      if (weaves !== null && !Array.isArray(weaves)) throw new Error(`Saved weaves in ${weavePath} must be a list. Fix that file before removing this string.`);
+      const weave = weaves?.find(item => item?.source === name);
+      if (weave) throw new Error(`This string is used by the saved weave ${weave.name || weave.id || 'Unnamed weave'}. Change or remove that weave in ${weavePath} first.`);
+      delete manifest.strings[name];
+      if (manifest.fabric?.string === name) {
+        const next = Object.keys(manifest.strings)[0];
+        if (next) manifest.fabric.string = next;
+        else delete manifest.fabric.string;
+      }
+      await stageMany([{ path: 'knott.yaml', source: stringify(manifest) }], name);
+      return { id: name, label: removed.label || name, files, homepage: manifest.fabric?.string || Object.keys(manifest.strings)[0] || null };
     });
   }
   function assertPublishing(value) {
@@ -366,7 +396,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     try { adoptExternal(storage.getItem(key)); }
     catch { storageWarning = 'Another tab supplied unreadable drafts. Export current work before reloading.'; }
   });
-  return Object.freeze({ config, get, schema, refresh, add, update, remove, setSchema, createString, setPublishing, setFabric, setStringPublishing, readFile, stageFile, files, changes, status, subscribe, resetDrafts, acceptChanges });
+  return Object.freeze({ config, get, schema, refresh, add, update, remove, setSchema, createString, removeString, setPublishing, setFabric, setStringPublishing, readFile, stageFile, files, changes, status, subscribe, resetDrafts, acceptChanges });
 }
 
 export const knott = createKnott();

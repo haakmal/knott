@@ -2,7 +2,7 @@
 
 A small Git-based CMS with an optional static publisher.
 
-**Prototype 03B.1.1 · 0.3.4**
+**Prototype 03B.2 · 0.3.5**
 
 Edit YAML in the browser and publish clean HTML URLs. Ordinary HTML, CSS and JavaScript; no framework, database or package installation.
 
@@ -15,6 +15,8 @@ python3 -m http.server 8000
 ```
 
 Open [the workbench](http://localhost:8000/knott/) or [homepage](http://localhost:8000/). Serve the whole folder rather than opening HTML directly.
+
+Select a **String**, then choose **Knots** for records or **Fields** for structure. **Presentation** controls the selected string's display. String actions includes creation, export and removal. Removing a string keeps its YAML files; see the workbench guide for references and recovery.
 
 **Save** keeps a browser draft. **Publish** reviews and commits pending files; GitHub Actions builds and deploys the site. Set up Repository and Publishing in the project menu, and select GitHub Actions as the Pages source once. With publishing disabled, use **Commit**.
 

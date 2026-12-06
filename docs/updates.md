@@ -1,5 +1,50 @@
 # Updates
 
+## 03B.1.1 → 03B.2: workbench clarity
+
+Version **0.3.5** updates navigation, notifications, connection state and form spacing, and adds string removal. Apply the **update** TAR to **03B.1.1 / 0.3.4**. It contains changed system code, tests and documentation only; it does not contain your manifest, data, schemas, saved weaves or frontend themes. No folder migration is needed. The **full** TAR is a fresh starter with sample data; extract it into a separate empty folder.
+
+Save and commit local code changes first. If you customised files in `knott/workbench/`, compare the archive in a temporary folder and merge those changes before replacing them. The overlay preserves browser drafts and appearance preferences.
+
+From the existing project folder:
+
+```bash
+git status --short
+git pull --ff-only
+git tag before-knott-03B.2
+tar -xf ~/Downloads/knott-03B.2-workbench-update.tar
+node --test knott/tests/*.test.js
+git diff --stat
+```
+
+Skip `git pull` if there is no remote. Serve the source project for testing:
+
+```bash
+python3 -m http.server 8000
+```
+
+Open `/knott/` and hard-refresh. Check String → Knots/Fields, Presentation, the connection label, and a notification's hover pause and close button. Removal is saved as a local manifest draft; it retains the string's YAML and checks incoming references and saved weaves. It is not committed by installing this update.
+
+If serving `dist/` instead, rebuild it before refreshing:
+
+```bash
+node knott/publish.mjs --base-url http://localhost:8000/
+```
+
+After checking the diff:
+
+```bash
+git add knott/index.html knott/core/knott.js knott/workbench knott/tests/fields.test.js knott/tests/strings.test.js knott/tests/toasts.test.js knott/tests/workbench.test.js knott/publish.mjs docs README.md CHANGELOG.md package.json release.json
+git commit -m "Simplify Knott workbench controls and notifications (03B.2)"
+git tag v0.3.5
+git push
+git push origin v0.3.5
+```
+
+Wait for the Pages deployment, then hard-refresh the hosted workbench. Re-enter the token to connect this page session; saved drafts remain in browser storage. This update retains the browser fetch fix from 03B.1.1.
+
+To undo a committed code update, `git revert` the update commit and push the revert. A later string removal is a separate content/configuration change: restore its manifest entry to register the retained files again.
+
 ## 03B.1 → 03B.1.1: browser fetch fix
 
 Version **0.3.4** fixes the Window-interface error when connecting a repository. Apply this overlay to **03B.1 / 0.3.3**. The update contains the adapter fix, two regression tests, release metadata and documentation. It does not contain your data, schemas, manifest, themes or workflows. No migration script is needed.

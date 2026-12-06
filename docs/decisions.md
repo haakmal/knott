@@ -1,11 +1,13 @@
 # Decisions
 
-YAML holds records and schemas; Git holds history; browser storage holds drafts. The framework-free core bundles its YAML parser. Four folders separate system, content, site and guides.
+A string is a collection, a knot is a record, and a field is a typed value. The workbench selects the collection first, then offers Knots and Fields. Presentation belongs to the selected string. These names describe data, not separate applications or decorative themes.
 
-Editing needs no build. Node produces real HTML pages; GitHub Actions runs it after commits. Commit and deployment success remain distinct. Stable IDs and optional slugs keep title edits from changing URLs. Redirect management is deferred.
+YAML holds records and schemas; Git holds history; browser storage holds drafts. The framework-free core bundles its YAML parser. Four folders separate system, content, site and guides. Removing a string unregisters it while retaining its files; restoring the manifest restores its connection to the CMS.
 
-Schemas select data; editable HTML/CSS themes control layout. Board games are the reference application, not a core constraint. Weaves use the same API. The Loom and visual composition remain deferred.
+Editing needs no build. Node produces real HTML pages; GitHub Actions runs it after commits. Commit, repository connection and deployment are distinct states. Green Connected and red Local are the explicit colour exceptions; the rest of the workbench stays monochrome. Notifications allow time to read, pause on hover/focus and can be dismissed.
 
-No account system, media pipeline, nested-field builder, automatic merging or untrusted-plugin sandbox is included. Git writes compare source and use non-forced updates. Browser writes reject detected overlaps; there is no live collaborative editing.
+Schemas select data; editable HTML/CSS themes control layout. Board games are the reference application. Play history is a separate collection of events so counts and last-played dates can be derived. Other applications can use different strings and fields. Weaves use the same API; the Loom and visual composition remain deferred.
 
-Markdown is limited and raw HTML is escaped. Templates/scripts are trusted code. YAML saves preserve values, not comments or formatting.
+No new server, account system, media pipeline, nested-field builder, automatic merging or untrusted-plugin sandbox is introduced. Git writes compare source and use non-forced updates. Browser writes reject detected overlaps; there is no live collaborative editing.
+
+Markdown is limited and raw HTML is escaped. Templates/scripts are trusted code. YAML saves preserve values, not comments or formatting. Stable IDs and optional slugs keep title edits from changing URLs; redirect management is deferred.

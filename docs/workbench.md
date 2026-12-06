@@ -1,18 +1,18 @@
 # Workbench
 
-Open `/knott/`. Select a record to open the right editor; close it for the full-width table. Dropdowns select the workbench/string. The view menu switches Table/List; question icons open hints.
+**Prototype 03B.2 · 0.3.5**
 
-## Records
+Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. The contextual **Presentation** button controls the selected string's display.
 
-Choose **Knots**, select a record or **New knot**, edit and **Save**. **Source** edits YAML. Invalid input stays available for correction.
+Select a record to open the right editor; close it for the full-width table. The view menu switches Table/List. Question icons open hints.
 
-IDs identify records and references. Published records also have a **Page slug**. New pages receive a readable slug once; title changes leave it alone. Existing records without slugs use their stable IDs. Editing a slug changes the URL; redirects are not generated.
+## Knots and fields
 
-**Appearance** offers Automatic/Light/Dark and spacing density; the header button switches light/dark.
+Choose a record or **New knot**, edit and **Save**. **Source** edits YAML. Invalid input remains available for correction. Saving keeps a browser draft; it does not commit or deploy.
 
-## Fields
+IDs identify records and references. New published records receive a readable **Page slug** once; title changes leave it alone. Existing records without a slug use their stable ID. Editing a slug changes the URL; redirects are not generated.
 
-Choose **Strings** to edit fields:
+Fields describe the values a record can hold:
 
 | Types | Values |
 | --- | --- |
@@ -23,9 +23,31 @@ Choose **Strings** to edit fields:
 
 Images store paths; add files to `fabric/media/` through Git. URL fields also accept `mailto:`. Markdown escapes raw HTML.
 
-**Presentation** sets the primary label, supporting columns and page fields. Details show all declared fields by default, with the primary label as the heading. Edit `presentation.detail` in schema source for explicit ordering.
+**Presentation** sets the primary label, supporting columns and page fields. Details show all declared fields by default, with the primary label as heading. Checkbox choices use two columns when space permits. Edit `presentation.detail` in schema source for explicit ordering.
 
 Structure changes must remain valid for existing records. Removing a field keeps its stored values. Referenced records cannot be deleted until their references change.
+
+## Play history
+
+Games describes the collection. Play history records separate events: `game_id` links to a game, `date` records when it was played, and `players` records the player count. Counting these events gives each game's play count; the dates support last-played and neglected-game views. This avoids maintaining a second count manually. The CMS does not require play history for other applications.
+
+## Remove a string
+
+Select the string, then choose **String actions → Remove string** and confirm. This unregisters it from the manifest, workbench and generated pages. Its YAML files and any saved file drafts are retained. Review all pending files before committing.
+
+Removal is blocked while another string has a reference field pointing to it, or a saved weave uses it. Remove or change those dependencies first. If it supplied the homepage, the first remaining string becomes the fallback.
+
+Handwritten frontend code can also depend on a string; update that code when removing its source. For example, the board-game example uses Play history to calculate activity.
+
+Restore the manifest entry through Git or a manual edit using the original data/schema paths. Retained files cannot be overwritten by creating the same key again; after deployment this check may occur at Git commit. Restore the original entry instead.
+
+## Status and feedback
+
+**Connected** with a green dot means this session has a GitHub repository connection. **Local** with a red dot means no repository is connected. Saved drafts remain in browser storage. Neither label reports deployment; publishing has its own status.
+
+One centred notification stays visible for ten seconds of active countdown time. Hovering over it or focusing a control inside pauses the remaining time. The border shows the countdown; the **×** button dismisses it immediately. The interface otherwise retains its monochrome appearance.
+
+**Appearance** offers Automatic/Light/Dark and spacing density; the header button switches light/dark.
 
 ## Project menu
 

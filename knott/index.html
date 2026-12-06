@@ -20,6 +20,7 @@
     <a class="wordmark" href="./" aria-label="Knott workbench">knott<span>.</span></a>
     <div class="top-actions">
       <button id="commit" class="primary" hidden><span class="icon" data-icon="code-branch" aria-hidden="true"></span><span id="commit-label">Commit</span> <span id="change-count" class="button-count">0</span></button>
+      <button id="connection-button" class="connection-button quiet" data-connected="false" type="button" title="Repository connection"><span class="connection-dot" aria-hidden="true"></span><span id="connection-label">Local</span></button>
       <button id="theme-toggle" class="icon-button quiet" aria-label="Switch appearance" title="Switch appearance"><span class="icon" data-icon="sun" aria-hidden="true"></span></button>
       <details class="menu top-menu" id="project-menu">
         <summary class="icon-button quiet" aria-label="Project menu" title="Project menu"><span class="icon" data-icon="ellipsis" aria-hidden="true"></span></summary>
@@ -27,7 +28,6 @@
           <button id="project-settings"><span class="icon" data-icon="code-branch" aria-hidden="true"></span>Repository</button>
           <button id="publishing-settings"><span class="icon" data-icon="arrow-up-right-from-square" aria-hidden="true"></span>Publishing</button>
           <button id="appearance"><span class="icon" data-icon="sun" aria-hidden="true"></span>Appearance</button>
-          <button id="export-string"><span class="icon" data-icon="file-export" aria-hidden="true"></span>Export string</button>
           <a href="../"><span class="icon" data-icon="arrow-up-right-from-square" aria-hidden="true"></span>Open fabric</a>
           <a href="../docs/README.md" target="_blank" rel="noopener"><span class="icon" data-icon="book" aria-hidden="true"></span>Documentation</a>
         </div>
@@ -39,8 +39,12 @@
       <div class="browser-head">
         <div class="switches">
           <h1 class="visually-hidden" id="heading">Knots</h1>
-          <label class="context-select"><span class="icon" data-icon="layer-group" aria-hidden="true"></span><select id="bench" aria-label="Workbench"><option value="knots">Knots</option><option value="strings">Strings</option></select></label>
-          <label class="context-select"><span class="icon" data-icon="database" aria-hidden="true"></span><select id="strings" aria-label="String"></select></label>
+          <div class="string-context">
+            <label class="context-select" for="strings"><span>String</span><select id="strings" aria-label="String"></select></label>
+            <details class="menu" id="string-menu"><summary class="button quiet" aria-label="String actions"><span class="icon" data-icon="ellipsis" aria-hidden="true"></span><span>String actions</span></summary><div class="menu-popover"><button id="new-string"><span class="icon" data-icon="plus" aria-hidden="true"></span>New string</button><button id="export-string"><span class="icon" data-icon="file-export" aria-hidden="true"></span>Export string</button><button id="remove-string"><span class="icon" data-icon="trash" aria-hidden="true"></span>Remove string</button></div></details>
+          </div>
+          <div class="bench-switch" role="group" aria-label="String view"><button id="bench-knots" type="button" aria-pressed="true">Knots</button><button id="bench-fields" type="button" aria-pressed="false">Fields</button></div>
+          <button id="presentation" class="quiet" type="button" aria-pressed="false"><span class="icon" data-icon="table-list" aria-hidden="true"></span>Presentation</button>
         </div>
         <div class="browser-actions"><span id="structure-state" hidden><button id="save-structure" class="primary">Save</button></span><button class="primary" id="new" aria-label="New knot" title="New knot"><span class="icon" data-icon="plus" aria-hidden="true"></span><span id="new-label">New knot</span></button></div>
       </div>
@@ -57,13 +61,12 @@
         <div class="inspector-head"><h2 id="inspector-title" tabindex="-1">Edit knot</h2><div class="editor-tools"><span class="small muted" id="edit-state" aria-live="polite"></span><details class="menu" id="record-menu" hidden><summary class="icon-button quiet" aria-label="Record actions" title="Record actions"><span class="icon" data-icon="ellipsis" aria-hidden="true"></span></summary><div class="menu-popover" id="record-actions"></div></details><button id="close" class="icon-button quiet" aria-label="Close editor" title="Close editor"><span class="icon" data-icon="xmark" aria-hidden="true"></span></button></div></div>
         <div class="tabs" id="inspector-tabs"><button id="form-tab" aria-pressed="true"><span class="icon" data-icon="pen-to-square" aria-hidden="true"></span>Form</button><button id="source-tab" aria-pressed="false"><span class="icon" data-icon="code" aria-hidden="true"></span>Source</button></div>
         <div id="detail" class="detail"></div>
-        <div id="inspector-error" class="inspector-error" role="alert" hidden></div>
         <div id="inspector-actions" class="inspector-foot"></div>
       </aside>
     </section>
   </div>
   <footer class="statusbar"><span class="status-connection"><span class="icon" data-icon="code-branch" aria-hidden="true"></span><span id="connection-status">Local</span></span><span id="status" role="status">Loading…</span><span class="grow"></span><a id="publication-status" target="_blank" rel="noopener" aria-live="polite" hidden></a><span id="file-status"></span></footer>
-  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="toast" class="toast" data-kind="info" hidden><svg class="toast-timer" aria-hidden="true" focusable="false" preserveAspectRatio="none"><rect data-toast-progress pathLength="1" x="1" y="1" width="0" height="0" rx="4"/></svg><span id="toast-message" role="status" aria-live="polite" aria-atomic="true"></span><button id="toast-close" class="icon-button quiet" type="button" aria-label="Dismiss notification"><span class="icon" data-icon="xmark" aria-hidden="true"></span></button></div>
   <script type="module" src="workbench/workbench.js"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@ const games = await knott.get('games');
 const pool = games.filter(game => game.available);
 ```
 
-Adjust nested-page imports. Results are copies of ordinary objects/arrays.
+Adjust nested-page imports. A string is a collection, a knot is one record, and fields describe its typed values. Results are copies of ordinary objects/arrays.
 
 | Method | Result |
 | --- | --- |
@@ -17,6 +17,7 @@ Adjust nested-page imports. Results are copies of ordinary objects/arrays.
 | `add(name, data)` | Validated record with stable ID |
 | `update(name, id, patch)` | Updated record |
 | `remove(name, id)` | Remove an unreferenced record |
+| `removeString(name)` | Unregister a collection; return removal summary |
 | `refresh(name)` | Refresh published files, retaining drafts |
 | `subscribe(name, fn)` | Subscription; returns unsubscribe function |
 
@@ -34,6 +35,16 @@ await knott.setPublishing({ enabled: true, branch: 'main' });
 `setPublishing` also accepts `siteUrl` and `workflow` (default `knott-publish.yml`). Status checks require a successful `deploy` job.
 
 `setSchema(name, schema)` validates existing data without migrating values. `presentation.detail` is an ordered field-key array; see [Fabric](fabric.md).
+
+## Removing a string
+
+```js
+await knott.removeString('notes');
+```
+
+Returns `{id, label, files, homepage}` and stages a manifest change. It removes the string from the CMS and future generated pages, keeping data/schema YAML and saved file drafts. Other strings' reference fields block removal even without records; saved weaves must also stop using it. A removed homepage falls back to the first remaining string, or `null` when none remain.
+
+Restore its manifest entry through Git or manual editing with the original data/schema paths. `createString` rejects paths occupied by visible files or drafts; Git also checks remote paths before committing. After removed files stop being served by Pages, a reused key may be rejected at commit instead of creation. Retained files are not overwritten.
 
 ## Source and drafts
 
