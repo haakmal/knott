@@ -6,6 +6,7 @@ Start with one page; follow another when you need it.
 | --- | --- |
 | Run Knott, start a repository, publish it | [Getting started](getting-started.md) |
 | Edit data, structure a string, make a weave | [Workbench and Loom](workbench.md) |
+| Render and style a public fabric | [Fabric and themes](fabric.md) |
 | Fetch and modify data in JavaScript | [API](api.md) |
 | Apply a TAR increment or undo one | [Updates](updates.md) |
 | Understand the project's boundaries | [Decisions](decisions.md) |

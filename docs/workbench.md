@@ -69,9 +69,9 @@ The default is bordered monochrome: white, black and grey, small radii and no sh
 
 The fabric has its own stylesheet. Changing the workbench does not impose a frontend theme. The source is ordinary HTML/CSS/JavaScript throughout, so interfaces, field renderers and weaves can be replaced independently.
 
-## Board-game example (unchanged from 02)
+## Board-game example (retained from 02)
 
-The root application reads the Games and Play history strings. Its counts and last-played dates are derived from play records. **Favour neglected** increases the chance of less recently played games; it still chooses from the eligible pool.
+The earlier application at `examples/boardgames/` reads the Games and Play history strings. The root homepage now uses the minimal Index theme. Its counts and last-played dates are derived from play records. **Favour neglected** increases the chance of less recently played games; it still chooses from the eligible pool.
 
 Recording a play creates a local draft. Open the workbench to export or commit it. The sample history is illustrative; “never played” means no recorded plays in this dataset.
 

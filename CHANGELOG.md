@@ -2,6 +2,14 @@
 
 Each increment records the changes, compatibility notes and remaining limits here. Releases are supplied as TAR archives; overlays preserve the existing Git repository.
 
+## 0.3.2 — Increment 03B / Bare fabric (2026-12-06)
+
+- Replaced the root board-game dashboard with Index: a heading and plain list using a string's primary display field. No randomiser, counters, filters or writing controls on the homepage.
+- Added independent Index, Editorial and Table example pages in `themes/`. The latter two also display the schema's secondary fields. The pages read the same data through a small optional renderer; no theme engine, build step or runtime dependency.
+- Choose the source with `data-string` in the HTML. Change a theme through ordinary CSS. All examples follow system light/dark appearance, independent of workbench preferences.
+- Preserved the 02 board-game experiment at `examples/boardgames/`, using its original assets. No changes to the workbench, core, configuration, schemas, strings or Loom.
+- Seven new automated fabric checks (54 total): alternate strings, empty and missing data, field selection, value formatting, safe text rendering and updates. Real-browser visual and live GitHub commit verification remain outstanding.
+
 ## 0.3.1 — Increment 03A.1 / Data-first workbench (2026-12-06)
 
 ### Changed

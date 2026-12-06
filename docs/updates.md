@@ -1,8 +1,37 @@
 # Releases and incremental updates
 
-Each release has a version in `release.json` and an entry in `CHANGELOG.md`. Increment 03A.1 is `0.3.1`, based on `0.3.0`.
+Each release has a version in `release.json` and an entry in `CHANGELOG.md`. Increment 03B is `0.3.2`, based on `0.3.1`.
 
 The **full TAR** starts a new checkout. The **update TAR** overlays changed and new project files on an existing checkout. Neither contains a `.git` directory. Future increments follow the same convention; file removals or data migrations will be stated explicitly.
+
+## Applying Increment 03B
+
+Export or commit browser drafts first. From a clean 0.3.1 checkout:
+
+```sh
+git status --short
+git pull --ff-only
+git status --short
+git tag before-knott-03B
+tar -tf ~/Downloads/knott-03B-fabric-update.tar
+tar -xf ~/Downloads/knott-03B-fabric-update.tar
+git diff --stat
+git status --short
+node --test tests/*.test.js
+python3 -m http.server 8000
+```
+
+Review the replacement root `index.html` if you customised it. The prior board-game experiment is preserved at `examples/boardgames/`. The overlay leaves workbench, core, manifest, schemas, strings, saved weaves and existing fabric assets alone. Test the root and `themes/` pages, then commit:
+
+```sh
+git add .
+git commit -m "Introduce Knott bare fabric and themes (03B)"
+git tag v0.3.2
+git push
+git push origin v0.3.2
+```
+
+Skip pull/push if no remote is configured. If needed, revert the update commit using `git revert` rather than rewriting history.
 
 ## Applying Increment 03A.1
 

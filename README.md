@@ -12,20 +12,20 @@ From the project directory:
 python3 -m http.server 8000
 ```
 
-Open [the workbench](http://localhost:8000/workbench/) to manage data, or [the board-game fabric](http://localhost:8000/) to try it. Serve the whole project; opening an HTML file directly does not support the module and data requests.
+Open [the workbench](http://localhost:8000/workbench/) to manage data, or [the minimal fabric](http://localhost:8000/) to view the same data. Serve the whole project; opening an HTML file directly does not support the module and data requests.
 
 No build or package installation is needed. The YAML parser is included locally. Python is only a convenient development server; a static host serves the deployed project.
 
-## Increment 03A.1 · 0.3.1
+## Increment 03B · 0.3.2
 
 - Inspect, create and edit knots in one workspace, through a form or YAML source.
 - Define string structures with typed fields and references.
 - Use the full-width, columned data list and open a right-hand inspector on demand. Workbench and string selection live above the list. The Loom is temporarily hidden while its interface is reconsidered.
 - Save changes as local browser drafts, then explicitly commit them to GitHub.
 - Open contextual help with the question icons. Switch appearance with the header button, or choose Automatic, Light or Dark in Appearance. The workbench theme uses ordinary CSS; the fabric is independent.
-- Explore six illustrative board games, record plays and favour neglected games through the public data API.
+- View the same string through three small, independent example themes: Index, Editorial and Table.
 
-The homepage remains the Increment 02 fabric until 03B. The example is sample material, not the owner's real collection. Knott itself contains no board-game rules.
+The homepage is now a plain list. [Themes](http://localhost:8000/themes/) demonstrates alternative presentations; the earlier [board-game experiment](http://localhost:8000/examples/boardgames/) remains available separately for future Loom work. The sample material is illustrative, not the owner's real collection. Knott itself contains no board-game rules.
 
 ### Saving has two steps
 
@@ -49,6 +49,7 @@ The result is a normal JavaScript array. The workbench and Loom are optional con
 
 - [Start, initialise Git and publish](docs/getting-started.md)
 - [Use the workbench and Loom](docs/workbench.md)
+- [Build and theme a fabric](docs/fabric.md)
 - [Read the small API reference](docs/api.md)
 - [Apply updates and roll back](docs/updates.md)
 - [Project decisions](docs/decisions.md) and [changelog](CHANGELOG.md)

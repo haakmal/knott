@@ -2,7 +2,7 @@
 
 ## 1. Unpack and run
 
-For a fresh checkout, unpack the Increment 02 full archive as below, then apply `knott-03A-workspace-update.tar` and `knott-03A.1-workbench-update.tar` in that order. Existing 0.3.0 installations need only the latter update.
+For a fresh checkout, unpack the Increment 02 full archive as below, then apply `knott-03A-workspace-update.tar` then `knott-03A.1-workbench-update.tar`, then `knott-03B-fabric-update.tar` in that order. Existing 0.3.1 installations need only 03B.
 
 ```sh
 mkdir knott
@@ -10,10 +10,11 @@ tar -xf ~/Downloads/knott-02-prototype-full.tar -C knott
 cd knott
 tar -xf ~/Downloads/knott-03A-workspace-update.tar
 tar -xf ~/Downloads/knott-03A.1-workbench-update.tar
+tar -xf ~/Downloads/knott-03B-fabric-update.tar
 python3 -m http.server 8000
 ```
 
-Open [localhost:8000/workbench/](http://localhost:8000/workbench/). The example application is at [localhost:8000/](http://localhost:8000/). Stop the server with Ctrl+C when finished.
+Open [localhost:8000/workbench/](http://localhost:8000/workbench/). The minimal fabric is at [localhost:8000/](http://localhost:8000/), with alternative [themes](http://localhost:8000/themes/). Stop the server with Ctrl+C when finished.
 
 There is no build step or `npm install`. A current browser runs the application; Python only serves its static files locally.
 
@@ -34,8 +35,8 @@ In another terminal, from the project directory:
 ```sh
 git init -b main
 git add .
-git commit -m "Start Knott prototype 0.3.1"
-git tag v0.3.1
+git commit -m "Start Knott prototype 0.3.2"
+git tag v0.3.2
 ```
 
 If Git asks for your identity, set `git config user.name` and `git config user.email` in this repository, then repeat the commit.
@@ -45,7 +46,7 @@ Create an empty GitHub repository without an initial README. Replace `YOUR-ACCOU
 ```sh
 git remote add origin https://github.com/YOUR-ACCOUNT/YOUR-REPOSITORY.git
 git push -u origin main
-git push origin v0.3.1
+git push origin v0.3.2
 ```
 
 Normal Git authentication is separate from the workbench's browser connection.
