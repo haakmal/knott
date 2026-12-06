@@ -1,6 +1,6 @@
 # Workbench
 
-**Prototype 03B.2.1 · 0.3.6**
+**Prototype 03B.3 · 0.3.7**
 
 Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. The contextual **Presentation** button controls the selected string's display.
 
@@ -11,6 +11,10 @@ Select a record to open the right editor; close it for the full-width table. The
 Choose a record or **New knot**, edit and **Save**. **Source** edits YAML. Invalid input remains available for correction. Saving keeps a browser draft; it does not commit or deploy.
 
 IDs identify records and references. New published records receive a readable **Page slug** once; title changes leave it alone. Existing records without a slug use their stable ID. Editing a slug changes the URL; redirects are not generated.
+
+**Entry only**, beside **Page slug**, is available for every knot. It keeps the record in lists, references and weaves, with no page or preview modal. You can still open and edit it in the workbench. The automatic slug control is disabled while Entry only is on; an existing slug is retained. A schema-defined `slug` remains an editable data field.
+
+Switch Entry only off to make the knot eligible for a page again. The string's **Pages** setting must also be enabled, and normal slug validation applies. New entry-only records need no slug. In Source, the setting is `entryOnly: true`; absent or `false` uses the normal page behavior.
 
 Fields describe the values a record can hold:
 
@@ -51,6 +55,6 @@ One notification at the bottom centre stays visible for ten seconds of active co
 
 ## Project menu
 
-**Repository** connects GitHub and exports/discards drafts. **Publishing** selects branch, theme, homepage string and pages. Save, then review **Publish**; data-only setups use **Commit**.
+**Repository** connects GitHub and exports/discards drafts. **Publishing** selects branch, theme, homepage string and pages. Disabling a string's Pages keeps its list labels as plain text, including in source previews. Save, then review **Publish**; data-only setups use **Commit**.
 
 **Check publishing** checks the matching commit's deployment and links to GitHub if status is unavailable. See [Publishing](publishing.md). Weave functions remain usable while the Loom UI is deferred.

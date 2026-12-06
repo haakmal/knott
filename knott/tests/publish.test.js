@@ -79,6 +79,116 @@ test('publisher writes complete clean pages and project-relative assets without 
   await absent(root, 'dist/data/unlisted.txt');
 });
 
+test('entry-only records remain in published lists and data without detail routes or reference links', async t => {
+  const { root, config, records } = await fixture(t);
+  records.push(
+    { id: 'root', title: 'Root', slug: 'root-hidden', entryOnly: true, notes: 'Retained data.' },
+    { id: 'cascadia', title: 'Cascadia', entryOnly: false }
+  );
+  config.strings.plays.publish = { enabled: true, path: 'plays' };
+  await write(root, 'knott.yaml', config);
+  await write(root, 'data/strings/games.yaml', records);
+  await write(root, 'data/strings/plays.yaml', [{ id: 'play-1', game_id: 'root' }]);
+  const data = await read(root, 'data/strings/games.yaml');
+  const result = await publish({ root, baseURL: 'https://example.test/shelf/' });
+  assert.deepEqual({ pages: result.pages, strings: result.strings, knots: result.knots }, { pages: 6, strings: 2, knots: 3 });
+  for (const file of ['dist/index.html', 'dist/games/index.html']) {
+    const html = await read(root, file);
+    assert.match(html, /<span>Root<\/span>/);
+    assert.match(html, /href="\/shelf\/games\/azul\/"/);
+    assert.match(html, /href="\/shelf\/games\/cascadia\/"/);
+    assert.doesNotMatch(html, /href="[^\"]*root-hidden/);
+  }
+  await absent(root, 'dist/games/root-hidden');
+  const play = await read(root, 'dist/plays/play-1/index.html');
+  assert.match(play, /Root/);
+  assert.doesNotMatch(play, /href="[^\"]*root-hidden/);
+  const sitemap = await read(root, 'dist/sitemap.xml');
+  assert.equal((sitemap.match(/<loc>/g) || []).length, 6);
+  assert.doesNotMatch(sitemap, /root-hidden/);
+  assert.equal(await read(root, 'dist/data/strings/games.yaml'), data);
+  assert.equal(await read(root, 'data/strings/games.yaml'), data);
+});
+
+test('switching an existing page to entry-only removes it on rebuild and restores its retained slug', async t => {
+  const { root, records } = await fixture(t);
+  records[0].slug = 'azul-original';
+  await write(root, 'data/strings/games.yaml', records);
+  const options = { root, baseURL: 'https://example.test/shelf/' };
+  await publish(options);
+  assert.match(await read(root, 'dist/games/azul-original/index.html'), /Read before playing/);
+  records[0].entryOnly = true;
+  await write(root, 'data/strings/games.yaml', records);
+  const entry = await publish(options);
+  assert.equal(entry.pages, 2); assert.equal(entry.knots, 0);
+  await absent(root, 'dist/games/azul-original');
+  assert.match(await read(root, 'dist/games/index.html'), /<span>Azul<\/span>/);
+  assert.doesNotMatch(await read(root, 'dist/sitemap.xml'), /azul-original/);
+  records[0].entryOnly = false;
+  await write(root, 'data/strings/games.yaml', records);
+  const restored = await publish(options);
+  assert.equal(restored.pages, 3); assert.equal(restored.knots, 1);
+  const detail = await read(root, 'dist/games/azul-original/index.html');
+  assert.match(detail, /Read before playing/);
+  assert.match(detail, /rel="canonical" href="https:\/\/example\.test\/shelf\/games\/azul-original\/"/);
+  assert.match(await read(root, 'dist/sitemap.xml'), /azul-original/);
+  assert.equal(await read(root, 'dist/data/strings/games.yaml'), stringify(records));
+});
+
+test('a string of entry-only records retains its index and permits dormant duplicate or unsafe slugs', async t => {
+  const { root, config } = await fixture(t);
+  config.fabric.theme = 'table';
+  await write(root, 'knott.yaml', config);
+  const records = [
+    { id: 'one', title: 'First entry', slug: 'same', entryOnly: true },
+    { id: 'two', title: 'Second entry', slug: 'same', entryOnly: true },
+    { id: 'three', title: 'Third entry', slug: '../not-a-page', entryOnly: true }
+  ];
+  await write(root, 'data/strings/games.yaml', records);
+  const result = await publish({ root, baseURL: 'https://example.test/' });
+  assert.deepEqual({ pages: result.pages, strings: result.strings, knots: result.knots }, { pages: 2, strings: 1, knots: 0 });
+  const index = await read(root, 'dist/games/index.html');
+  assert.match(index, /<table>/);
+  for (const record of records) assert.match(index, new RegExp(`<span>${record.title}</span>`));
+  assert.deepEqual(await fs.readdir(path.join(root, 'dist/games')), ['index.html']);
+  assert.equal((await read(root, 'dist/sitemap.xml')).match(/<loc>/g).length, 2);
+  assert.equal(await read(root, 'dist/data/strings/games.yaml'), stringify(records));
+});
+
+test('an entry-only slug does not reserve a route needed by a different string', async t => {
+  const { root, config, records } = await fixture(t);
+  records[0].entryOnly = true;
+  config.strings.plays.publish = { enabled: true, path: 'games/azul' };
+  await write(root, 'knott.yaml', config);
+  await write(root, 'data/strings/games.yaml', records);
+  const result = await publish({ root });
+  assert.deepEqual({ pages: result.pages, strings: result.strings, knots: result.knots }, { pages: 3, strings: 2, knots: 0 });
+  assert.match(await read(root, 'dist/games/azul/index.html'), /<h1[^>]*>Plays<\/h1>/);
+  records[0].entryOnly = false;
+  await write(root, 'data/strings/games.yaml', records);
+  await assert.rejects(publish({ root }), /Output collision/);
+  assert.match(await read(root, 'dist/games/azul/index.html'), /<h1[^>]*>Plays<\/h1>/);
+});
+
+test('invalid entry-only metadata or field values preserve the previous published output', async t => {
+  const { root, records } = await fixture(t);
+  await publish({ root });
+  const previous = await read(root, 'dist/games/azul/index.html');
+  for (const entryOnly of ['true', null, 0, {}]) {
+    await write(root, 'data/strings/games.yaml', [{ ...records[0], entryOnly }]);
+    await assert.rejects(publish({ root }), /entryOnly/);
+    assert.equal(await read(root, 'dist/games/azul/index.html'), previous);
+    await absent(root, '.knott-publish.lock');
+  }
+  await write(root, 'data/strings/games.yaml', [{ ...records[0], entryOnly: true, players: 0 }]);
+  await assert.rejects(publish({ root }), /at least 1/);
+  assert.equal(await read(root, 'dist/games/azul/index.html'), previous);
+  await write(root, 'data/strings/games.yaml', records);
+  await write(root, 'data/strings/plays.yaml', [{ id: 'play-1', game_id: 'azul', entryOnly: 'false' }]);
+  await assert.rejects(publish({ root }), /entryOnly/);
+  assert.equal(await read(root, 'dist/games/azul/index.html'), previous);
+});
+
 test('custom-domain roots and selected themes are reflected in generated HTML', async t => {
   const { root, config } = await fixture(t);
   config.fabric.theme = 'editorial'; config.publishing.siteUrl = 'https://games.example/';

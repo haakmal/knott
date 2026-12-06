@@ -30,8 +30,8 @@ button:disabled { opacity:.45; cursor:not-allowed; }
 .connection-button { white-space:nowrap; }
 .connection-dot { width:7px; height:7px; border-radius:50%; flex:0 0 7px; background:var(--error); }
 .connection-button[data-connected=true] .connection-dot { background:var(--success); }
-#string-menu { position:static; }
-#string-menu .menu-popover { left:0; right:auto; }
+#string-menu { position:relative; }
+#string-menu .menu-popover { left:var(--menu-left,0px); right:auto; }
 .switches select { width:auto; max-width:100%; min-width:0; padding-right:var(--space-3); }
 .context-select { display:flex; align-items:center; gap:var(--space-2); min-width:0; }
 .context-select .icon { color:var(--muted); }
@@ -48,6 +48,7 @@ button:disabled { opacity:.45; cursor:not-allowed; }
 .workspace { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); }
 .workspace:has(.inspector:not([hidden])) { grid-template-columns:minmax(0,1fr) minmax(0,var(--inspector-width)); }
 .browser { display:flex; flex-direction:column; min-width:0; min-height:0; container-type:inline-size; }
+.browser:has(.menu[open]) { z-index:1; }
 .browser:focus { outline:none; }
 .browser-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-3); padding:var(--space-4) var(--gutter) var(--space-3); }
 h1 { font-size:19px; font-weight:650; letter-spacing:-.35px; }
@@ -99,6 +100,8 @@ tbody tr.active:hover { background:var(--selected); }
 .detail>form,.detail>.field,.detail>.structure-field-body,.detail>.source-editor,.detail>.file-list,.detail>.section-heading,.detail>.info,.detail>.hint { max-width:var(--form-width); }
 .detail>form,.structure-field-body { display:flex; flex-direction:column; gap:var(--space-4); }
 .field { display:flex; flex-direction:column; gap:var(--space-2); min-width:0; }
+.page-options { display:flex; flex-direction:column; gap:var(--space-4); padding-top:var(--space-4); border-top:1px solid var(--border); }
+.page-options input:disabled { color:var(--muted); background:var(--hover); cursor:not-allowed; }
 .detail>.field { margin-bottom:var(--space-4); }
 .field>label,.field>.field-label,.field-label,.field-head>label { display:block; font-size:13px; font-weight:550; margin:0; }
 .required-mark { color:var(--muted); margin-left:var(--space-1); }

@@ -8,6 +8,8 @@ Editing needs no build. Node produces real HTML pages; GitHub Actions runs it af
 
 Schemas select data; editable HTML/CSS themes control layout. Board games are the reference application. Play history is a separate collection of events so counts and last-played dates can be derived. Other applications can use different strings and fields. Weaves use the same API; the Loom and visual composition remain deferred.
 
+A knot need not become a page. Optional `entryOnly: true` metadata keeps it available as data while giving it a plain list label, without a page, modal or sitemap entry. Whole strings can use the existing Pages switch. The shared route helper keeps previews, publishing and custom links consistent; the workbench still edits every knot. These settings do not hide the underlying data.
+
 No new server, account system, media pipeline, nested-field builder, automatic merging or untrusted-plugin sandbox is introduced. Git writes compare source and use non-forced updates. Browser writes reject detected overlaps; there is no live collaborative editing.
 
 Markdown is limited and raw HTML is escaped. Templates/scripts are trusted code. YAML saves preserve values, not comments or formatting. Stable IDs and optional slugs keep title edits from changing URLs; redirect management is deferred.

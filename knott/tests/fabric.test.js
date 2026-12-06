@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createKnott } from '../core/knott.js';
+import { renderKnotDetails } from '../core/content.js';
 import { displayValue, loadString, renderKnots, renderCollectionHTML, mountIndex } from '../../fabric/app.js';
 
 const fetcher = async url => {
@@ -18,18 +19,31 @@ async function until(predicate) {
 }
 
 class Node {
-  constructor(tag) { this.tag = tag; this.children = []; this.attributes = {}; this._text = ''; }
+  constructor(tag) { this.tag = tag; this.children = []; this.attributes = {}; this.events = new Map(); this._text = ''; }
   set textContent(text) { this._text = String(text); this.children = []; }
   get textContent() { return this._text + this.children.map(n => n.textContent).join(''); }
-  append(...nodes) { this.children.push(...nodes); }
-  replaceChildren(...nodes) { this._text = ''; this.children = nodes; }
+  append(...nodes) { for (const node of nodes) { node.parent = this; this.children.push(node); } }
+  replaceChildren(...nodes) { this._text = ''; this.children = []; this.append(...nodes); }
   setAttribute(key, value) { this.attributes[key] = value; }
+  getAttribute(key) { return this.attributes[key] ?? null; }
+  contains(node) { return node === this || this.children.some(child => child.contains(node)); }
+  closest(selector) { return selector === '[data-knot-index]' && Object.hasOwn(this.attributes, 'data-knot-index') ? this : this.parent?.closest(selector); }
+  addEventListener(type, callback) { this.events.set(type, callback); }
+  removeEventListener(type) { this.events.delete(type); }
+  fire(type, event = {}) { this.events.get(type)?.(event); }
+  showModal() { this.open = true; }
+  close() { this.open = false; }
+  remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); }
+  focus() { this.focused = true; }
   find(tag) { return this.children.flatMap(n => [...(n.tag === tag ? [n] : []), ...n.find(tag)]); }
 }
-const doc = { createElement: tag => new Node(tag), title: '' };
+const doc = { createElement: tag => new Node(tag), title: '', body: new Node('body') };
 function page(string = 'games', view = 'list') {
   const nodes = Object.fromEntries(['title','status','knots'].map(id => [id,new Node(id)]));
-  return { nodes, root: { ownerDocument: doc, dataset: { string, view, base: "/" }, querySelector: selector => nodes[selector.slice(1)] } };
+  const root = new Node('main');
+  root.ownerDocument = doc; root.dataset = { string, view, base: '/' };
+  root.querySelector = selector => nodes[selector.slice(1)]; root.append(...Object.values(nodes));
+  return { nodes, root };
 }
 
 test('index reads the same schema and YAML as the workbench', async () => {
@@ -119,4 +133,85 @@ test('HTML output treats values and labels as text while retaining URL links', (
     assert.match(html, /&lt;img/);
     assert.match(html, /href="\/games\/azul\/"/);
   }
+});
+
+test('entry-only records remain visible as inert text in every HTML and source presentation', async () => {
+  const store = makeStore();
+  await store.update('games','azul',{entryOnly:true});
+  await store.update('games','carcassonne',{entryOnly:false});
+  const model = await loadString(store,'games',{basePath:'/collection/'});
+  assert.equal(model.records.length,(await store.get('games')).length);
+  assert.equal(model.rows[0][0],'Azul'); assert.equal(model.links[0],null);
+  assert.equal(model.links[1],'/collection/games/carcassonne/');
+  // Even a stale link in a hand-built model must not reactivate an entry-only label.
+  const stale = {...model,links:['/collection/games/azul/',...model.links.slice(1)]};
+  for (const view of ['list','editorial','table']) {
+    const html = renderCollectionHTML(stale,view);
+    assert.match(html,/<span>Azul<\/span>/);
+    assert.doesNotMatch(html,/href="\/collection\/games\/azul\/"|data-knot-index="0"/);
+    assert.match(html,/href="\/collection\/games\/carcassonne\/"/);
+    const rendered = renderKnots(doc,stale,view,{preview:true});
+    const label = rendered.find('span').find(node => node.textContent === 'Azul');
+    assert.ok(label); assert.equal(label.className,undefined);
+    assert.equal(label.getAttribute('href'),null); assert.equal(label.getAttribute('data-knot-index'),null);
+    assert.equal(rendered.find('button').length,0);
+    assert.equal(rendered.find('a').length,model.rows.length-1);
+  }
+});
+
+test('strings without pages use inert source labels and references to entry-only records stay plain', async () => {
+  const store = makeStore(); await store.update('games','azul',{entryOnly:true});
+  const model = await loadString(store,'plays');
+  assert.equal(model.references.games.azul.label,'Azul');
+  assert.equal(model.references.games.azul.href,null);
+  assert.equal(model.references.games.carcassonne.href,'/games/carcassonne/');
+  for (const view of ['list','editorial','table']) {
+    const rendered = renderKnots(doc,model,view,{preview:true});
+    assert.equal(rendered.find('a').length,0); assert.equal(rendered.find('button').length,0);
+    assert.ok(rendered.textContent.includes('Azul'));
+    assert.doesNotMatch(renderCollectionHTML(model,view),/data-knot-index|href=/);
+  }
+  const schema = {...model.schema,presentation:{...model.schema.presentation,detail:['game_id']}};
+  const details = renderKnotDetails(schema,model.records[0],{references:model.references});
+  assert.match(details,/Azul/); assert.doesNotMatch(details,/href=/);
+});
+
+test('mounted lists keep records while entry-only status removes and restores their page link', async () => {
+  const store = makeStore(), {root,nodes} = page();
+  const mounted = mountIndex(root,store); await mounted.ready;
+  const count = nodes.knots.find('li').length;
+  assert.ok(nodes.knots.find('a').some(node=>node.textContent==='Azul'));
+  await store.update('games','azul',{entryOnly:true});
+  await until(()=>!nodes.knots.find('a').some(node=>node.textContent==='Azul'));
+  assert.ok(nodes.knots.textContent.includes('Azul')); assert.equal(nodes.knots.find('li').length,count);
+  await store.update('games','azul',{entryOnly:false});
+  await until(()=>nodes.knots.find('a').some(node=>node.textContent==='Azul'));
+  assert.equal(nodes.knots.find('a').find(node=>node.textContent==='Azul').attributes.href,'/games/azul/');
+  assert.equal(nodes.knots.find('li').length,count); mounted.dispose();
+});
+
+test('source preview ignores forged entry-only or invalid triggers while normal page previews work', async () => {
+  const store = makeStore(); await store.update('games','azul',{entryOnly:true});
+  const {root,nodes} = page(); doc.body.replaceChildren();
+  const mounted = mountIndex(root,store); await mounted.ready;
+  const dispatch = trigger => {
+    let prevented = false;
+    root.fire('click',{target:trigger,button:0,preventDefault(){prevented=true;}});
+    return prevented;
+  };
+  for (const index of ['0','-1','1.5','999','invalid']) {
+    const forged = new Node('button'); forged.setAttribute('data-knot-index',index); nodes.knots.append(forged);
+    assert.equal(dispatch(forged),false); assert.equal(doc.body.find('dialog').length,0);
+    forged.remove();
+  }
+  const linked = nodes.knots.find('a')[0];
+  assert.equal(dispatch(linked),true); assert.equal(doc.body.find('dialog').length,1);
+  const dialog = doc.body.find('dialog')[0]; assert.equal(dialog.open,true);
+  dialog.find('button')[0].fire('click');
+  assert.equal(doc.body.find('dialog').length,0); assert.equal(linked.focused,true);
+  await store.setStringPublishing('games',{enabled:false});
+  await until(()=>nodes.knots.find('a').length===0);
+  const forged = new Node('button'); forged.setAttribute('data-knot-index','1'); nodes.knots.append(forged);
+  assert.equal(dispatch(forged),false); assert.equal(doc.body.find('dialog').length,0);
+  mounted.dispose();
 });

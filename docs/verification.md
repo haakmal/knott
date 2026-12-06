@@ -1,4 +1,19 @@
-# 03B.2.1 verification
+# 03B.3 verification
+
+Tested on Node 24.22.3. The full suite has **160 passing tests**. This increment adds 27 checks across the workbench, menu positioning, data/routing, frontend rendering and publisher.
+
+- Entry-only metadata accepts Boolean values and rejects other types without changing saved drafts. New entries receive no automatic slug; retained slugs remain intact and do not reserve active routes.
+- References, API reads, filters, counters and random selection retain the records. Re-enabling a page checks within-string and cross-string route collisions before saving.
+- The workbench preserves ordinary field edits and entry-only state through Form/Source changes, saves and duplication. Schema-owned slug fields remain available without a second slug control. Invalid source input remains available for correction.
+- Index, Editorial and Table retain entries as plain text in static output and source previews. Entry-only labels and strings with Pages disabled have no modal trigger. Normal page previews still open and close.
+- Published builds omit entry-only detail pages and sitemap entries, remove previous generated routes, and restore eligible pages after switching the flag off. Raw YAML remains unchanged. Invalid metadata and ordinary validation failures preserve the prior build.
+- Menu tests cover anchoring beneath the trigger, right-edge clamping, wrapping back to the left, resize handling and cleanup.
+
+The overlay is compared with the delivered 03B.2.1 archive and the full release. Data, schemas, manifest, saved weaves and theme files retain their exact bytes. The shared `fabric/app.js` renderer is deliberately updated. The default project builds successfully with its original pages.
+
+These checks use a DOM/controller harness, geometry fixtures, simulated Git responses and real local publisher builds. There is no working browser binary here, so visual placement and browser rendering still need a normal-browser check. No live authenticated GitHub write or Pages deployment was performed.
+
+## 03B.2.1 verification
 
 Tested on Node 24.22.3. The full suite has **133 passing tests**, including 28 workbench controller checks.
 

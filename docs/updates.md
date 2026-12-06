@@ -1,5 +1,43 @@
 # Updates
 
+## 03B.2.1 → 03B.3: entry-only knots
+
+Version **0.3.7** adds the Entry only record toggle and anchors String actions beneath its own button. Apply the **update** TAR to **03B.2.1 / 0.3.6**. It includes system code and the shared `fabric/app.js` renderer, tests and guides. It contains no collection YAML, schemas, manifest, saved weaves or theme templates/styles. The **full** TAR is a starter for a separate empty folder.
+
+Commit local changes first. If you customised the workbench or `fabric/app.js`, merge those files with this increment. Custom renderers should use `knotHref()` and respect `entryOnly`; the compact example is in [API](api.md). No existing record is switched to entry-only by the update.
+
+```bash
+git status --short
+git pull --ff-only
+git tag before-knott-03B.3
+tar -xf ~/Downloads/knott-03B.3-entry-only-update.tar
+node --test knott/tests/*.test.js
+git diff --stat
+```
+
+Skip `git pull` if there is no remote. Serve the source with `python3 -m http.server 8000`, hard-refresh `/knott/`, open a record and switch Entry only on. Save locally; the source homepage keeps the label but removes its link/preview. Open the record in the workbench to switch it back. A whole string with Pages disabled also has plain labels in source previews.
+
+To test generated pages, export browser drafts into the project, or commit and pull them first. Browser drafts do not change local source files. Then build and serve:
+
+```bash
+node knott/publish.mjs --base-url http://localhost:8000/
+python3 -m http.server 8000 --directory dist
+```
+
+Entry-only records stay in lists and raw YAML. Their detail pages and sitemap entries are omitted; a successful rebuild removes any earlier generated route. Re-enabling uses the saved slug or stable ID and checks for conflicts. No redirects are created.
+
+After reviewing the diff:
+
+```bash
+git add knott/core knott/workbench knott/tests knott/publish.mjs fabric/app.js docs README.md CHANGELOG.md package.json release.json
+git commit -m "Add entry-only knots and anchor String actions (03B.3)"
+git tag v0.3.7
+git push
+git push origin v0.3.7
+```
+
+Wait for the Pages deployment and hard-refresh the workbench and source previews. For a rollback, revert the update commit and push the revert. Older versions do not understand `entryOnly`, so their next build can recreate pages for those records; retain this increment if that distinction is needed.
+
 ## 03B.2 → 03B.2.1: workbench refinements
 
 Version **0.3.6** brightens status colours, moves the toast to the bottom centre, aligns menus and preserves horizontally scrollable tables on mobile. Apply the **update** TAR to **03B.2 / 0.3.5**. It contains system files, tests, metadata and guides; your manifest, data, schemas, saved weaves and frontend themes are not included. The **full** TAR is a separate starter for an empty folder.

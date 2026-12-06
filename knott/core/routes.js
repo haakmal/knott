@@ -15,6 +15,12 @@ export function slugify(text) {
     .replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z0-9]+|[-_]+$/g, '');
 }
 
+/** Entry-only knots remain data, without a page or interactive detail view. */
+export function isEntryOnly(record) {
+  if (record?.entryOnly !== undefined && typeof record.entryOnly !== 'boolean') throw new Error(`Knot ${record.id || ''}: entryOnly must be true or false.`);
+  return record?.entryOnly === true;
+}
+
 export function knotSlug(record) {
   if (!record || typeof record.id !== 'string' || !record.id.trim()) throw new Error('A knot needs a stable text id before it can have a URL.');
   const supplied = record.slug !== undefined && record.slug !== null && record.slug !== '';
@@ -35,5 +41,6 @@ export function stringPath(config, name) {
 
 export function knotHref(config, name, record, { basePath = '/' } = {}) {
   const path = stringPath(config, name);
-  return path === null ? null : `${normalizeBasePath(basePath)}${path}/${knotSlug(record)}/`;
+  const entryOnly = isEntryOnly(record);
+  return path === null || entryOnly ? null : `${normalizeBasePath(basePath)}${path}/${knotSlug(record)}/`;
 }

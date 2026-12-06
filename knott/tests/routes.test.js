@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeBasePath, slugify, knotSlug, knotHref, stringPath } from '../core/routes.js';
+import { normalizeBasePath, slugify, knotSlug, knotHref, stringPath, isEntryOnly } from '../core/routes.js';
 
 const config = { strings: { games: { publish: { enabled: true, path: 'games' } }, plays: {} } };
 
@@ -16,6 +16,26 @@ test('disabled strings have no public detail route', () => {
   assert.equal(stringPath(config, 'plays'), null);
   assert.equal(knotHref(config, 'plays', { id: 'play-1' }), null);
   assert.throws(() => stringPath(config, 'unknown'), /Unknown string/);
+});
+
+test('entry-only records have no route while absent or false flags preserve normal URLs', () => {
+  const record = { id: 'azul', slug: 'retained-slug' };
+  assert.equal(isEntryOnly(record), false);
+  assert.equal(isEntryOnly({ ...record, entryOnly: false }), false);
+  assert.equal(isEntryOnly({ ...record, entryOnly: true }), true);
+  assert.equal(knotHref(config, 'games', record), '/games/retained-slug/');
+  assert.equal(knotHref(config, 'games', { ...record, entryOnly: false }), '/games/retained-slug/');
+  assert.equal(knotHref(config, 'games', { ...record, entryOnly: true }), null);
+  assert.equal(knotHref(config, 'games', { id: 'point', entryOnly: true, slug: '../inactive' }), null);
+  assert.throws(() => knotHref(config, 'unknown', { ...record, entryOnly: true }), /Unknown string/);
+  assert.throws(() => knotHref({ strings: { games: { publish: { enabled: true, path: '../bad' } } } }, 'games', { ...record, entryOnly: true }), /publishing path/);
+});
+
+test('nonboolean entry-only flags are rejected rather than interpreted as truthy values', () => {
+  for (const entryOnly of [null, 'true', 'false', 0, 1, [], {}]) {
+    assert.throws(() => isEntryOnly({ id: 'point', entryOnly }), /entryOnly must be true or false/);
+    assert.throws(() => knotHref(config, 'plays', { id: 'point', entryOnly }), /entryOnly must be true or false/);
+  }
 });
 
 test('unsafe and reserved publishing paths and slugs are rejected', () => {

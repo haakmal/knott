@@ -1,6 +1,6 @@
 // Optional presentation layer. The API still returns ordinary records and arrays.
 import { knott } from '../knott/core/knott.js';
-import { knotHref, normalizeBasePath } from '../knott/core/routes.js';
+import { isEntryOnly, knotHref, normalizeBasePath } from '../knott/core/routes.js';
 import { escapeHTML, renderKnotDetails } from '../knott/core/content.js';
 
 export function displayValue(value) {
@@ -40,8 +40,11 @@ export async function loadString(store, name, { basePath = '/' } = {}) {
 }
 
 const e = escapeHTML;
+function recordHref(model, index) {
+  return isEntryOnly(model.records?.[index]) ? null : model.links?.[index] || null;
+}
 function titleHTML(model, row, index) {
-  const href = model.links?.[index];
+  const href = recordHref(model, index);
   return href ? `<a class="knot-link" href="${e(href)}" data-knot-index="${index}">${e(row[0])}</a>` : `<span>${e(row[0])}</span>`;
 }
 
@@ -65,17 +68,15 @@ function element(doc, tag, text, className) {
   return node;
 }
 
-function titleNode(doc, model, row, index, preview) {
-  const href = model.links?.[index];
-  const node = element(doc, href ? 'a' : preview ? 'button' : 'span', row[0], 'knot-link');
-  if (href) node.setAttribute('href', href);
-  if (href || preview) node.setAttribute('data-knot-index', String(index));
-  if (!href && preview) node.type = 'button';
+function titleNode(doc, model, row, index) {
+  const href = recordHref(model, index);
+  const node = element(doc, href ? 'a' : 'span', row[0], href ? 'knot-link' : undefined);
+  if (href) { node.setAttribute('href', href); node.setAttribute('data-knot-index', String(index)); }
   return node;
 }
 
 // DOM equivalent for source previews; text always enters through textContent.
-export function renderKnots(doc, model, view, { preview = false } = {}) {
+export function renderKnots(doc, model, view) {
   if (view === 'table') {
     const wrap = element(doc, 'div', undefined, 'table-scroll');
     wrap.tabIndex = 0; wrap.setAttribute('role', 'region'); wrap.setAttribute('aria-label', `${model.title} table`);
@@ -87,7 +88,7 @@ export function renderKnots(doc, model, view, { preview = false } = {}) {
       const tr = element(doc, 'tr');
       row.forEach((value, i) => {
         const cell = element(doc, i === 0 ? 'th' : 'td', i === 0 ? undefined : value);
-        if (i === 0) { cell.scope = 'row'; cell.append(titleNode(doc, model, row, index, preview)); }
+        if (i === 0) { cell.scope = 'row'; cell.append(titleNode(doc, model, row, index)); }
         tr.append(cell);
       });
       body.append(tr);
@@ -99,21 +100,22 @@ export function renderKnots(doc, model, view, { preview = false } = {}) {
     const item = element(doc, 'li');
     if (view === 'editorial') {
       const content = element(doc, 'div'), title = element(doc, 'div', undefined, 'knot-title');
-      title.append(titleNode(doc, model, row, index, preview)); content.append(title);
+      title.append(titleNode(doc, model, row, index)); content.append(title);
       const details = element(doc, 'dl', undefined, 'knot-details');
       model.columns.slice(1).forEach((column, i) => {
         const pair = element(doc, 'div'); pair.append(element(doc, 'dt', column.label), element(doc, 'dd', row[i + 1])); details.append(pair);
       });
       if (model.columns.length > 1) content.append(details);
       item.append(content);
-    } else item.append(titleNode(doc, model, row, index, preview));
+    } else item.append(titleNode(doc, model, row, index));
     list.append(item);
   });
   return list;
 }
 
 function previewKnot(root, model, index, trigger) {
-  const record = model.records[index]; if (!record) return;
+  const record = model.records[index];
+  if (!Number.isInteger(index) || !record || !recordHref(model, index)) return;
   const doc = root.ownerDocument, dialog = element(doc, 'dialog', undefined, 'knot-preview');
   const heading = element(doc, 'div', undefined, 'preview-heading'), title = element(doc, 'h2', model.rows[index][0]);
   title.id = 'knot-preview-title'; dialog.setAttribute('aria-labelledby', title.id);
@@ -125,10 +127,10 @@ function previewKnot(root, model, index, trigger) {
   body.innerHTML = renderKnotDetails(model.schema, record, { basePath: model.basePath, references });
   const footer = element(doc, 'div', undefined, 'preview-footer');
   footer.append(element(doc, 'span', 'Source preview', 'preview-label'));
-  if (model.links[index]) footer.append(element(doc, 'code', model.links[index], 'page-path'));
+  footer.append(element(doc, 'code', recordHref(model, index), 'page-path'));
   const hint = element(doc, 'details', undefined, 'preview-help'), summary = element(doc, 'summary', '?');
   summary.setAttribute('aria-label', 'About source previews');
-  hint.append(summary, element(doc, 'p', model.links[index] ? 'Publishing creates this page at its clean URL. This preview includes local drafts.' : 'This string has no published pages. This preview includes local drafts.'));
+  hint.append(summary, element(doc, 'p', 'Publishing creates this page at its clean URL. This preview includes local drafts.'));
   footer.append(hint); dialog.append(heading, body, footer); doc.body.append(dialog);
   dialog.addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
   dialog.addEventListener('click', event => { if (event.target === dialog) { const box = dialog.getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeDialog(); } });
@@ -144,7 +146,9 @@ export function mountIndex(root, store = knott) {
     if (event.button && event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const trigger = event.target.closest?.('[data-knot-index]');
     if (!trigger || !model || !root.contains(trigger)) return;
-    event.preventDefault(); previewKnot(root, model, Number(trigger.getAttribute('data-knot-index')), trigger);
+    const index = Number(trigger.getAttribute('data-knot-index'));
+    if (!Number.isInteger(index) || !model.records[index] || !recordHref(model, index)) return;
+    event.preventDefault(); previewKnot(root, model, index, trigger);
   };
   root.addEventListener?.('click', click);
   async function render() {
@@ -158,7 +162,7 @@ export function mountIndex(root, store = knott) {
       const style = doc.getElementById?.('theme-style');
       if (style && /^[a-z][a-z0-9_-]*$/.test(selectedTheme)) style.href = `${model.basePath}fabric/themes/${selectedTheme}/style.css`;
       title.textContent = model.title; doc.title = model.title; target.replaceChildren();
-      if (model.rows.length) target.append(renderKnots(doc, model, view, { preview: true }));
+      if (model.rows.length) target.append(renderKnots(doc, model, view));
       status.textContent = model.rows.length ? '' : 'No records.'; status.hidden = !!model.rows.length;
     } catch (error) {
       if (current !== revision) return;

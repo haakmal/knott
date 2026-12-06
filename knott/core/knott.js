@@ -1,7 +1,7 @@
 // Knott 0.2. Ordinary arrays, readable YAML, explicit drafts and commits.
 import { parse, stringify } from './yaml.js';
 import { assertSchema, assertRecords, isObject, validKey } from './validation.js';
-import { knotSlug, slugify, stringPath } from './routes.js';
+import { isEntryOnly, knotSlug, slugify, stringPath } from './routes.js';
 import { relocatePath, relocateManifest, sameData } from './layout.js';
 
 const copy = value => structuredClone(value);
@@ -156,19 +156,24 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     return id === undefined ? records : records.find(record => record.id === id) ?? null;
   }
   async function schema(name) { return load((await definition(name)).schema); }
+  async function assertPageRoutes(manifest, changedName, changedRecords) {
+    const paths = new Set();
+    for (const name of Object.keys(manifest.strings)) {
+      const path = stringPath(manifest, name);
+      if (path === null) continue;
+      const records = name === changedName ? changedRecords : await get(name);
+      for (const endpoint of [path, ...records.filter(record => !isEntryOnly(record)).map(record => `${path}/${knotSlug(record)}`)]) {
+        if (paths.has(endpoint)) throw new Error(`Duplicate publishing path or page slug: ${endpoint}.`);
+        paths.add(endpoint);
+      }
+    }
+  }
   async function validateRecords(name, records, structure = null) {
     const value = structure || await schema(name), manifest = await config();
     assertSchema(value);
     for (const field of value.fields) if (field.type === 'reference' && !Object.hasOwn(manifest.strings, field.string)) throw new Error(`Unknown reference string: ${field.string}.`);
     await assertRecords(records, value, other => other === name ? records : get(other));
-    if (manifest.strings[name]?.publish?.enabled) {
-      const slugs = new Set();
-      for (const record of records) {
-        const slug = knotSlug(record);
-        if (slugs.has(slug)) throw new Error(`Duplicate page slug: ${slug}. Choose a different slug.`);
-        slugs.add(slug);
-      }
-    }
+    if (manifest.strings[name]?.publish?.enabled) await assertPageRoutes(manifest, name, records);
     return records;
   }
   async function trackedPaths() {
@@ -220,9 +225,9 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       const structure = await schema(name), defaults = {};
       for (const field of structure.fields) if (Object.hasOwn(field, 'default')) defaults[field.name] = copy(field.default);
       const record = { ...defaults, ...copy(data), id: data.id || newId() }, existing = await get(name);
-      if ((await definition(name)).publish?.enabled && !record.slug) {
+      if ((await definition(name)).publish?.enabled && !isEntryOnly(record) && !record.slug) {
         const candidate = slugify(record[structure.presentation?.primary || structure.fields[0]?.name] || record.id) || slugify(record.id);
-        const occupied = new Set(existing.map(knotSlug));
+        const occupied = new Set(existing.filter(item => !isEntryOnly(item)).map(knotSlug));
         let slug = candidate, suffix = 2;
         while (occupied.has(slug)) slug = `${candidate}-${suffix++}`;
         record.slug = slug;
@@ -337,15 +342,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       const next = { ...manifest.strings[name].publish, ...copy(patch) };
       if (next.enabled !== undefined && typeof next.enabled !== 'boolean') throw new Error('Page publishing enabled must be true or false.');
       manifest.strings[name].publish = next;
-      const paths = new Set();
-      for (const key of Object.keys(manifest.strings)) {
-        const path = stringPath(manifest, key);
-        if (!path) continue;
-        for (const endpoint of [path, ...(await get(key)).map(record => `${path}/${knotSlug(record)}`)]) {
-          if (paths.has(endpoint)) throw new Error(`Duplicate publishing path or page slug: ${endpoint}.`);
-          paths.add(endpoint);
-        }
-      }
+      await assertPageRoutes(manifest);
       await stageMany([{ path: 'knott.yaml', source: stringify(manifest) }], '*'); return copy(next);
     });
   }

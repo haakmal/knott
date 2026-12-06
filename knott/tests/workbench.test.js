@@ -46,6 +46,8 @@ const click=async (root,text)=>{const b=root.querySelectorAll('button').find(b=>
 const record=async label=>{const b=$('records').querySelectorAll('button').find(b=>b.textContent.startsWith(label));assert.ok(b,`Missing row: ${label}`);await b.fire('click');};
 const edit=async(name,value)=>{const n=$('detail').querySelectorAll('input,textarea,select').find(n=>n.name===name);assert.ok(n,`Missing field: ${name}`);n.value=value;await n.fire('input');};
 const select=async(id,value)=>{$(id).value=value;await $(id).fire('change');};
+const entryOnlyControl=()=>$('detail').querySelectorAll('input').find(node=>node.name==='entryOnly');
+const setEntryOnly=async value=>{const input=entryOnlyControl();assert.ok(input,'Missing Entry only toggle');input.checked=value;await input.fire('change');};
 const mode=async value=>{await $(value==='strings'?'bench-fields':'bench-knots').fire('click');};
 await test('workspace starts with a string and no forced editor; automatic mode follows system',()=>{assert.equal($('strings').value,'games');assert.equal($('inspector').hidden,true);assert.equal(document.documentElement.dataset.theme,'dark');assert.equal($('commit').hidden,true);theme.change(false);assert.equal(document.documentElement.dataset.theme,'light');});
 await test('strings are labelled collections; Knots, Fields and Presentation act within their context',async()=>{
@@ -80,7 +82,7 @@ await test('list presentation preserves labels and complete supporting values',a
 await test('every record field has contextual help, including boolean and text areas',async()=>{
   await record('Azul');
   const hints=$('detail').querySelectorAll('.field-help');
-  assert.equal(hints.length,7);
+  assert.equal(hints.length,8);
   assert.ok(hints.some(h=>h.textContent.includes('Checked is true')));
   assert.ok(hints.some(h=>h.textContent.includes('Line breaks are preserved')));
   assert.ok(hints.every(h=>h.querySelector('summary').attributes['aria-label'].startsWith('Help:')));
@@ -180,6 +182,45 @@ await test('a knot retains its stable page slug when its title changes and dupli
   const duplicate=(await knott.get('games')).find(knot=>knot.title==='Renamed test (copy)');
   assert.ok(duplicate);assert.notEqual(duplicate.slug,before.slug);assert.notEqual(duplicate.id,before.id);
   await $('close').fire('click');
+});
+await test('Entry only keeps the slug and unsaved form values through Source and back',async()=>{
+  await select('strings','games');await record('Azul');
+  await edit('slug','azul-entry');await edit('notes','A retained entry-only note.');await setEntryOnly(true);
+  assert.equal($('detail').querySelectorAll('input').find(node=>node.name==='slug').disabled,true);
+  const input=entryOnlyControl();assert.ok($('detail').querySelectorAll('p').some(node=>node.id===input.attributes['aria-describedby']));
+  await $('source-tab').fire('click');assert.match($('detail').querySelector('textarea').value,/entryOnly: true/);
+  await $('form-tab').fire('click');assert.equal(entryOnlyControl().checked,true);
+  await click($('inspector-actions'),'Save');
+  const saved=await knott.get('games','azul');assert.deepEqual([saved.slug,saved.notes,saved.entryOnly],['azul-entry','A retained entry-only note.',true]);
+  await $('close').fire('click');await record('Azul'); // Data remains editable in the CMS.
+  assert.equal(entryOnlyControl().checked,true);await setEntryOnly(false);
+  assert.equal($('detail').querySelectorAll('input').find(node=>node.name==='slug').disabled,false);
+  await click($('inspector-actions'),'Save');assert.equal((await knott.get('games','azul')).slug,'azul-entry');assert.equal((await knott.get('games','azul')).entryOnly,false);
+  await $('close').fire('click');
+});
+await test('new and duplicated entry-only knots keep their mode without generating a slug',async()=>{
+  await $('new').fire('click');await edit('title','Data point');await setEntryOnly(true);await click($('inspector-actions'),'Save');
+  const original=(await knott.get('games')).find(knot=>knot.title==='Data point');assert.equal(original.entryOnly,true);assert.equal(original.slug,undefined);
+  await click($('record-actions'),'Duplicate');assert.equal(entryOnlyControl().checked,true);await click($('inspector-actions'),'Save');
+  const duplicate=(await knott.get('games')).find(knot=>knot.title==='Data point (copy)');assert.equal(duplicate.entryOnly,true);assert.equal(duplicate.slug,undefined);assert.notEqual(duplicate.id,original.id);
+  await $('close').fire('click');
+});
+await test('Entry only remains available for strings without pages and respects schema-owned slug fields',async()=>{
+  await select('strings','plays');const first=(await knott.get('plays'))[0];await record('Azul');
+  await setEntryOnly(true);assert.ok(!$('detail').querySelectorAll('input').some(node=>node.name==='slug'));await click($('inspector-actions'),'Save');
+  assert.equal((await knott.get('plays',first.id)).entryOnly,true);await $('close').fire('click');
+  const original=await knott.schema('games');await knott.setSchema('games',{...original,fields:[...original.fields,{name:'slug',label:'Custom slug',type:'text'}]});
+  await select('strings','games');await record('Azul');await setEntryOnly(true);
+  const controls=$('detail').querySelectorAll('input').filter(node=>node.name==='slug');assert.equal(controls.length,1);assert.ok(!controls[0].disabled);
+  await edit('slug','azul-entry');await click($('inspector-actions'),'Save');await setEntryOnly(false);await click($('inspector-actions'),'Save');
+  await $('close').fire('click');await knott.setSchema('games',original);await select('strings','games');
+});
+await test('invalid Entry only source leaves saved data and corrective input intact',async()=>{
+  await record('Azul');const before=JSON.stringify(knott.changes());await $('source-tab').fire('click');
+  const source=$('detail').querySelector('textarea');source.value=source.value.replace('entryOnly: false','entryOnly: yes');await source.fire('input');
+  await click($('inspector-actions'),'Save');assert.match($('toast-message').textContent,/entryOnly must be true or false/);
+  assert.equal(JSON.stringify(knott.changes()),before);assert.match(source.value,/entryOnly: yes/);assert.equal($('inspector').hidden,false);
+  source.value=source.value.replace('entryOnly: yes','entryOnly: false');await source.fire('input');await click($('inspector-actions'),'Save');await $('close').fire('click');
 });
 await test('page detail field selection is saved through the existing Presentation view',async()=>{
   await mode('strings');await $('presentation').fire('click');

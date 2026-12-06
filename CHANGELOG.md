@@ -1,5 +1,18 @@
 # Changelog
 
+## 03B.3 — Entry-only knots / 0.3.7 — 2026-12-06
+
+- Anchored String actions beneath its own button. The popup shifts only when needed to stay within the viewport, and recalculates after resizing or wrapping.
+- Added Entry only to the knot editor alongside its page controls. It is available for every string. The automatic slug control is disabled while enabled, and any stored slug and other form values are retained. Schema-owned slug fields remain editable data.
+- Added optional Boolean record metadata `entryOnly`. True keeps a knot as data without a page or preview modal; absent or false preserves ordinary page eligibility. Existing records are not changed by installing this release.
+- Kept entries visible in Index, Editorial and Table output, references, filters, counters and randomisers. Their labels are plain text. Strings with Pages disabled now use plain labels in source previews as well as published output.
+- Excluded entry-only detail pages from generated output, sitemaps and page counts. Successful rebuilds remove previous routes; switching back restores eligibility using the retained slug or stable ID. No redirect generation is added.
+- Skipped dormant entry-only slugs during route reservation and automatic slug selection. Re-enabling validates active routes across strings before saving, and failed validation preserves drafts and input.
+- Added shared `isEntryOnly()` behavior and documented `knotHref()` for custom links and preview triggers. The optional flag controls presentation and publishing; records remain available in the output data.
+- Updated compact workbench, API, theme, publishing and update guides. No collection or schema migration, runtime dependency or authentication change.
+
+Validation: 160 automated tests pass. New coverage includes menu geometry, form/source and duplication flows, Boolean metadata, references and weaves, mixed collection rendering, preview guards, route collisions, stale-page cleanup and restoration. The release is an overlay for 03B.2.1 / 0.3.6. Live browser rendering and authenticated deployment remain unverified here.
+
 ## 03B.2.1 — Workbench refinements / 0.3.6 — 2026-12-06
 
 - Brightened the green and red connection indicators and notification borders in light and dark mode.

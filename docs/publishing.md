@@ -19,11 +19,17 @@ Edit → **Save** → **Publish** → review files → **Publish to GitHub**.
 
 If drafts change after review, reopen it. Git conflicts stop the write and retain drafts. **Published** requires the matching commit's deployment job to succeed. Failure or unavailable status retains a GitHub link. Checks stop after a bounded interval; **Check publishing** resumes them. Commit success alone is not deployment success.
 
-Disable site publishing for data-only **Commit**. Disabling a string's pages suppresses generated pages only.
+Disable site publishing for data-only **Commit**. Disabling a string's **Pages** suppresses its generated pages and gives plain labels in source previews too.
+
+## Entry-only knots
+
+Use **Entry only** beside a knot's Page slug to retain that record as data without an individual page or preview modal. It remains listed and available to references and weaves. No page URL is added to the sitemap. The next successful build removes any previously generated page for it; redirects are not created.
+
+The stored slug is retained. Switching Entry only off restores normal page eligibility when the string's Pages setting is enabled; conflicting or invalid slugs must be corrected first.
 
 ## Public files
 
-The deployed site includes the workbench and its YAML/schema files, including strings with pages disabled. A private repository does not make its Pages site or deployed files private. Keep only intended site content here.
+The deployed site includes the workbench and its YAML/schema files, including entry-only knots and strings with pages disabled. These are display/publication settings, not privacy controls. A private repository does not make its Pages site or deployed files private. Keep only intended site content here.
 
 ## Local test
 

@@ -6,9 +6,11 @@ import { assertSchema } from '../core/validation.js';
 import { el, button, display, download, tarFiles, icon, helpHint } from './dom.js';
 import { recordFields, fieldTypes } from './fields.js';
 import { createToast } from './toasts.js';
+import { anchorMenu } from './menus.js';
 
 const $ = id => document.getElementById(id);
 const toaster = createToast($('toast'), { duration: 10000 });
+anchorMenu($('string-menu'));
 let manifest, stringName, schema, knots = [], selected = null, view = 'table', context = 'string';
 let editor = null, repository = null, repoSettings = {}, request = 0, renderTicket = 0, referenceLabels = {};
 let uiBusy = false, bench = 'knots';
@@ -230,13 +232,25 @@ async function renderEditor() {
     const form = await recordFields(schema,current.data,knott,modified);
     if (editor !== current || ticket!==renderTicket || current.tab!=='form') return;
     current.form = form; $('detail').append(form);
+    const pageOptions=el('div',null,'page-options'), pageHead=el('div',null,'field-head');
+    let slugInput;
+    const entryOnly=toggle('Entry only',current.data.entryOnly===true,checked=>{
+      current.data.entryOnly=checked;
+      if(slugInput)slugInput.disabled=checked;
+      modified();
+    });
+    const entryInput=entryOnly.querySelector('input');entryInput.name='entryOnly';entryInput.id=`control-${crypto.randomUUID()}`;entryOnly.htmlFor=entryInput.id;
+    const entryHint=helpHint('Keep this knot in lists, references and weaves without a page or modal. Its existing slug is retained. Pages must also be enabled for the string to create a page.','Help: Entry only');
+    const entryDescription=entryHint.querySelector('p');entryDescription.id=`${entryInput.id}-help`;entryInput.setAttribute('aria-describedby',entryDescription.id);
+    pageHead.append(entryOnly,entryHint);pageOptions.append(pageHead);
     if (manifest.strings[stringName].publish?.enabled === true && !schema.fields.some(field => field.name === 'slug')) {
       const slug = formField('Page slug', current.data.slug || current.originalId || '', value => {
         if (value.trim()) current.data.slug = value.trim(); else delete current.data.slug;
         modified();
       }, { hint: current.originalId ? 'The final part of this page’s URL. Changing it changes the URL; old links are not redirected.' : 'Optional. A stable slug is made from the primary label when you first save this knot.' });
-      slug.input.name = 'slug'; slug.input.spellcheck = false; form.append(slug.wrapper);
+      slug.input.name = 'slug'; slug.input.spellcheck = false; slug.input.disabled=current.data.entryOnly===true;slugInput=slug.input;pageOptions.append(slug.wrapper);
     }
+    form.append(pageOptions);
   } else renderStructure(current);
   const actions = $('inspector-actions');
   if (isRecord && current.originalId) {

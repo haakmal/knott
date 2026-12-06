@@ -36,6 +36,34 @@ strings:
 
 `id: azul` becomes `/games/azul/`. An explicit `slug` overrides the stable-ID fallback. Use lowercase letters, numbers, hyphens and underscores. Conflicting paths fail validation or the build.
 
+Set `entryOnly: true` on a knot to keep it listed without a page, link or preview modal:
+
+```yaml
+- id: spare-token
+  title: Spare token
+  entryOnly: true
+```
+
+Absent or `false` keeps normal page behavior. References still show the record's label; filters, randomisers and other weaves still receive its data. Disabling pages for the whole string also gives plain list labels in both source previews and published output. An existing slug is retained, ready for normal validation if pages are re-enabled.
+
+## Custom labels
+
+Use the shared route helper instead of assembling URLs. From a module at the project root:
+
+```js
+import { knotHref } from './knott/core/routes.js';
+
+function labelFor(config, string, record, basePath = '/') {
+  const href = knotHref(config, string, record, { basePath });
+  const label = document.createElement(href ? 'a' : 'span');
+  label.textContent = record.title ?? record.id;
+  if (href) label.href = href;
+  return label;
+}
+```
+
+Pass the site's base path, such as `/collection/`. A `null` result means no page; do not attach a modal handler either. The supplied `fabric/app.js` applies these rules to all three themes. Custom frontend code should honour the same setting; existing theme templates need no changes.
+
 ## Templates
 
 Root `index.html` is the homepage; collections use the theme index template. Comment slots retain source fallbacks:

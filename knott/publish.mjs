@@ -5,10 +5,10 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from './core/yaml.js';
 import { assertRecords, isObject, validKey } from './core/validation.js';
-import { normalizeBasePath, knotSlug, stringPath } from './core/routes.js';
+import { normalizeBasePath, knotSlug, stringPath, isEntryOnly } from './core/routes.js';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
-const VERSION = '0.3.6';
+const VERSION = '0.3.7';
 const OUTPUT_MARKER = '.knott-output.json';
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
@@ -229,6 +229,7 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
       addPage(`${relative}index.html`, renderTemplate(indexTemplate, values(model.title, renderCollectionHTML(model, theme === 'index' ? 'list' : theme), relative, model.title), { templatePath: `${themePath}/index.html`, basePath, requireContent: true }));
       stringCount += 1;
       for (const [index, record] of records[name].entries()) {
+        if (isEntryOnly(record)) continue;
         const slug = knotSlug(record), recordPath = `${relative}${slug}/`;
         const title = model.rows[index]?.[0] ?? record.id;
         const content = renderKnotDetails(schemas[name], record, { basePath, references: model.references });

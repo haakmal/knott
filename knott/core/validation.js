@@ -1,5 +1,6 @@
 import { validateData } from './yaml.js';
 import { resolveContentURL } from './content.js';
+import { isEntryOnly } from './routes.js';
 
 export const FIELD_TYPES = Object.freeze(['text', 'textarea', 'markdown', 'url', 'image', 'number', 'boolean', 'date', 'list', 'select', 'reference']);
 export const isObject = value => value !== null && !Array.isArray(value) && typeof value === 'object';
@@ -87,6 +88,7 @@ export async function assertRecords(records, schema, getReference) {
     if (!isObject(record) || typeof record.id !== 'string' || !record.id.trim()) throw new Error('Every knot needs a non-empty text id.');
     if (seen.has(record.id)) throw new Error(`Duplicate knot id: ${record.id}.`);
     seen.add(record.id);
+    isEntryOnly(record);
     for (const field of schema.fields) {
       const value = record[field.name]; assertField(field, value);
       if (field.type === 'reference' && present(value)) {

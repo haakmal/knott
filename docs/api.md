@@ -36,6 +36,23 @@ await knott.setPublishing({ enabled: true, branch: 'main' });
 
 `setSchema(name, schema)` validates existing data without migrating values. `presentation.detail` is an ordered field-key array; see [Fabric](fabric.md).
 
+## Entry-only records
+
+`entryOnly` is optional Boolean record metadata. `true` suppresses that knot's page and preview; absent or `false` keeps normal behavior. It does not filter the record out of `get()`, references or weaves.
+
+```js
+import { isEntryOnly, knotHref } from './knott/core/routes.js';
+
+await knott.update('games', 'azul', { entryOnly: true });
+const game = await knott.get('games', 'azul');
+isEntryOnly(game); // true
+knotHref(await knott.config(), 'games', game, { basePath: '/collection/' }); // null
+
+await knott.update('games', 'azul', { entryOnly: false });
+```
+
+An existing slug is retained; new entry-only records receive no automatic slug. Changing back applies the normal slug and collision rules, using the stable ID when no slug exists. Re-enabling checks active collection/page routes before saving, including other strings. Publishing also checks collisions with source files before replacing a build. Custom page links and modal triggers should use `knotHref()`; see [Fabric](fabric.md).
+
 ## Removing a string
 
 ```js
