@@ -90,6 +90,8 @@ Markdown supports paragraphs, headings, lists, quotes, emphasis, links and code;
 
 The [Loom](loom.md) configures a randomiser, previews the actual website component and provides **Copy embed**. Paste the generated section where it belongs in your HTML. Its `data-knott-weave` value is a stable saved ID. Later configuration changes follow the normal Save and Publish flow; the placed HTML stays the same.
 
+Place the first embed by editing the source HTML and committing it with Git or GitHub's file editor. On the supplied homepage, put the complete generated code before `<!--knott:content-->`, after the heading. The publisher replaces that marked content region; custom HTML outside it is retained. External HTML edits do not appear in Knott's YAML draft review. Copying an embed does not itself alter the page.
+
 `fabric/weaves/style.css` provides optional bordered monochrome styles. Override its `.knott-weave-*` classes in the theme. The shared script supplies behavior; ordinary HTML/CSS controls layout. No visual page builder is included.
 
 The simple `fabric/examples/weaves/` page puts the first saved randomiser above its String's list. It reads files without browser drafts. The earlier board-game experiment remains in `fabric/examples/boardgames/`.

@@ -1,12 +1,12 @@
 {
   "name": "knott",
-  "version": "0.4.0",
-  "increment": "03C",
-  "baseVersion": "0.3.8",
+  "version": "0.4.1",
+  "increment": "03C.1",
+  "baseVersion": "0.4.0",
   "date": "2026-12-06",
   "status": "prototype",
-  "fullArchive": "knott-03C-loom-full.tar",
-  "updateArchive": "knott-03C-loom-update.tar",
+  "fullArchive": "knott-03C.1-loom-refinement-full.tar",
+  "updateArchive": "knott-03C.1-loom-refinement-update.tar",
   "changelog": "CHANGELOG.md",
   "updateGuide": "docs/updates.md"
 }

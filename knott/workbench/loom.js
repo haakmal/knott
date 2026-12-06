@@ -4,7 +4,7 @@ import { operators, loadWeaves, validateWeave, mountWeave, generateEmbed } from 
 
 const copy = value => structuredClone(value);
 const serialise = value => JSON.stringify(value);
-const types = { randomiser: ['Randomiser', 'shuffle'], filter: ['Filtered list', 'filter'], counter: ['Counter', 'list'] };
+const types = { randomiser: 'Randomiser', filter: 'Filtered list', counter: 'Counter' };
 const emptyOperators = new Set(['empty', 'filled']);
 const siteBase = new URL('../../', import.meta.url).pathname;
 let controlSequence = 0;
@@ -14,15 +14,10 @@ function option(value, label) {
   node.value = String(value);
   return node;
 }
-function caption(text, iconName, tag = 'span') {
-  const node = el(tag, null, 'loom-caption');
-  node.append(icon(iconName), el('span', text));
-  return node;
-}
-function field(label, control, iconName, hint) {
+function field(label, control, hint) {
   const root = el('div', null, 'loom-field');
   const head = el('div', null, 'field-head loom-field-head');
-  const labelNode = caption(label, iconName, 'label');
+  const labelNode = el('label', label);
   control.id ||= `loom-control-${++controlSequence}`;
   labelNode.htmlFor = control.id;
   head.append(labelNode);
@@ -65,9 +60,9 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   const toolbar = el('div', null, 'loom-toolbar');
   const selector = el('select');
   selector.id = 'loom-weave'; selector.name = 'weave'; selector.setAttribute('aria-label', 'Weave');
-  const selectorLabel = el('label', null, 'loom-selector');
+  const selectorLabel = el('label', null, 'context-select loom-selector');
   selectorLabel.htmlFor = selector.id;
-  selectorLabel.append(caption('Weave', 'loom'), selector);
+  selectorLabel.append(el('span', 'Weave'), selector);
   const create = button('New weave', () => chooseNew(), '', 'plus'); create.id = 'loom-new';
   const saveButton = button('Save', () => save(), 'primary', 'floppy-disk'); saveButton.id = 'loom-save';
   const discard = button('Discard', () => discardChanges(), 'quiet', 'xmark'); discard.id = 'loom-discard';
@@ -79,8 +74,8 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   const columns = el('div', null, 'loom-columns');
   const configPane = el('section', null, 'loom-config'); configPane.setAttribute('aria-label', 'Weave configuration');
   const testPane = el('section', null, 'loom-test'); testPane.setAttribute('aria-label', 'Weave preview');
-  const previewHead = el('div', null, 'loom-preview-head');
-  const previewTitle = caption('Preview', 'eye', 'h2');
+  const previewHead = el('div', null, 'field-head loom-preview-head');
+  const previewTitle = el('h2', 'Preview');
   const previewHelp = helpHint('This is the website component using your current data and configuration. Trying it does not record a play or change any data. Page links open in a new tab and need a published or locally built site.', 'Help: Preview');
   previewHead.append(previewTitle, previewHelp);
   const preview = el('div', null, 'loom-preview'); preview.id = 'loom-preview';
@@ -94,7 +89,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   const pathInput = el('input'); pathInput.name = 'embedPath'; pathInput.value = embedPath; pathInput.spellcheck = false;
   pathInput.addEventListener('input', () => { embedPath = pathInput.value; updateEmbed(); });
   const source = el('textarea'); source.readOnly = true; source.rows = 11; source.setAttribute('aria-label', 'Embed code'); source.spellcheck = false;
-  codePanel.append(field('Path to site root', pathInput, 'link', 'Use ./ for the homepage, ../ one folder below it, or ../../ two folders below. The generated imports are relative to the HTML page that contains the embed.'), source);
+  codePanel.append(field('Path to site root', pathInput, 'Use ./ for the homepage, ../ one folder below it, or ../../ two folders below. The generated imports are relative to the HTML page that contains the embed.'), source);
   testPane.append(previewHead, preview, embedActions, codePanel);
   columns.append(configPane, testPane);
   root.append(toolbar, columns);
@@ -184,10 +179,9 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   function renderConfig() {
     configPane.replaceChildren();
     if (!current) return;
-    const [label, glyph] = types[current.type] || ['Weave', 'loom'];
-    configPane.append(caption(label, glyph, 'h2'));
+    configPane.append(el('h2', types[current.type] || 'Weave'));
     const name = textControl('name', current.name, value => { current.name = value; }); name.placeholder = 'Game picker';
-    configPane.append(field('Name', name, 'pen-to-square', 'The name shown above this weave. Renaming keeps its saved ID, so placed embeds continue to work.'));
+    configPane.append(field('Name', name, 'The name shown above this weave. Renaming keeps its saved ID, so placed embeds continue to work.'));
     const sourceSelect = el('select'); sourceSelect.name = 'source';
     if (!Object.keys(manifest.strings).length) sourceSelect.append(option('', 'No Strings available'));
     else if (!Object.hasOwn(manifest.strings, current.source)) sourceSelect.append(option(current.source || '', 'Choose a String'));
@@ -200,11 +194,11 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       current.source = next; current.filters = []; delete current.selectedIds; delete current.display;
       await readSchema(); renderConfig(); await changed();
     });
-    configPane.append(field('String', sourceSelect, 'database', 'The collection this weave reads. Conditions use fields from this String.'));
-    if (current.type === 'randomiser') configPane.append(field('Button text', textControl('buttonLabel', current.buttonLabel || '', value => { current.buttonLabel = value; }), 'shuffle', 'The action shown on the website. Leave blank to use “Pick a knot”.'));
+    configPane.append(field('String', sourceSelect, 'The collection this weave reads. Conditions use fields from this String.'));
+    if (current.type === 'randomiser') configPane.append(field('Button text', textControl('buttonLabel', current.buttonLabel || '', value => { current.buttonLabel = value; }), 'The action shown on the website. Leave blank to use “Pick a knot”.'));
     const conditions = el('section', null, 'loom-conditions');
-    const conditionsHead = el('div', null, 'loom-section-head');
-    conditionsHead.append(caption('Conditions', 'filter', 'h3'), helpHint('Every condition must match. Without conditions, every record in the String is eligible. Numbers, dates and Yes/No values retain their types.', 'Help: Conditions'));
+    const conditionsHead = el('div', null, 'field-head loom-section-head');
+    conditionsHead.append(el('h3', 'Conditions'), helpHint('Every condition must match. Without conditions, every record in the String is eligible. Numbers, dates and Yes/No values retain their types.', 'Help: Conditions'));
     const rules = el('div', null, 'loom-rules');
     conditions.append(conditionsHead, rules);
     const add = button('Add condition', async () => {
@@ -240,7 +234,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
           else if (!Object.hasOwn(rule, 'value')) rule.value = initialRule(definition || { name: rule.field }).value;
           renderRules(); await changed(); [...rules.querySelectorAll('select')].find(node => node.name === `rule-${index}-operator`)?.focus();
         });
-        row.append(field('Field', fieldSelect, 'database'), field('Comparison', comparison, 'filter'));
+        row.append(field('Field', fieldSelect), field('Comparison', comparison));
         if (!emptyOperators.has(rule.operator)) {
           let value;
           if (definition?.type === 'boolean') {
@@ -259,7 +253,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
             value.addEventListener('input', async () => { rule.value = definition?.type === 'number' ? value.value === '' ? null : Number(value.value) : value.value; await changed(); });
           }
           value.name = `rule-${index}-value`;
-          row.append(field('Value', value, 'pen-to-square'));
+          row.append(field('Value', value));
         }
         const removeRule = button('Remove condition', async () => { current.filters.splice(index, 1); renderRules(); await changed(); add.focus(); }, 'quiet loom-remove-condition', 'xmark');
         row.append(removeRule); rules.append(row);

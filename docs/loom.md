@@ -20,6 +20,12 @@ New weaves are Randomisers. Existing Filter and Counter configurations remain av
 
 After saving, choose **Copy embed**. **View code** reveals the generated HTML and a path setting. Use `./` at the site root, `../` one URL directory below it, or `../../` two below it. Use the depth of the final served page. Paste the section where the component should appear; keep the stylesheet and module loader from the generated code.
 
+For the supplied homepage, open the source `index.html` in your editor or GitHub's file editor. Paste the **complete generated embed** after the page heading and immediately before `<!--knott:content-->`. This places it above the collection. The publisher replaces everything between `<!--knott:content-->` and `<!--/knott:content-->`, so custom HTML belongs outside that region. Edit source files; `dist/` is regenerated at each build.
+
+Commit this HTML edit using local Git or GitHub's file editor. It will be a normal repository commit, but it will not appear as a pending change in Knott's review. The current CMS tracks its managed YAML drafts, not files changed by another editor. Copy embed only copies text; it does not change a page or add an HTML draft. Publish the saved weave configuration as well so the embed can find its ID.
+
+Once the section is placed, changes to that weave's conditions, name and button text use the normal Loom Save and Publish workflow. The HTML connection stays in place.
+
 The section refers to a saved configuration:
 
 ```html
@@ -35,6 +41,8 @@ Renaming a saved weave keeps its ID. Change conditions in Loom, Save and Publish
 ## Appearance and example
 
 The theme owns placement and appearance. The optional `fabric/weaves/style.css` supplies the same flat component used in the preview. Override `.knott-weave`, `.knott-weave-title`, `.knott-weave-selection`, `.knott-weave-status` and `.knott-weave-action` in a theme stylesheet.
+
+The Loom uses plain text for context labels, headings and field labels. Icons mark actions and help controls. The Preview and Conditions hints open below their headings, keeping the heading and help control in place.
 
 Open `/fabric/examples/weaves/` for a small example: the first saved randomiser above its collection list. This example reads files, so local browser drafts must be exported into the project, or committed and pulled, before they appear. Build first if you want clean detail-page links to open locally.
 

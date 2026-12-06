@@ -1,4 +1,14 @@
-# 03C verification
+# 03C.1 verification
+
+All **47 existing Loom and Workbench controller tests pass**. This presentation-only update adjusts one existing assertion to check an action icon and plain heading/field labels; no new test cases or runtime behavior were added.
+
+The Weave selector reuses the Workbench context-select styles. Preview and Conditions reuse the existing field-heading disclosure layout, with a stable heading row and hint text flowing beneath it. Full visual browser rendering remains unverified in this environment.
+
+A separate copy of the project was used to check the documented embedding workflow. The complete generated saved-ID embed was inserted into source `index.html` immediately before the generated content region. Publishing produced eight pages, retained the embed and published-only loader, and included its imported assets under a `/collection/` project prefix. The actual project homepage remained unchanged.
+
+Release validation compares the applied overlay with the complete release and checks preserved collection, schema, manifest, saved weave, homepage and theme files. No authenticated repository write or deployment was performed.
+
+## 03C verification
 
 Tested on Node 24.22.3. The complete suite has **184 passing tests**, with no skipped cases. This includes 35 Workbench controller cases, 12 focused Loom controller cases and 16 weave operation/runtime cases.
 

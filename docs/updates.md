@@ -1,5 +1,34 @@
 # Updates
 
+## 03C → 03C.1: Loom labels and help
+
+Version **0.4.1** aligns the Weave selector with the Workbench String selector, keeps icons on actions and help controls, and makes Preview/Conditions help open underneath a stable heading row. The guides now explain first-time HTML placement and which changes appear in the CMS review.
+
+Apply the **update** TAR to **03C / 0.4.0**. It includes the Loom interface, one adjusted existing test assertion, guides and release metadata. It contains no replacement data, schemas, manifest, saved weaves, homepage, themes or weave runtime. The **full** TAR is a separate starter for an empty folder.
+
+Save open browser forms and commit local file changes first. From the project folder:
+
+```bash
+git status --short
+git pull --ff-only
+git tag before-knott-03C.1
+tar -xf ~/Downloads/knott-03C.1-loom-refinement-update.tar
+node --test knott/tests/loom.test.js knott/tests/workbench.test.js
+git diff --stat
+```
+
+Skip `git pull` if there is no remote. Merge affected files if you customised the Loom. Start your usual local server, then hard-refresh `/knott/` once. Check the Weave label and open Preview/Conditions help: the text should appear below while the heading and question control stay in place.
+
+```bash
+git add knott/workbench/loom.js knott/workbench/styles/loom.css knott/workbench/icons/README.md knott/tests/loom.test.js docs README.md CHANGELOG.md package.json release.json
+git commit -m "Refine Loom labels and help layout (03C.1)"
+git tag v0.4.1
+git push
+git push origin v0.4.1
+```
+
+Wait for Pages deployment and hard-refresh the hosted workbench. If serving generated files locally, rebuild first with `node knott/publish.mjs --base-url http://localhost:8000/`. Roll back with `git revert` on the update commit, then push the revert; data and embed formats are unchanged.
+
 ## 03B.3.1 → 03C: standalone Loom
 
 Version **0.4.0** adds a standalone Loom view, labelled workspace icons, a compact Randomiser editor, shared preview/runtime and saved-ID website embeds. Apply the **update** TAR to **03B.3.1 / 0.3.8**. The **full** TAR is a fresh starter for an empty folder.

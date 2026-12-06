@@ -70,7 +70,9 @@ await test('Loom is a compact labelled editor and uses the runtime component for
   assert.equal(view.byId('loom-save').disabled, true);
   assert.equal(view.controller.isDirty(), false);
   assert.ok(view.host.querySelector('.knott-weave-action'));
-  assert.ok([...view.host.querySelectorAll('span')].some(node => node.dataset.icon === 'eye'));
+  assert.equal(view.byId('loom-code-toggle').textContent, 'View code');
+  assert.equal(view.byId('loom-code-toggle').querySelector('span').dataset.icon, 'code');
+  assert.ok([...view.host.querySelectorAll('label,h2,h3')].every(node => !node.querySelector('.icon')));
   assert.ok([...view.host.querySelectorAll('span')].some(node => node.dataset.icon === 'shuffle'));
   assert.ok([...view.host.querySelectorAll('summary')].every(node => node.getAttribute('aria-label')?.startsWith('Help:')));
   assert.equal(view.byId('loom-code').hidden, true);

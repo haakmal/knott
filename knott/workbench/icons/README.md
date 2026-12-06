@@ -18,7 +18,7 @@ The following additions use the same pinned release and solid icon family:
 | `filter.svg` | Conditions | [6.7.2 / filter.svg](https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/svgs/solid/filter.svg) |
 | `eye.svg` | Preview | [6.7.2 / eye.svg](https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/svgs/solid/eye.svg) |
 
-Workbench reuses `table-list.svg`; Loom uses the connected-node symbol. Icons accompany visible action labels. Icon-only help and remove controls retain accessible names. The randomiser's shared website stylesheet loads its local shuffle SVG without an icon runtime.
+Workbench reuses `table-list.svg`; Loom uses the connected-node symbol. From 03C.1, icons accompany actions and interactive help; context labels, field labels and headings are plain text. The filter and eye assets remain available for custom actions. Icon-only help and remove controls retain accessible names. The randomiser's shared website stylesheet loads its local shuffle SVG without an icon runtime.
 
 ## Original sun
 

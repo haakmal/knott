@@ -1,5 +1,14 @@
 # Changelog
 
+## 03C.1 — Loom consistency / 0.4.1 — 2026-12-06
+
+- Matched the Loom Weave selector to the Workbench String selector: plain context label and the same spacing, sizing and muted styling.
+- Removed decorative icons from headings and field labels. Icons remain on actions, links and interactive help controls, including the workspace switch and randomiser button.
+- Changed Preview and Conditions help to the established field-heading pattern. Hint text opens underneath within the heading's available width; the title and question control stay anchored.
+- Clarified the first embed placement in the guides: edit source HTML outside the generated content region, then commit through Git. The current CMS stages managed YAML drafts; copying an embed or editing HTML externally does not create a pending CMS change.
+
+Validation: all 47 existing Loom and Workbench controller tests pass. A complete embed placed above the homepage's generated content survives an eight-page publish build with its module and stylesheet assets. No data or embed format changes. Browser layout still needs the normal visual check.
+
 ## 03C — Standalone Loom / 0.4.0 — 2026-12-06
 
 - Added visible Workbench and Loom workspace switches with distinct labelled icons. Each workspace retains its mounted form, selection and working state when switching; Loom is separate from the String selector and record inspector.
