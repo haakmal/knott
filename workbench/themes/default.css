@@ -1,31 +1,41 @@
-/* Change these ordinary CSS properties to theme the workbench independently. */
+/* Soft monochrome. All colour, geometry and elevation live here. */
 :root {
   color-scheme: light;
-  --bg: #fff;
-  --surface: #f6f6f6;
-  --hover: #ededed;
+  --bg: #f2f2f2;
+  --surface: #fff;
+  --control: #f7f7f7;
+  --hover: #e8e8e8;
+  --selected: #e3e3e3;
   --text: #202020;
-  --muted: #6b6b6b;
-  --faint: #909090;
+  --muted: #646464;
+  --faint: #777;
   --border: #dedede;
-  --strong-border: #b5b5b5;
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --strong-border: #a3a3a3;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   --font-size: 14px;
-  --radius: 4px;
-  --sidebar: 208px;
-  --inspector: clamp(340px, 31vw, 450px);
-  --row-pad: 17px;
+  --radius: 10px;
+  --panel-radius: 20px;
+  --shadow: 0 3px 16px #00000009, 0 1px 3px #00000007;
+  --menu-shadow: 0 5px 22px #00000015, 0 1px 3px #0000000d;
+  --row-pad: 11px;
+  --gutter: clamp(16px, 3vw, 42px);
+  --select-width: clamp(230px, 29vw, 350px);
+  --form-width: 680px;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #191919;
-  --surface: #222;
-  --hover: #2c2c2c;
-  --text: #eee;
-  --muted: #adadad;
-  --faint: #888;
-  --border: #3c3c3c;
-  --strong-border: #666;
+  --bg: #171717;
+  --surface: #252525;
+  --control: #2c2c2c;
+  --hover: #343434;
+  --selected: #363636;
+  --text: #f1f1f1;
+  --muted: #b2b2b2;
+  --faint: #a0a0a0;
+  --border: #404040;
+  --strong-border: #777;
+  --shadow: 0 3px 16px #00000026, 0 1px 3px #0000001a;
+  --menu-shadow: 0 5px 22px #00000040;
 }
-:root[data-density="compact"] { --row-pad: 10px; --font-size: 13px; }
+:root[data-density="compact"] { --row-pad: 7px; --font-size: 13px; }

@@ -42,8 +42,11 @@ export async function recordFields(schema, data, knott, onChange) {
       data[field.name] = field.type === 'boolean' ? input.checked : field.type === 'number' ? (raw === '' ? null : Number(raw)) : field.type === 'list' ? raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean) : raw;
       onChange(field.name);
     });
-    if (field.description) wrapper.append(el('p', field.description, 'field-hint'));
-    else if (field.type === 'list') wrapper.append(el('p','One item per line.','field-hint'));
+    const help = field.description || (field.type === 'list' ? 'One item per line.' : '');
+    if (help) {
+      const head=el('div',null,'field-head'), hint=el('details',null,'field-help'), summary=el('summary','?');summary.setAttribute('aria-label',`Help: ${field.label || field.name}`);hint.append(summary,el('p',help));
+      label.replaceWith(head);head.append(label,hint);
+    }
     form.append(wrapper);
   }
   return form;

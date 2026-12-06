@@ -16,20 +16,20 @@ Open [the workbench](http://localhost:8000/workbench/) to manage data, or [the b
 
 No build or package installation is needed. The YAML parser is included locally. Python is only a convenient development server; a static host serves the deployed project.
 
-## Increment 02 · 0.2.0
+## Increment 03A · 0.3.0
 
 - Inspect, create and edit knots in one workspace, through a form or YAML source.
 - Define string structures with typed fields and references.
-- Configure Filter, Randomiser and Counter weaves in the Loom; preview the result and copy the code.
+- Use dropdown navigation and a single Select → Work layout. The Loom is temporarily hidden while its interface is reconsidered.
 - Save changes as local browser drafts, then explicitly commit them to GitHub.
-- Change the workbench theme through ordinary CSS. The fabric has its own stylesheet.
+- Switch appearance with the toolbar button, or choose Automatic, Light or Dark in Appearance. The workbench theme uses ordinary CSS; the fabric is independent.
 - Explore six illustrative board games, record plays and favour neglected games through the public data API.
 
-The example is sample material, not the owner's real collection. Knott itself contains no board-game rules.
+The homepage remains the Increment 02 fabric until 03B. The example is sample material, not the owner's real collection. Knott itself contains no board-game rules.
 
 ### Saving has two steps
 
-**Save draft** keeps an edit in this browser. **Commit changes** writes pending files to the connected repository. A local draft does not change the files on your computer, update another device, or become a Git commit. The interface shows the distinction.
+**Save** keeps an edit in this browser. **Commit** writes pending files to the connected repository. A local draft does not change the files on your computer, update another device, or become a Git commit. The Commit button appears when files are pending.
 
 The GitHub connection uses a repository-scoped access token kept in memory for the session. It is not a separate Knott account. Git integration is covered by mocked tests; this release has not been verified against a live authenticated repository.
 
@@ -59,6 +59,6 @@ Run the automated checks with Node 20 or later:
 node --test tests/*.test.js
 ```
 
-Release verification covers the data layer, simulated Git operations and generated weave code. Browser interaction and visual checks remain unverified in this release.
+Release verification covers the data layer, simulated Git operations, generated weave code and non-browser workbench interaction checks. Browser interaction and visual checks remain unverified in this release.
 
 This is an early working prototype. Nested field builders, arbitrary plugin execution and visual page composition are outside this increment. YAML saves normalise formatting and do not retain source comments.

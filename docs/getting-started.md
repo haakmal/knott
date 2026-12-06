@@ -2,12 +2,13 @@
 
 ## 1. Unpack and run
 
-Use the full archive in a new directory. The update archive is for an existing Increment 01 checkout.
+For a fresh checkout, unpack the Increment 02 full archive as below, then apply `knott-03A-workspace-update.tar` in that directory. Existing 0.2.0 installations need only the update archive.
 
 ```sh
 mkdir knott
 tar -xf ~/Downloads/knott-02-prototype-full.tar -C knott
 cd knott
+tar -xf ~/Downloads/knott-03A-workspace-update.tar
 python3 -m http.server 8000
 ```
 
@@ -18,10 +19,10 @@ There is no build step or `npm install`. A current browser runs the application;
 ## 2. Try a complete edit
 
 1. Open **Games** and select a knot.
-2. Change its notes, then **Save draft**.
+2. Change its notes, then **Save**.
 3. Reload the page to check that the local draft remains.
-4. Open **Loom**, configure a randomiser, and test its preview.
-5. Open **Repository → Export drafts** to download changed files, or connect GitHub and commit them.
+4. Switch to **Strings**, select a field, and inspect its settings. Try the appearance toggle.
+5. Open **Project menu (⋯) → Repository → Export drafts** to download changed files, or connect GitHub and commit them.
 
 A saved draft belongs to this browser and project address. It does not edit the checkout served by Python. Browser storage can also be cleared; commit or export work you want to retain.
 
@@ -32,8 +33,8 @@ In another terminal, from the project directory:
 ```sh
 git init -b main
 git add .
-git commit -m "Start Knott prototype 0.2.0"
-git tag v0.2.0
+git commit -m "Start Knott prototype 0.3.0"
+git tag v0.3.0
 ```
 
 If Git asks for your identity, set `git config user.name` and `git config user.email` in this repository, then repeat the commit.
@@ -43,7 +44,7 @@ Create an empty GitHub repository without an initial README. Replace `YOUR-ACCOU
 ```sh
 git remote add origin https://github.com/YOUR-ACCOUNT/YOUR-REPOSITORY.git
 git push -u origin main
-git push origin v0.2.0
+git push origin v0.3.0
 ```
 
 Normal Git authentication is separate from the workbench's browser connection.
@@ -58,9 +59,9 @@ GitHub Pages normally serves the deployed files publicly, including YAML, even w
 
 ## 5. Connect browser editing
 
-Open **Repository** in the workbench. Enter `owner/repository`, the branch and a fine-grained GitHub token limited to that repository with **Contents: read and write**. The branch must already contain Knott. The token remains in memory and must be re-entered after reloading.
+Open **Repository** in the project menu (⋯). Enter `owner/repository`, the branch and a fine-grained GitHub token limited to that repository with **Contents: read and write**. The branch must already contain Knott. The token remains in memory and must be re-entered after reloading.
 
-Save local drafts first. **Commit changes** sends the pending files in one commit. If remote content changed, Knott stops and retains the drafts. See [GitHub's reference API permissions](https://docs.github.com/en/rest/git/refs#update-a-reference).
+Save local drafts first. **Commit** sends the pending files in one commit. If remote content changed, Knott stops and retains the drafts. See [GitHub's reference API permissions](https://docs.github.com/en/rest/git/refs#update-a-reference).
 
 Commits made in the browser are remote commits. Before working from your local checkout again, use `git pull --ff-only`.
 

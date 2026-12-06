@@ -2,6 +2,24 @@
 
 Each increment records the changes, compatibility notes and remaining limits here. Releases are supplied as TAR archives; overlays preserve the existing Git repository.
 
+## 0.3.0 — Increment 03A / Workspace (2026-12-06)
+
+### Changed
+
+- Replaced the permanent navigation sidebar with a compact toolbar and Knots/Strings and string dropdowns.
+- Select → Work layout: open lists on a continuous surface, one rounded editor, contextual menus and help.
+- Strings mode selects individual fields or Presentation; edits accumulate in one schema draft, with explicit Save and Source access.
+- Removed repeated descriptions, record numbering, paths and other secondary metadata from the default UI. Local drafts and pending commits remain explicit.
+- Soft monochrome theme, gentle elevation, rounded geometry and a responsive single-area mobile editor. Appearance follows the system in Automatic mode, with a quick light/dark switch and browser-local preferences.
+- Loom removed from navigation; the existing Loom implementation and saved weaves remain intact.
+
+### Compatibility and scope
+
+- Overlay for 0.2.0. No changes to the data API, Git adapter, project manifest, schemas, strings, weave files or homepage. Homepage simplification remains 03B.
+- Existing saved drafts and appearance preferences use the same browser storage keys. Save stages local drafts; Commit still reviews and writes them to Git.
+- No build step or new runtime dependencies.
+- 42 automated checks pass: 34 existing data/Git/weave tests and 8 workbench controller checks using a lightweight DOM harness. Real browser rendering and a live GitHub write remain unverified.
+
 ## 0.2.0 — Increment 02 / Working prototype (2026-12-06)
 
 ### Added

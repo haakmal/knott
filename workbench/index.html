@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Knott / Workbench</title>
+  <script>
+    try {
+      const mode = localStorage.getItem("knott-theme") || "auto";
+      document.documentElement.dataset.theme = mode === "dark" || (mode !== "light" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+    } catch {}
+  </script>
   <link rel="stylesheet" href="themes/default.css">
   <link rel="stylesheet" href="styles/workbench.css">
 </head>
@@ -12,48 +18,49 @@
   <a class="skip-link" href="#browser">Skip to workspace</a>
   <header class="top">
     <a class="wordmark" href="./" aria-label="Knott workbench">knott<span>.</span></a>
-    <span class="top-divider" aria-hidden="true"></span>
-    <span class="project" id="project">Workbench</span>
-    <span class="version">PROTOTYPE / 02</span>
-    <span class="grow"></span>
-    <a class="button quiet fabric-link" href="../">Open fabric <span aria-hidden="true">↗</span></a>
-    <button id="commit" class="primary" disabled>Commit changes <span id="change-count" class="button-count">0</span></button>
+    <div class="switches">
+      <select id="bench" aria-label="Workbench"><option value="knots">Knots</option><option value="strings">Strings</option></select>
+      <select id="strings" aria-label="String"></select>
+    </div>
+    <div class="top-actions">
+      <button id="commit" class="primary" hidden>Commit <span id="change-count" class="button-count">0</span></button>
+      <button id="theme-toggle" class="icon-button quiet" aria-label="Switch appearance" title="Switch appearance"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg></button>
+      <details class="menu top-menu" id="project-menu">
+        <summary class="icon-button quiet" aria-label="Project menu" title="Project menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></summary>
+        <div class="menu-popover">
+          <button id="project-settings">Repository</button>
+          <button id="appearance">Appearance</button>
+          <button id="export-string">Export string</button>
+          <a href="../">Open fabric ↗</a>
+          <a href="../docs/README.md" target="_blank" rel="noopener">Documentation ↗</a>
+        </div>
+      </details>
+    </div>
   </header>
   <div class="workspace" id="workspace">
-    <aside class="navigator" aria-label="Workbench navigation">
-      <div class="nav-section-head"><span class="eyebrow">Strings</span><button id="new-string" class="icon-button quiet" aria-label="Create string" title="Create string">+</button></div>
-      <nav id="strings" aria-label="Strings"></nav>
-      <div class="nav-section-head second"><span class="eyebrow">Workbench</span></div>
-      <button class="nav-item" id="loom"><span class="nav-icon" aria-hidden="true">⌗</span><span>Loom</span><span class="nav-tag">03</span></button>
-      <button class="nav-item" id="project-settings"><span class="nav-icon" aria-hidden="true">↥</span><span>Repository</span></button>
-      <div class="nav-bottom">
-        <p class="nav-motto">Data as material.<br><span>Make something of it.</span></p>
-        <button class="nav-item" id="appearance"><span class="nav-icon" aria-hidden="true">◐</span><span>Appearance</span></button>
-        <a class="nav-item" href="../docs/README.md" target="_blank" rel="noopener"><span class="nav-icon" aria-hidden="true">?</span><span>Quick notes</span><span class="nav-end" aria-hidden="true">↗</span></a>
-        <div class="connection-note"><span class="status-dot" aria-hidden="true"></span><span id="connection-status">On this device</span></div>
-      </div>
-    </aside>
     <main class="browser" id="browser" tabindex="-1">
       <div class="browser-head">
-        <div><div class="eyebrow" id="crumb">Strings / Collection</div><h1 id="heading">Games</h1><p class="muted" id="summary">Loading your workspace…</p></div>
-        <button class="primary" id="new">+ New knot</button>
+        <h1 id="heading">Knots</h1>
+        <div class="browser-actions"><span id="structure-state" hidden><button id="save-structure" class="primary">Save</button></span><button class="icon-button primary" id="new" aria-label="New knot" title="New knot">+</button></div>
       </div>
       <div class="toolbar" id="toolbar">
-        <div class="search-wrap"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8.3" cy="8.3" r="5.3"/><path d="m12.3 12.3 4.5 4.5"/></svg><input id="search" type="search" placeholder="Search this string…" aria-label="Search knots"></div>
-        <div class="segmented" aria-label="Collection view"><button id="list-view" aria-pressed="true">List</button><button id="table-view" aria-pressed="false">Table</button></div>
-        <button id="structure">Structure</button>
+        <div class="search-wrap"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8.3" cy="8.3" r="5.3"/><path d="m12.3 12.3 4.5 4.5"/></svg><input id="search" type="search" placeholder="Search" aria-label="Search"></div>
+        <details class="menu" id="view-menu"><summary class="icon-button quiet" aria-label="View options" title="View options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><div class="menu-popover"><button id="list-view" aria-pressed="true">List</button><button id="table-view" aria-pressed="false">Table</button></div></details>
       </div>
       <div id="records"></div>
     </main>
-    <aside class="inspector" id="inspector" hidden aria-label="Contextual inspector">
-      <div class="inspector-head"><div><div class="eyebrow" id="inspector-type">Knot</div><h2 id="inspector-title">Edit knot</h2></div><button id="close" class="icon-button quiet" aria-label="Close inspector">×</button></div>
-      <div class="tabs" id="inspector-tabs"><button id="form-tab" aria-pressed="true">Form</button><button id="source-tab" aria-pressed="false">Source</button><span class="grow"></span><span class="small muted" id="edit-state"></span></div>
-      <div id="detail" class="detail"></div>
-      <div id="inspector-error" class="inspector-error" role="alert" hidden></div>
-      <div id="inspector-actions" class="inspector-foot"></div>
-    </aside>
+    <section class="work-surface" aria-label="Work area">
+      <div id="placeholder" class="placeholder"><span id="empty-work">Select a knot</span></div>
+      <aside class="inspector" id="inspector" hidden aria-label="Editor">
+        <div class="inspector-head"><h2 id="inspector-title" tabindex="-1">Edit knot</h2><div class="editor-tools"><span class="small muted" id="edit-state" aria-live="polite"></span><details class="menu" id="record-menu" hidden><summary class="icon-button quiet" aria-label="Record actions" title="Record actions">⋯</summary><div class="menu-popover" id="record-actions"></div></details><button id="close" class="icon-button quiet" aria-label="Close editor" title="Close editor">×</button></div></div>
+        <div class="tabs" id="inspector-tabs"><button id="form-tab" aria-pressed="true">Form</button><button id="source-tab" aria-pressed="false">Source</button></div>
+        <div id="detail" class="detail"></div>
+        <div id="inspector-error" class="inspector-error" role="alert" hidden></div>
+        <div id="inspector-actions" class="inspector-foot"></div>
+      </aside>
+    </section>
   </div>
-  <footer class="statusbar"><span class="status-dot" aria-hidden="true"></span><span id="status" role="status">Loading strings…</span><span class="grow"></span><span id="file-status">Drafts stay on this device</span><span class="footer-version">0.2.0</span></footer>
+  <footer class="statusbar"><span id="connection-status">Local</span><span id="status" role="status">Loading…</span><span class="grow"></span><span id="file-status"></span></footer>
   <div id="toast" class="toast" role="status" hidden></div>
   <script type="module" src="workbench.js"></script>
 </body>

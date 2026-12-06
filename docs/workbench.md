@@ -2,9 +2,9 @@
 
 ## One workspace
 
-Choose a string in the navigator. The centre shows its knots; selecting one opens the inspector alongside it. **New knot** opens the same form with defaults. Search and list/table views help inspect the collection without navigating away.
+Choose **Knots** in the workbench dropdown and a string in the second dropdown. Select a knot on the left to edit it on the right. **+** opens a new knot. Search and the view menu provide list/table views. The record menu contains Duplicate and Delete. On a narrow screen, close the editor to return to the list.
 
-**Save draft** validates the form and keeps the changes locally. Closing or switching away from an edited form requires you to deal with its unsaved changes. A saved draft is still waiting for export or a Git commit.
+**Save** validates the form and keeps the changes locally. Closing or switching away from an edited form requires you to deal with its unsaved changes. A saved draft is still waiting for export or a Git commit.
 
 The **Source** view edits the knot's YAML. Both views work with the same complete record. Form editing retains existing keys that are not shown as fields; deliberately removing a key in Source removes it on save, subject to validation. Serialisation normalises YAML formatting; source comments are not retained. Use ordinary YAML 1.2 values; aliases and custom tags are outside this prototype. A YAML file is limited to 1 MiB.
 
@@ -12,7 +12,7 @@ Knot IDs are stable. A referenced knot cannot be deleted while another string st
 
 ## Structure
 
-Open **Structure** for the current string. Add or adjust fields and save the schema. Use **+** beside Strings to define another collection.
+Choose **Strings** in the first dropdown. Select a field on the left, or choose **Presentation**. Use **+** to add a field. All field changes belong to one schema draft; Save stages the complete schema. Closing the field editor preserves unsaved structure edits in the workspace. Changing workbench or string prompts before discarding them. Source displays the whole schema. Use **+ New string** in the string dropdown to create another collection.
 
 | Type | Value |
 | --- | --- |
@@ -27,6 +27,8 @@ Open **Structure** for the current string. Add or adjust fields and save the sch
 Field labels can change without renaming their keys. Treat key or type changes as data changes: a new key is not an automatic migration of the old one. A schema save checks existing records and rejects incompatible changes. Existing unknown data is preserved; the prototype does not include a migration engine or nested field builder. Whole-string deletion is deferred.
 
 ## Loom
+
+The Loom is hidden from the workbench in 03A while its UI is reconsidered. Its code, saved configurations and exported weave runtime remain unchanged. The following describes the Increment 02 functionality.
 
 The Loom configures three small weaves:
 
@@ -44,7 +46,7 @@ Copied code is independent of its saved configuration: changing the exported Jav
 
 ## Saving to disk or Git
 
-**Repository → Export drafts** downloads `knott-drafts.tar`, containing only changed project files. Inspect it, then extract it from the repository root:
+**Project menu (⋯) → Repository → Export drafts** downloads `knott-drafts.tar`, containing only changed project files. Inspect it, then extract it from the repository root:
 
 ```sh
 tar -tf ~/Downloads/knott-drafts.tar
@@ -55,17 +57,17 @@ git status --short
 
 Review and commit those files as usual. Exporting makes a copy; it does not itself commit or synchronise the browser with your disk.
 
-**Commit changes** uses the repository connection to save pending files together. It checks their original content and stops on a conflict rather than replacing remote work. The browser token is never included in the draft archive or project files.
+**Commit** uses the repository connection to save pending files together. It checks their original content and stops on a conflict rather than replacing remote work. The browser token is never included in the draft archive or project files.
 
 If a remote file changed, export your drafts first. Pull the repository changes locally, compare the affected files, and apply the intended edits. This version intentionally leaves merging to normal Git tools.
 
 ## Appearance and modification
 
-The default is grayscale, flat, with clear borders. Light/dark appearance and density are personal preferences. Theme values are in `workbench/themes/default.css`; layout and controls are in `workbench/styles/workbench.css`. Use those CSS files directly for more extensive changes.
+The default is soft monochrome: opaque surfaces, rounded geometry and restrained shadows. The sun/moon button switches light and dark directly; Project menu (⋯) → Appearance restores Automatic mode, which follows system changes. Appearance and density are browser-local preferences. Theme values are in `workbench/themes/default.css`; layout and controls are in `workbench/styles/workbench.css`. Use those CSS files directly for more extensive changes.
 
 The fabric has its own stylesheet. Changing the workbench does not impose a frontend theme. The source is ordinary HTML/CSS/JavaScript throughout, so interfaces, field renderers and weaves can be replaced independently.
 
-## Board-game example
+## Board-game example (unchanged from 02)
 
 The root application reads the Games and Play history strings. Its counts and last-played dates are derived from play records. **Favour neglected** increases the chance of less recently played games; it still chooses from the eligible pool.
 
