@@ -1,4 +1,14 @@
-# 03C.6 verification
+# 03C.7 verification
+
+Tested on Node 24.22.3. The complete suite retains **225 passing tests**, with none skipped. Existing Workbench and Loom assertions now check the Fields table's scoped headings, keyboard editing, empty search state and retained narrow-screen columns; the disclosure chevron follows `aria-expanded`; and the issue destination remains independent of content repository connections. No new permanent test cases were needed for these refinements.
+
+The new patterns guide's copied examples execute in nine temporary scenarios against the existing core and helpers. Three YAML blocks validate, and both complete JavaScript modules run. Coverage includes project-prefix navigation, ordering and enabled state, literal labels, unsafe-link rejection, exact-page selection, published-only reads, local-calendar dates, typed draft writes, input/reference validation, repeated submits, storage failures and shared same-project browser drafts. No live repository writes occur.
+
+The original knot mark and favicon were rendered and inspected in light and dark presentations at 16, 32, 64 and 256 pixels. SVG XML and asset references resolve; the ICO contains 16, 32 and 48 pixel variants. The wordmark retains live typography and falls back to a normal o when masking is unavailable. These are asset inspections, not a browser screenshot of the application.
+
+All 63 local documentation links resolve across 17 checked Markdown files. The project builds eight pages under a project URL prefix, including the new Workbench assets. The update is compared with the delivered 03C.6 source and the full release. Data, schemas, saved configurations, public themes, homepage, core and public weave runtime remain unchanged. Full browser rendering and live authenticated deployment remain unverified here.
+
+## 03C.6 verification
 
 Tested on Node 24.22.3. The complete suite has **225 passing tests**, with none skipped, including 21 Loom controller cases. Eight new cases cover optional controls, absent versus empty saved selections, shortlist/condition intersections, custom result labels, empty-selection guards, missing records and fields, source changes and stale asynchronous reads.
 

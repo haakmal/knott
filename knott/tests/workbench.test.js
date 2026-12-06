@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
+import {issueUrl} from '../project.js';
 class Element {
   constructor(tag='div') { this.tagName=tag.toUpperCase();this.children=[];this.dataset={};this.attributes={};this.events={};this.value='';this.hidden=false;this.open=false;this.className='';this.ownerDocument=globalThis.document;this._text='';this.style={setProperty(name,value){this[name]=value;},removeProperty(name){delete this[name];}}; }
   get textContent(){return this._text+this.children.map(c=>c.textContent).join('');}
@@ -173,11 +174,44 @@ await test('every record field has contextual help, including boolean and text a
 });
 await test('manual switch overrides system; Automatic can be restored',async()=>{await $('theme-toggle').fire('click');assertTheme('dark');theme.change(false);assertTheme('dark');await $('appearance').fire('click');const mode=$('project-detail').querySelectorAll('select')[0];mode.value='auto';await mode.fire('change');assertTheme('light');await $('project-close').fire('click');});
 await test('record edits guard string navigation and Save stages a knot',async()=>{await record('Azul');await edit('notes','Workspace check');confirmAnswer=false;await select('strings','plays');assert.equal($('strings').value,'games');assert.equal($('inspector-title').textContent,'Azul');confirmAnswer=true;await click($('inspector-actions'),'Save');assert.equal((await knott.get('games')).find(g=>g.id==='azul').notes,'Workspace check');assert.equal($('commit').hidden,false);});
-await test('field selection retains schema edits and saves whole schema from selection area',async()=>{await mode('strings');assert.equal($('inspector').hidden,true);await record('Title');await $('new').fire('click');const label=$('detail').querySelectorAll('input')[0];label.value='Studio note';await label.fire('input');await record('Minimum players');await $('close').fire('click');assert.equal($('bench-fields').attributes['aria-pressed'],'true');assert.equal($('inspector').hidden,true);assert.equal($('structure-state').hidden,false);await $('save-structure').fire('click');assert.ok((await knott.schema('games')).fields.some(f=>f.label==='Studio note'));assert.equal($('inspector').hidden,true);assert.equal($('structure-state').hidden,true);});
+await test('field table labels its columns and preserves schema editing across selection, filtering and narrow views',async()=>{
+  await mode('strings');assert.equal($('inspector').hidden,true);
+  const table=$('records').querySelector('table'),wrap=$('records').querySelector('.table-wrap');
+  assert.ok(table);assert.equal(table.attributes['aria-label'],'Fields');
+  assert.deepEqual(table.querySelectorAll('th').map(node=>node.textContent),['Field','Type','Key']);
+  assert.ok(table.querySelectorAll('th').every(node=>node.scope==='col'));
+  assert.equal(wrap.tabIndex,0);assert.equal(wrap.attributes.role,'region');assert.equal(wrap.attributes['aria-label'],'Games fields table');
+  const row=table.querySelector('tbody').querySelector('tr');
+  assert.deepEqual(row.querySelectorAll('td').map(node=>node.textContent),['Title','text','title']);
+  const editField=row.querySelector('button');assert.equal(editField.type,'button');assert.equal(editField.attributes['aria-label'],'Edit Title');
+  editField.focus();await editField.fire('click');assert.equal($('inspector-title').textContent,'Title');
+  assert.equal($('records').querySelector('tbody').querySelector('button').attributes['aria-current'],'true');
+  await $('new').fire('click');const label=$('detail').querySelectorAll('input')[0];label.value='Studio note';await label.fire('input');
+  await record('Minimum players');await $('close').fire('click');
+  assert.equal($('bench-fields').attributes['aria-pressed'],'true');assert.equal($('inspector').hidden,true);assert.equal($('structure-state').hidden,false);
+  const previousWidth=window.innerWidth;window.innerWidth=360;
+  try{
+    $('search').value='not-a-field';await $('search').fire('input');
+    const filtered=$('records').querySelector('table');assert.ok(filtered);assert.equal($('records').querySelector('.record-list'),null);
+    assert.deepEqual(filtered.querySelectorAll('th').map(node=>node.textContent),['Field','Type','Key']);
+    const empty=filtered.querySelector('tbody').querySelector('td');assert.equal(empty.colSpan,3);assert.equal(empty.textContent,'No matching fields');
+    $('search').value='';await $('search').fire('input');
+    await record('Minimum players');assert.equal(document.activeElement,$('inspector-title'));await $('close').fire('click');
+  }finally{window.innerWidth=previousWidth;}
+  await $('save-structure').fire('click');assert.ok((await knott.schema('games')).fields.some(f=>f.label==='Studio note'));
+  assert.equal($('inspector').hidden,true);assert.equal($('structure-state').hidden,true);
+});
 await test('new knot can be saved using generated form and Source remains accessible',async()=>{await mode('knots');await $('new').fire('click');await edit('title','Test game');await click($('inspector-actions'),'Save');assert.ok((await knott.get('games')).some(g=>g.title==='Test game'));await $('source-tab').fire('click');assert.match($('detail').querySelector('textarea').value,/Test game/);await $('form-tab').fire('click');assert.ok($('detail').querySelector('form'));});
 await test('selecting a different string retains the selected workbench',async()=>{await mode('strings');await select('strings','plays');assert.equal($('bench-fields').attributes['aria-pressed'],'true');assert.equal($('strings').value,'plays');assert.ok($('records').textContent.includes('Game'));await record('Game');assert.ok($('detail').querySelector('select'));});
 await test('create a string from its actions menu and keep it in the shared manifest',async()=>{await $('new-string').fire('click');const inputs=$('detail').querySelectorAll('input');inputs[0].value='Design notes';await inputs[0].fire('input');assert.equal(inputs[1].value,'design-notes');await click($('inspector-actions'),'Create string');assert.equal($('strings').value,'design-notes');assert.equal($('bench-fields').attributes['aria-pressed'],'true');assert.ok((await knott.config()).strings['design-notes']);assert.equal((await knott.schema('design-notes')).fields[0].name,'title');});
-await test('project menu preserves repository and publish review access',async()=>{await $('project-settings').fire('click');assert.equal($('project-title').textContent,'Repository');assert.ok($('project-detail').querySelectorAll('button').some(b=>b.textContent==='Export drafts'));await $('commit').fire('click');assert.equal($('project-title').textContent,'Publish changes');assert.ok($('project-actions').querySelectorAll('button').some(b=>b.textContent==='Connect repository'));});
+await test('project menu preserves repository and publish review access and exposes the configured issue destination',async()=>{
+  assert.ok($('report-issue'));assert.equal($('report-issue').hidden,!issueUrl());
+  if(issueUrl())assert.equal($('report-issue').href,issueUrl());
+  await $('project-settings').fire('click');assert.equal($('project-title').textContent,'Repository');
+  assert.ok($('project-detail').querySelectorAll('button').some(b=>b.textContent==='Export drafts'));
+  await $('commit').fire('click');assert.equal($('project-title').textContent,'Publish changes');
+  assert.ok($('project-actions').querySelectorAll('button').some(b=>b.textContent==='Connect repository'));
+});
 
 await test('schema help text is editable and reused in the record form',async()=>{
   await $('project-close').fire('click');
@@ -370,6 +404,7 @@ await test('publishing refuses a different connected branch before any Git mutat
   globalThis.fetch=originalFetch;
 });
 await test('connection indicator tracks successful connection, invalid credentials and disconnection',async()=>{
+  const issueDestination=$('report-issue').href;
   await $('connection-button').fire('click');await click($('project-actions'),'Disconnect');
   assert.equal($('connection-label').textContent,'Local');assert.equal($('connection-button').dataset.connected,'false');
   const originalFetch=globalThis.fetch,calls=[];let denied=false;
@@ -384,6 +419,7 @@ await test('connection indicator tracks successful connection, invalid credentia
   };
   try {
     await connect();assert.equal($('connection-button').dataset.connected,'true');assert.equal($('connection-label').textContent,'Connected');assert.equal($('toast').dataset.kind,'success');
+    assert.equal($('report-issue').href,issueDestination);
     assert.match($('connection-status').textContent,/owner\/knott/);assert.equal($('status').textContent,'');
     denied=true;await $('commit').fire('click');await click($('project-actions'),'Publish to GitHub');
     assert.equal($('connection-button').dataset.connected,'false');assert.equal($('connection-label').textContent,'Local');
@@ -391,6 +427,7 @@ await test('connection indicator tracks successful connection, invalid credentia
     assert.ok($('project-actions').querySelectorAll('button').some(button=>button.textContent==='Connect repository'));
     denied=false;await connect();await click($('project-actions'),'Disconnect');
     assert.equal($('connection-label').textContent,'Local');assert.equal($('connection-button').dataset.connected,'false');
+    assert.equal($('report-issue').href,issueDestination);
     assert.ok(![...storage.values()].some(value=>value.includes('fresh-session-token')));assert.ok(knott.changes().length);
   } finally {globalThis.fetch=originalFetch;}
 });

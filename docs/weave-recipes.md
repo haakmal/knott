@@ -2,6 +2,8 @@
 
 Create a recipe in Loom, choose its source and conditions, then place its embed in your HTML. The YAML examples show the same configurations and can also be copied into a file. These examples use the supplied Games and Play history data. A weave reads records; picking or filtering does not change them.
 
+For owner play logging and navigation from a String, see [Weave patterns](weave-patterns.md). It also distinguishes visitor controls from the fixed conditions configured in Loom.
+
 | Use | Recipe |
 | --- | --- |
 | Show a matching list | [Four-player strategy games](#four-player-strategy-games) |

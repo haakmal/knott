@@ -229,6 +229,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       if (selectionOpen) { await readRecords(); await changed(); }
     }, 'quiet', 'sliders');
     toggle.id = 'loom-selection-toggle'; toggle.setAttribute('aria-controls', panel.id);
+    const chevron = icon('chevron-right'); chevron.className += ' loom-selection-chevron'; toggle.append(chevron);
     const mode = el('select'); mode.name = 'selectionMode';
     mode.append(option('all', 'All matching knots'), option('selected', 'Choose knots'));
     mode.addEventListener('change', async () => {

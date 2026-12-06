@@ -4,6 +4,8 @@ Open `/knott/` and select **Loom** in the header, or open `/knott/?view=loom`. I
 
 For copyable filters, counters, shortlists, visitor controls and a less-played picker, see [Weave recipes](weave-recipes.md). The guide shows which configurations Loom can edit and which interactions use a small custom JavaScript module.
 
+[Weave patterns](weave-patterns.md) explains input controls, owner play logging and navigation from a String. The current Loom does not generate form or navigation weave types; ordinary HTML and the data API can supply those interactions.
+
 ## Make a weave
 
 1. Choose **New weave**.
@@ -26,7 +28,7 @@ Changing Type preserves the name, String, conditions, selected knots, result lab
 
 ## Choose knots and labels
 
-Open **Selection and labels** when the weave needs a shortlist or a different result label. Ordinary weaves use **All matching knots** and the String's default label; the optional panel stays out of the way until needed.
+Open **Selection and labels** when the weave needs a shortlist or a different result label. Its chevron points right when closed and down when open. Ordinary weaves use **All matching knots** and the String's default label; the optional panel stays out of the way until needed.
 
 For a shortlist, set **Knots → Choose knots** and check the records to include. Search narrows the checklist by label or ID; it does not change the selection or add a search control to the website. Conditions still apply to the selected knots. For example, choosing Azul and Root with Available **is** Yes picks or lists only the available games from that pair.
 

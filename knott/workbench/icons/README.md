@@ -4,7 +4,7 @@ The workbench uses local SVG masks, with no fonts, remote requests or icon runti
 
 ## Font Awesome icons
 
-All SVGs here except `sun.svg` are unmodified **Font Awesome Free 6.7.2**, by Fonticons, Inc., under **CC BY 4.0**. Their embedded attribution comments are retained. See `LICENSE.txt` and [the official free license](https://fontawesome.com/license/free).
+All SVGs here except `sun.svg` and `chevron-right.svg` are unmodified **Font Awesome Free 6.7.2**, by Fonticons, Inc., under **CC BY 4.0**. Their embedded attribution comments are retained. See `LICENSE.txt` and [the official free license](https://fontawesome.com/license/free).
 
 The following additions use the same pinned release and solid icon family:
 
@@ -25,3 +25,7 @@ Workbench reuses `table-list.svg`; Loom uses the connected-node symbol. From 03C
 `sun.svg` is original geometry created for Knott: a circular disc with eight separate rays. It replaces the previous Font Awesome sun silhouette so the light-mode control is distinct from Appearance's gear. It is not a modified Font Awesome icon. Its separate **MIT** license is in `SUN-LICENSE.txt`.
 
 To add an icon, place its SVG and relevant license here and declare its URL in `../styles/icons.css`.
+
+## Original disclosure chevron
+
+`chevron-right.svg` is original Knott geometry: a simple right-pointing chevron, rotated down when the Loom's Selection and labels panel is open. It is not a Font Awesome asset. The brand mark is kept separately in `../../brand/`.

@@ -1,4 +1,4 @@
-/* Local Font Awesome Free SVGs plus the original Knott sun; see icons/README.md. */
+/* Local Font Awesome Free SVGs plus original Knott symbols; see icons/README.md. */
 .icon { display:inline-block; width:14px; height:14px; flex:0 0 14px; vertical-align:middle; background:currentColor; mask:var(--icon-url) center/contain no-repeat; -webkit-mask:var(--icon-url) center/contain no-repeat; }
 .icon[data-icon="plus"] { --icon-url:url("../icons/plus.svg"); }
 .icon[data-icon="xmark"] { --icon-url:url("../icons/xmark.svg"); }
@@ -33,3 +33,4 @@
 .icon[data-icon="shuffle"] { --icon-url:url("../icons/shuffle.svg"); }
 .icon[data-icon="filter"] { --icon-url:url("../icons/filter.svg"); }
 .icon[data-icon="eye"] { --icon-url:url("../icons/eye.svg"); }
+.icon[data-icon="chevron-right"] { --icon-url:url("../icons/chevron-right.svg"); }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 03C.7 — Workbench polish / 0.4.7 — 2026-12-06
+
+- Replaced the headerless Fields list with a semantic **Field / Type / Key** table, retaining row/keyboard editing, active state, draft structure and horizontal scrolling on small screens.
+- Added a visible right/down chevron to Loom's Selection and labels disclosure, synchronised with its expanded state.
+- Added an original knot-shaped o to the existing Workbench wordmark and supplied matching editable brand and favicon assets.
+- Added **Report an issue** to the project menu. Its destination is configured in `knott/project.js` and is independent of the connected content repository; forks may retain, replace or hide it.
+- Added a compact patterns guide explaining current play-history features, input-driven custom interactions, owner play logging and data-driven navigation. Existing weave types and data APIs remain unchanged.
+
+Validation: all 225 tests pass with strengthened table, disclosure and issue-link assertions. The guide's copied examples pass nine execution scenarios; brand assets are inspected at small sizes. The project builds eight pages, and the overlay is checked against 03C.6. See `docs/verification.md` for coverage and limits.
+
 ## 03C.6 — Loom selections / 0.4.6 — 2026-12-06
 
 - Added optional **Selection and labels** controls to Loom using the existing `selectedIds` and `display` configuration. Default weaves retain all matching knots and their String's primary label.

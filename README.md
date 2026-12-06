@@ -2,7 +2,7 @@
 
 A small Git-based CMS with an optional static publisher.
 
-**Prototype 03C.6 · 0.4.6**
+**Prototype 03C.7 · 0.4.7**
 
 Edit YAML in the browser and publish clean HTML URLs. Ordinary HTML, CSS and JavaScript; no framework, database or package installation.
 
@@ -31,6 +31,10 @@ A knot can be **Entry only**: it stays in lists and data without opening a page 
 Repository connections survive refresh in the same tab. Select **Remember on this device**, then connect or **Reconnect**, to retain the connection after closing the browser. Credentials are stored separately from project files and draft exports. If a file changed in GitHub, review its remote and proposed YAML in the browser, apply a local resolution, then publish. See [Publishing](docs/publishing.md).
 
 Browser drafts do not change files on disk. Export them, or commit and pull, before building locally.
+
+For input-driven filters, play logging and a navigation bar made from data, see [Weave patterns](docs/weave-patterns.md). These use the current API with small custom HTML/JavaScript; Loom's built-in components remain Randomisers, Filtered lists and Counters. The earlier board-game example already demonstrates play history, counts, last-played dates and local draft logging.
+
+**Report an issue** opens the support repository configured in `knott/project.js`. It is separate from the repository connected for editing content. A fork can retain the upstream destination, replace it or hide the link. See [Workbench](docs/workbench.md#issue-destination).
 
 ## Layout
 

@@ -8,10 +8,13 @@ import { el, button, display, download, tarFiles, icon, helpHint } from './dom.j
 import { recordFields, fieldTypes } from './fields.js';
 import { createToast } from './toasts.js';
 import { anchorMenu } from './menus.js';
+import { issueUrl } from '../project.js';
 
 const $ = id => document.getElementById(id);
 const toaster = createToast($('toast'), { duration: 10000 });
 anchorMenu($('string-menu'));
+const reportIssue=$('report-issue'), reportUrl=issueUrl();
+if(reportIssue){reportIssue.hidden=!reportUrl;if(reportUrl)reportIssue.href=reportUrl;}
 let manifest, stringName, schema, knots = [], selected = null, view = 'table', context = 'string';
 let editor = null, repository = null, repoSettings = {}, request = 0, renderTicket = 0, referenceLabels = {};
 let uiBusy = false, bench = 'knots';
@@ -392,16 +395,23 @@ function formField(label, value, onInput, {type='text',hint,readOnly=false,optio
 function toggle(label, checked, change) { const text=el('label',label,'checkbox-label'), input=el('input'); input.type='checkbox'; input.checked=checked; input.onchange=()=>change(input.checked); text.prepend(input); return text; }
 function renderFieldList(current) {
   const root=$('records'), query=$('search').value.trim().toLowerCase(); root.replaceChildren();
-  const list=el('div',null,'record-list');
+  const wrap=el('div',null,'table-wrap'), table=el('table',null,'data-table fields-table'), head=el('thead'), header=el('tr'), body=el('tbody');
+  wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',`${manifest.strings[stringName].label || stringName} fields table`);
+  table.dataset.columns='3';table.style.setProperty('--table-columns','3');table.setAttribute('aria-label','Fields');
+  for(const label of ['Field','Type','Key']){const cell=el('th',label);cell.scope='col';header.append(cell);}
+  head.append(header);table.append(head,body);
   const pick=async index=>{applySource();current.tab='form';current.openField=index;await renderEditor();if(window.innerWidth<=680)$('inspector-title').focus();};
   current.data.fields.forEach((field,index)=>{
     if(!`${field.label || ''} ${field.name} ${field.type}`.toLowerCase().includes(query))return;
-    const row=button('',safe(()=>pick(index)),'record field-list-row'+(current.openField===index?' active':''));
-    row.append(el('strong',field.label || field.name),el('span',field.type,'field-list-type'),el('span',field.name,'field-list-key'));
-    if(current.openField===index)row.setAttribute('aria-current','true');list.append(row);
+    const label=field.label || field.name, row=el('tr'), name=el('td'), select=button(label,safe(()=>pick(index)));
+    row.classList.toggle('active',current.openField===index);select.setAttribute('aria-label',`Edit ${label}`);
+    if(current.openField===index)select.setAttribute('aria-current','true');
+    name.append(select);row.append(name,el('td',field.type,'field-list-type'),el('td',field.name,'field-list-key'));
+    row.addEventListener('click',event=>{if(!event.target.closest('button')&&!window.getSelection?.()?.toString())safe(()=>pick(index))();});
+    body.append(row);
   });
-  if(!list.children.length)list.append(el('div','No fields','empty'));
-  root.append(list);
+  if(!body.children.length){const row=el('tr'), cell=el('td',query?'No matching fields':'No fields','empty');cell.colSpan=3;row.append(cell);body.append(row);}
+  wrap.append(table);root.append(wrap);
 }
 async function addField() {
   if(editor?.kind!=='schema')return;

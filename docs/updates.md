@@ -1,5 +1,38 @@
 # Updates
 
+## 03C.6 → 03C.7: Workbench polish and identity
+
+Version **0.4.7** adds Fields table headings, a visible Loom disclosure chevron, the knot-o wordmark and favicon, and a configurable Report an issue link. [Weave patterns](weave-patterns.md) explains the existing data/API capabilities for inputs, logging and navigation. No content migration or new built-in weave type is introduced.
+
+Apply the **update** TAR over **03C.6 / 0.4.6**. The full TAR is for a fresh folder. Save open forms and commit local file edits before updating; retain saved browser drafts. Pull any CMS commits, then extract from the project root:
+
+```bash
+git status --short
+git pull --ff-only
+tar -xf ~/Downloads/knott-03C.7-workbench-polish-update.tar
+git diff --stat
+```
+
+Skip the pull if no remote is configured. Merge changed Workbench files if you customised them. The overlay preserves collection data, schemas, saved weave configurations, homepage and public themes.
+
+For a local check, use the normal static server and reload `/knott/`. Open Fields: Field, Type and Key should remain aligned above the rows. At a narrow width, the table should scroll. Open Loom and toggle Selection and labels: the trailing chevron should change from right to down. The knot-o wordmark and favicon belong to the Workbench; public themes retain their identity.
+
+The project menu's **Report an issue** points to the URL configured in `knott/project.js`, currently the Knott development repository. It stays unchanged when connecting a different content repository. A fork maintainer may change that one setting or set it to `null` to hide the link. Keep custom values when applying a future patch that changes this file.
+
+```bash
+node --test knott/tests/*.test.js
+git add knott/index.html knott/project.js knott/brand \
+  knott/workbench/workbench.js knott/workbench/loom.js \
+  knott/workbench/styles knott/workbench/icons/chevron-right.svg \
+  knott/workbench/icons/README.md knott/tests/workbench.test.js \
+  knott/tests/loom.test.js knott/publish.mjs docs \
+  README.md CHANGELOG.md package.json release.json
+git commit -m "Polish Workbench tables, disclosure and identity (03C.7)"
+git push
+```
+
+After deployment, hard-refresh the Workbench. A browser may retain the previous favicon until its tab is reopened. Revert the code update commit and push to roll back; saved data and weave settings need no conversion.
+
 ## 03C.5 → 03C.6: choose knots and result labels
 
 Version **0.4.6** adds optional **Selection and labels** controls in Loom. They edit existing `selectedIds` and `display` settings through a searchable checklist and field selector. No data migration or new embedding code is required.

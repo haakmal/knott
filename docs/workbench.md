@@ -1,6 +1,6 @@
 # Workbench
 
-**Prototype 03C.6 · 0.4.6**
+**Prototype 03C.7 · 0.4.7**
 
 Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. The contextual **Presentation** button controls the selected string's display.
 
@@ -19,6 +19,8 @@ IDs identify records and references. New published records receive a readable **
 Switch Entry only off to make the knot eligible for a page again. The string's **Pages** setting must also be enabled, and normal slug validation applies. New entry-only records need no slug. In Source, the setting is `entryOnly: true`; absent or `false` uses the normal page behavior.
 
 Fields describe the values a record can hold:
+
+The Fields table labels its columns **Field**, **Type** and **Key**. Field is the human-readable label; Key is the name stored in YAML. Select the field label or its row to edit it. Headers remain visible when a search has no matches. Like the Knots table, it retains its columns and scrolls horizontally on narrow screens.
 
 | Types | Values |
 | --- | --- |
@@ -64,3 +66,15 @@ One notification at the bottom centre stays visible for ten seconds of active co
 Publishing and Publish use the cloud upload icon; Commit and Repository use the Git branch. **Open website** opens the site homepage using the external-link icon.
 
 **Check publishing** checks the matching commit's deployment and links to GitHub if status is unavailable. See [Publishing](publishing.md).
+
+## Issue destination
+
+**Report an issue** opens Knott's GitHub issue chooser in a new tab. The current destination is `https://github.com/haakmal/knott`, set by the `repository` value at the top of `knott/project.js`. Change that value when the project moves. Set it to `null` to hide the menu item; an invalid or unsupported URL also hides it.
+
+This setting is independent of the repository connected for editing site content. Connecting a recipe collection or board-game site does not redirect Knott bug reports to that content repository. The link makes no GitHub API request and includes no token, content or browser draft in its URL.
+
+A fork copies the same configured destination. Keep it when reporting problems with Knott itself, or replace it with the fork's repository URL when maintaining that version independently. The destination needs Issues enabled and must be accessible to the person reporting. See [GitHub's fork reference](https://docs.github.com/en/pull-requests/reference/forks) and [repository Issues settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/disabling-issues).
+
+## Brand assets
+
+The Workbench wordmark retains the existing typography and uses the knot symbol in place of its o. The same original geometry supplies the favicon. Assets live in `knott/brand/`; `knott/workbench/styles/brand.css` controls their size and alignment. Public themes keep their own identity and may use those assets explicitly if desired.

@@ -1,0 +1,16 @@
+/* The knot replaces only the o; the wordmark keeps the interface's live type. */
+.wordmark .wordmark-knot { color:var(--text); }
+@supports (mask-image:url("")) or (-webkit-mask-image:url("")) {
+  .wordmark .wordmark-knot {
+    display:inline-block;
+    width:.61em;
+    height:.61em;
+    margin-inline:-.04em;
+    vertical-align:-.04em;
+    color:transparent;
+    background:var(--text);
+    -webkit-mask:url("../../brand/knot.svg") center/contain no-repeat;
+    mask:url("../../brand/knot.svg") center/contain no-repeat;
+  }
+}
+.wordmark .wordmark-dot { color:var(--muted); }

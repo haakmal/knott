@@ -352,11 +352,15 @@ await test('optional selection controls stay quiet and existing empty ID lists s
     assert.ok(toggle); assert.ok(panel); assert.equal(panel.hidden, true);
     assert.equal(toggle.getAttribute('aria-expanded'), 'false');
     assert.equal(toggle.getAttribute('aria-controls'), panel.id);
+    const chevron=toggle.querySelector('.loom-selection-chevron');
+    assert.ok(chevron);assert.equal(chevron.dataset.icon,'chevron-right');assert.equal(chevron.getAttribute('aria-hidden'),'true');
+    assert.equal(toggle.children.at(-1),chevron);
     assert.equal(view.input('selectionMode').value, 'all');
     assert.equal(view.input('display').value, '');
     assert.equal(view.host.querySelectorAll('.knott-weave-list')[0].children.length, 6);
     await view.click('Selection and labels');
     assert.equal(panel.hidden, false); assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(toggle.querySelector('.loom-selection-chevron'),chevron);
     assert.equal(view.controller.isDirty(), false); assert.equal(view.byId('loom-save').disabled, true);
     await view.edit('selectionMode', 'selected', 'change');
     assert.equal(view.controller.isDirty(), true);
@@ -364,6 +368,7 @@ await test('optional selection controls stay quiet and existing empty ID lists s
     assert.equal(view.controller.isDirty(), false); assert.equal(view.byId('loom-save').disabled, true);
     await view.click('Selection and labels');
     assert.equal(panel.hidden, true); assert.deepEqual((await view.saved())[0], configured);
+    assert.equal(toggle.getAttribute('aria-expanded'),'false');assert.equal(toggle.querySelector('.loom-selection-chevron'),chevron);
     assert.equal(view.knott.changes().length, 0);
     view.controller.destroy();
   }
