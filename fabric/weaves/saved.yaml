@@ -1,6 +1,6 @@
 - id: available-game-picker
   name: Game picker
-  type: filter
+  type: counter
   source: games
   display: title
   filters:
