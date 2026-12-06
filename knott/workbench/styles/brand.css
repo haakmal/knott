@@ -1,16 +1,26 @@
-/* The knot replaces only the o; the wordmark keeps the interface's live type. */
+/* Keep the live o's advance; the approved E mark sits over it without re-spacing. */
 .wordmark .wordmark-knot { color:var(--text); }
 @supports (mask-image:url("")) or (-webkit-mask-image:url("")) {
   .wordmark .wordmark-knot {
-    display:inline-block;
-    width:.61em;
-    height:.61em;
-    margin-inline:-.04em;
-    vertical-align:-.04em;
+    position:relative;
     color:transparent;
+  }
+  .wordmark .wordmark-knot::after {
+    content:"";
+    position:absolute;
+    top:calc(50% - .08ex);
+    left:calc(50% + .025em);
+    width:1.1034ex;
+    height:1.28ex;
+    transform:translate(-50%,-50%);
     background:var(--text);
-    -webkit-mask:url("../../brand/knot.svg") center/contain no-repeat;
-    mask:url("../../brand/knot.svg") center/contain no-repeat;
+    -webkit-mask:url("../../brand/knot.svg?v=0.4.8") center/contain no-repeat;
+    mask:url("../../brand/knot.svg?v=0.4.8") center/contain no-repeat;
+    pointer-events:none;
   }
 }
 .wordmark .wordmark-dot { color:var(--muted); }
+@media (forced-colors:active) {
+  .wordmark .wordmark-knot { color:inherit; }
+  .wordmark .wordmark-knot::after { display:none; }
+}

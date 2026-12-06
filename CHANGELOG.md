@@ -1,5 +1,13 @@
 # Changelog
 
+## 03C.8 — Knott identity / 0.4.8 — 2026-12-06
+
+- Replaced the geometric knot-o with the approved larger, rounded scribble. The Workbench retains its live typography and original letter spacing.
+- Reused the same knot artwork for the standalone logo mark and SVG/ICO favicons, and added reusable wordmark SVGs for light and dark backgrounds.
+- Updated brand guidance, installation notes and release metadata. No content migration is required.
+
+Validation: the approved drawing is traced and compared at source size; all asset variants share the same knot path. SVGs and 16/32/48 pixel ICO frames are checked, and the publisher builds eight pages with the new assets. The update overlay is compared with 03C.7. Live browser placement remains unverified; see `docs/verification.md`.
+
 ## 03C.7 — Workbench polish / 0.4.7 — 2026-12-06
 
 - Replaced the headerless Fields list with a semantic **Field / Type / Key** table, retaining row/keyboard editing, active state, draft structure and horizontal scrolling on small screens.

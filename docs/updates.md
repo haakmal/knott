@@ -1,5 +1,31 @@
 # Updates
 
+## 03C.7 → 03C.8: Knott identity
+
+Version **0.4.8** applies the approved rounded scribble to the wordmark, standalone mark and favicon. The Workbench keeps its existing live type and letter spacing. Reusable wordmark SVGs for light and dark backgrounds are included in `knott/brand/`. No content migration is needed.
+
+Apply the **update** TAR over **03C.7 / 0.4.7**. Use the full TAR for a fresh folder. Save open forms and commit local file edits first, then pull any CMS commits. From the project root:
+
+```bash
+git status --short
+git pull --ff-only
+tar -xf ~/Downloads/knott-03C.8-brand-update.tar
+git diff --stat
+```
+
+Skip the pull if no remote is configured. Merge the affected brand assets, styles or Workbench HTML if you have customised them. This overlay preserves collection data, schemas, saved weave configurations, homepage and public themes.
+
+For a local check, start the normal static server and reload `/knott/`. Check the larger scribbled o in both light and dark mode, then inspect the browser tab's favicon. The standalone mark and wordmark SVGs can also be opened directly from `knott/brand/`.
+
+```bash
+git add knott/index.html knott/brand knott/workbench/styles/brand.css \
+  knott/publish.mjs docs README.md CHANGELOG.md package.json release.json
+git commit -m "Adopt the Knott scribble wordmark and mark (03C.8)"
+git push
+```
+
+After deployment, hard-refresh the Workbench. Reopen the tab if the browser still shows the previous favicon. To roll back, revert this code update's commit and push; saved data and browser drafts need no conversion.
+
 ## 03C.6 → 03C.7: Workbench polish and identity
 
 Version **0.4.7** adds Fields table headings, a visible Loom disclosure chevron, the knot-o wordmark and favicon, and a configurable Report an issue link. [Weave patterns](weave-patterns.md) explains the existing data/API capabilities for inputs, logging and navigation. No content migration or new built-in weave type is introduced.

@@ -1,6 +1,6 @@
 # Workbench
 
-**Prototype 03C.7 · 0.4.7**
+**Prototype 03C.8 · 0.4.8**
 
 Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. The contextual **Presentation** button controls the selected string's display.
 
@@ -77,4 +77,13 @@ A fork copies the same configured destination. Keep it when reporting problems w
 
 ## Brand assets
 
-The Workbench wordmark retains the existing typography and uses the knot symbol in place of its o. The same original geometry supplies the favicon. Assets live in `knott/brand/`; `knott/workbench/styles/brand.css` controls their size and alignment. Public themes keep their own identity and may use those assets explicitly if desired.
+The Workbench wordmark uses a rounded scribbled knot in place of its **o**, retaining the existing live typography and letter spacing. The same knot supplies the standalone logo mark and favicon. `knott/workbench/styles/brand.css` controls the mark's size and alignment within the original letter space.
+
+Reusable assets live in `knott/brand/`:
+
+- `knot.svg`: the standalone knot on a transparent background.
+- `wordmark.svg`: dark lettering for light backgrounds.
+- `wordmark-light.svg`: light lettering for dark backgrounds.
+- `favicon.svg` and `favicon.ico`: the same knot on a solid dark tile.
+
+Keep the artwork's proportions when scaling it. Public themes can use these assets explicitly; the Workbench does not impose its wordmark on site templates.

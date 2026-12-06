@@ -1,12 +1,12 @@
 {
   "name": "knott",
-  "version": "0.4.7",
-  "increment": "03C.7",
-  "baseVersion": "0.4.6",
+  "version": "0.4.8",
+  "increment": "03C.8",
+  "baseVersion": "0.4.7",
   "date": "2026-12-06",
   "status": "prototype",
-  "fullArchive": "knott-03C.7-workbench-polish-full.tar",
-  "updateArchive": "knott-03C.7-workbench-polish-update.tar",
+  "fullArchive": "knott-03C.8-brand-full.tar",
+  "updateArchive": "knott-03C.8-brand-update.tar",
   "changelog": "CHANGELOG.md",
   "updateGuide": "docs/updates.md"
 }

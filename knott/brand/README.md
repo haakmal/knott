@@ -1,7 +1,28 @@
-# Knott mark
+# Knott identity
 
-`knot.svg` contains two interlaced loops with an open centre. Alternating transparent gaps show which loop passes over the other. It replaces the **o** in the existing live-text `knott.` wordmark; the remaining letters and subdued full stop keep the Workbench's type styling.
+The identity uses the approved **E** wordmark: the larger version of the rounded D5 scribble. The **o**, standalone mark and favicon share one traced vector outline. Its overlapping loops, uneven curves and open centre are part of the drawing.
 
-`favicon.svg` uses the same geometry in white on a solid dark tile. `favicon.ico` contains 16, 32 and 48 pixel fallbacks rendered from that SVG. The tile remains legible against light and dark browser chrome.
+## Assets
 
-The Workbench stylesheet uses the SVG as an alpha mask, so the mark follows the interface's text colour without adding an image-colour variant. Keep the link's accessible label as “Knott workbench”. These are original project assets built from simple geometry.
+| File | Use |
+| --- | --- |
+| `knot.svg` | Dark standalone mark on a transparent background; the canonical outline. |
+| `knot-light.svg` | The same mark in light ink for dark backgrounds. |
+| `wordmark.svg` | Complete approved wordmark in dark ink, with a subdued full stop. |
+| `wordmark-light.svg` | Complete wordmark in light ink for dark backgrounds. |
+| `favicon.svg` | The same knot in white on a solid dark tile. |
+| `favicon.ico` | 16, 32 and 48 pixel fallbacks from the same favicon artwork. |
+
+The complete wordmark SVGs have outlined lettering, so they preserve the approved specimen's type and spacing without requiring a font installation. Every SVG is self-contained, with a transparent background except for the favicon tile.
+
+## In the Workbench
+
+The Workbench keeps its existing live system type, weight and tracking. A normal inline **o** retains its natural width; the knot sits over it as an absolute mask. The knot follows the font's x-height at the larger approved proportion, without moving **kn**, **tt** or the full stop. System fonts still vary between operating systems, as they did before the mark was added.
+
+The mask follows the interface's text colour. An ordinary **o** appears if masking is unavailable or forced colours are active. Keep the link's accessible label as “Knott workbench”. The standalone exports are available for placements that need the exact approved lettering on every platform.
+
+## Reuse
+
+Use the full wordmark where the name should be read and the knot alone for compact identification. Scale either uniformly; keep the opening clear and leave space around the artwork. For an HTML image, provide an appropriate accessible name, such as `alt="Knott"`; decorative repeats may use an empty alternative.
+
+The wordmark exports and favicon embed the exact path from `knot.svg`. If the mark is intentionally revised later, regenerate all of them from that same outline so they remain consistent.

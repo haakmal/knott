@@ -1,4 +1,12 @@
-# 03C.7 verification
+# 03C.8 verification
+
+The canonical knot is traced from the approved E sample. A render at the source size retains the same connected outline; changed thresholded edge pixels are no more than one source pixel from the reference. The light mark, both outlined wordmarks and favicon embed the exact canonical knot path. All SVGs parse, and the ICO contains 16, 32 and 48 pixel frames. The SVGs are rendered and visually inspected in light and dark presentations, including the small favicon sizes.
+
+The Workbench keeps the original inline o in normal text flow and overlays the knot without width or margin changes. The original typography stylesheet and wordmark markup are unchanged. Asset references resolve, versioned URLs distinguish the new CSS, mask and favicons from cached versions, and fallback/forced-colour rules retain the ordinary o. These are source checks: actual browser glyph positions and mask placement are not measured here. The available local WebKit browser cannot load a page with its sandbox enabled, so full browser rendering remains unverified.
+
+The publisher builds eight pages from six knots and copies the updated brand assets into the published output. The overlay is checked against the delivered 03C.7 source and the full release. Content, schemas, saved weaves, public themes, core modules and controller logic remain unchanged. No new permanent tests are added for this presentation-only change, and the functional suite is not rerun for this increment. No live authenticated repository write or deployment is performed.
+
+## 03C.7 verification
 
 Tested on Node 24.22.3. The complete suite retains **225 passing tests**, with none skipped. Existing Workbench and Loom assertions now check the Fields table's scoped headings, keyboard editing, empty search state and retained narrow-screen columns; the disclosure chevron follows `aria-expanded`; and the issue destination remains independent of content repository connections. No new permanent test cases were needed for these refinements.
 
