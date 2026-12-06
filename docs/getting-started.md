@@ -1,6 +1,6 @@
 # Getting started
 
-For an existing installation, follow [Updates](updates.md). This increment moves folders; do not extract its payload directly over your project.
+For an existing installation, follow [Updates](updates.md) and use the update archive for your installed version. The full archive is a starter for an empty folder.
 
 ## Source preview
 

@@ -83,7 +83,7 @@ import { randomPick } from './fabric/weaves/runtime.js';
 const choice = randomPick(pool); // null for an empty pool
 ```
 
-See [weaves](../fabric/weaves/README.md) for filtering, counting, validation and mounting. The [Loom](loom.md) provides a small editor for the same runtime.
+See [weaves](../fabric/weaves/README.md) for filtering, counting, validation and mounting. The [Loom](loom.md) provides a small editor for the same runtime. [Weave recipes](weave-recipes.md) give complete configurations and custom page examples using these APIs.
 
 ```js
 import { loadWeaves, generateEmbed } from './fabric/weaves/runtime.js';

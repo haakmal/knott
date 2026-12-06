@@ -2,6 +2,8 @@
 
 The [Loom](../../docs/loom.md) configures a randomiser and renders the same component as the website. Filter, Randomiser and Counter operations are also ordinary JavaScript.
 
+Start with [Weave recipes](../../docs/weave-recipes.md) for copyable configurations, a visitor-controlled player filter and a picker that favours fewer recorded plays. The examples use the current runtime and explain where each file belongs.
+
 ```js
 import { knott } from './knott/core/knott.js';
 import { randomPick } from './fabric/weaves/runtime.js';

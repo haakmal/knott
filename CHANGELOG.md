@@ -1,5 +1,15 @@
 # Changelog
 
+## 03C.3 — Weave recipes / 0.4.3 — 2026-12-06
+
+- Added a compact recipe guide for filtered lists, counters, selected-record randomisers, missing values and date windows, using the supplied data and actual field keys.
+- Included complete HTML and external JavaScript examples for visitor-controlled player filters and a picker that favours games with fewer recorded plays, plus a no-recorded-plays variation.
+- Documented the current boundaries: New weave creates Randomisers; saved Filter and Counter recipes can be added through YAML and then edited in Loom. Visitor controls and weighting remain small custom modules.
+- Kept source-relative embedding, generated-content boundaries, browser-draft handling and Git publishing instructions beside the recipes. Linked the guide from the README, docs index, Loom, API and runtime reference.
+- Corrected obsolete folder-migration wording in Getting started. Updated release metadata; no interface, schema, runtime behavior, saved configuration or theme changes.
+
+Validation: all five saved recipes return the documented results; the complete JavaScript examples and no-recorded-plays variation pass eleven execution scenarios. The update is checked as an overlay on 03C.2. No permanent tests were added for documentation edits.
+
 ## 03C.2 — Theme embed paths / 0.4.2 — 2026-12-06
 
 - Fixed a real embed/template integration bug: inline relative module imports retained the theme source depth after the publisher moved a collection page to its public URL. Choosing a different single prefix could not make both imports and rebased styles work in both locations.

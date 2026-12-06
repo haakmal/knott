@@ -16,6 +16,7 @@ Switch between **Workbench** for data and **Loom** for weaves in the header. Swi
 | Run the prototype or start a repository | [Getting started](getting-started.md) |
 | Edit records, fields and page settings | [Workbench](workbench.md) |
 | Create, preview and embed a randomiser | [Loom](loom.md) |
+| Copy a filter, counter or custom interaction | [Weave recipes](weave-recipes.md) |
 | Publish from the browser or test a build | [Publishing](publishing.md) |
 | Change HTML, CSS and record pages | [Fabric and themes](fabric.md) |
 | Read and write data in JavaScript | [API](api.md) |

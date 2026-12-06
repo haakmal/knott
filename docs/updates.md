@@ -1,5 +1,29 @@
 # Updates
 
+## 03C.2 → 03C.3: weave recipes
+
+Version **0.4.3** adds [Weave recipes](weave-recipes.md), links from the existing guides and updated release metadata. Apply the **update** TAR over **03C.2 / 0.4.2**. The full TAR is a starter for an empty folder. The update contains no replacement data, schema, saved weave configuration, homepage, theme or workbench interface files.
+
+Commit existing local edits first. If you have published changes from the browser, pull those commits before applying the patch. From the project folder:
+
+```bash
+git status --short
+git pull --ff-only
+tar -xf ~/Downloads/knott-03C.3-weave-recipes-update.tar
+git diff --stat
+```
+
+Skip `git pull` if there is no remote. Merge changed guides if you have customised them. Open `docs/weave-recipes.md` in your editor's Markdown preview or on GitHub after pushing. Existing embeds continue to work; there is nothing to recopy for this update.
+
+```bash
+git add README.md CHANGELOG.md docs fabric/weaves/README.md \
+  package.json release.json knott/publish.mjs
+git commit -m "Add weave recipes and placement examples (03C.3)"
+git push
+```
+
+Each recipe is opt-in: the update does not append configurations to your weave file or add widgets to your pages. The guide gives the YAML or JavaScript to copy and explains placement. No build is needed to read it. To roll back this documentation increment, revert its commit and push the revert.
+
 ## 03C or 03C.1 → 03C.2: working theme embeds
 
 Version **0.4.2** fixes the generated embed's relative imports when theme templates publish at different URL depths. This is a cumulative **update** for either **03C / 0.4.0** or **03C.1 / 0.4.1**, including the 03C.1 label/help refinements. It contains no replacement homepage, theme templates, collection data, schemas, manifest or saved weaves. The **full** TAR is a fresh starter for an empty folder.

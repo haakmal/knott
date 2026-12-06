@@ -1,4 +1,12 @@
-# 03C.2 verification
+# 03C.3 verification
+
+This increment changes documentation and release metadata. The five complete YAML recipes are parsed with the bundled parser, validated against the actual sample schemas and executed with the existing weave runtime. Their results match the guide: two four-player Strategy games, six available games, two shortlisted candidates, six records without notes and one December play.
+
+Both complete external JavaScript examples are copied from the guide and executed against the current client/runtime in a temporary mocked-fetch and DOM fixture. Eleven scenarios cover initial and changed player counts, invalid inputs, no matches, loading failures, weighted picks, empty or missing play history and the no-recorded-plays variation. Conflicting browser drafts are ignored and the examples make no storage writes. All seven recipe navigation anchors resolve.
+
+All 51 local documentation links resolve across the 14 checked Markdown files, and the project still builds eight pages. The documentation overlay is compared with the delivered 03C.2 source and the full archive. Existing data, schemas, saved weaves, homepage, themes and application behavior are preserved. The publisher's version label is the only change in executable application code. These checks exercise the copied examples; they are not browser layout or live deployment tests.
+
+## 03C.2 verification
 
 The full suite has **186 passing tests**, with none skipped. New regression coverage places generated embeds in root `index.html`, `fabric/themes/index/index.html` and the individual-record template, then publishes under `/shelf/`. Each source embed resolves its assets correctly; published pages retain the correct embed, stylesheet, loader and loader imports at their new URLs. The homepage and theme templates remain distinct, and publishing leaves source files untouched.
 

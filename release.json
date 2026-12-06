@@ -1,12 +1,12 @@
 {
   "name": "knott",
-  "version": "0.4.2",
-  "increment": "03C.2",
-  "baseVersion": "0.4.0",
+  "version": "0.4.3",
+  "increment": "03C.3",
+  "baseVersion": "0.4.2",
   "date": "2026-12-06",
   "status": "prototype",
-  "fullArchive": "knott-03C.2-theme-embeds-full.tar",
-  "updateArchive": "knott-03C.2-theme-embeds-update.tar",
+  "fullArchive": "knott-03C.3-weave-recipes-full.tar",
+  "updateArchive": "knott-03C.3-weave-recipes-update.tar",
   "changelog": "CHANGELOG.md",
   "updateGuide": "docs/updates.md"
 }
