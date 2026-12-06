@@ -1,27 +1,28 @@
-# Short guide
+# Knott guides
+
+Start with [Getting started](getting-started.md) to try the example locally or publish your own copy. Workbench's project menu also has a short, reopenable **Getting started** guide. The [browser guide](index.html) gives an overview when viewing these files on your website.
 
 | Term | Meaning | Examples |
 | --- | --- | --- |
 | String | A collection | Games, Play history, Recipes |
-| Knot | One record in a string | Azul, one play session, one recipe |
+| Knot | One record in a String | Azul, one play session, one recipe |
 | Field | A typed value in a knot | Title, player count, date, notes |
-| Weave | A configured use of data | A game picker or count |
+| Weave | A configured interaction with data | A picker, list, count or input form |
 
-Choose a **String**, then use **Knots** for its records or **Fields** for its structure. **Presentation** controls how those fields appear in the lists and pages.
-
-Switch between **Workbench** for data and **Loom** for weaves in the header. Switching keeps your unfinished forms in place.
+Choose a **String**, then use **Knots** for records or **Fields** for structure. **Presentation** controls their displayed fields. Switch between **Workbench** for editing and **Loom** for weaves in the header. Switching keeps unfinished forms in place.
 
 | Task | Guide |
 | --- | --- |
-| Run the prototype or start a repository | [Getting started](getting-started.md) |
+| Try Knott, fork it and publish a first change | [Getting started](getting-started.md) |
 | Edit records, fields and page settings | [Workbench](workbench.md) |
-| Create, preview and embed a randomiser, filtered list or counter | [Loom](loom.md) |
-| Follow a weave recipe or add a custom interaction | [Weave recipes](weave-recipes.md) |
-| Add input controls, log a play or make navigation from data | [Weave patterns](weave-patterns.md) |
-| Publish from the browser or test a build | [Publishing](publishing.md) |
-| Change HTML, CSS and record pages | [Fabric and themes](fabric.md) |
-| Read and write data in JavaScript | [API](api.md) |
-| Apply an increment or roll back | [Updates](updates.md) |
-| Understand the scope | [Decisions](decisions.md) |
+| Create, preview and embed a weave | [Loom](loom.md) |
+| Make a picker, filter, counter or input form | [Weave recipes](weave-recipes.md) |
+| Add custom controls or navigation from data | [Weave patterns](weave-patterns.md) |
+| Connect GitHub, publish and resolve conflicts | [Publishing](publishing.md) |
+| Change HTML, CSS and record pages | [Themes](fabric.md) |
+| Read and write data in JavaScript | [Data API](api.md) |
+| Apply an update or roll back | [Updates](updates.md) |
+| Understand the architecture and scope | [Decisions](decisions.md) |
+| Work on Knott itself | [Contributing](../CONTRIBUTING.md) |
 
-Changes are recorded in [CHANGELOG.md](../CHANGELOG.md).
+Changes are recorded in [CHANGELOG.md](../CHANGELOG.md). Current and earlier checks are recorded in [Verification](verification.md).

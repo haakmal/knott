@@ -1,6 +1,6 @@
 # Workbench
 
-**Prototype 03D · 0.5.0**
+**Release candidate 04 · 0.6.0-rc.1**
 
 Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. The contextual **Presentation** button controls the selected string's display.
 
@@ -58,6 +58,8 @@ One notification at the bottom centre stays visible for ten seconds of active co
 **Appearance**, marked with a gear, offers Automatic/Light/Dark and spacing density. The header button shows a sun in light mode and a moon in dark mode; its accessible name describes the switch it will make.
 
 ## Project menu
+
+**Getting started** opens a short guide in the project dialog. Use it to explore the example, connect a repository or configure publishing. It can be reopened at any time and does not replace your data or require a setup tour. **Documentation** opens the browser guide; the Markdown reference files remain available in `docs/`.
 
 **Repository** connects GitHub, reviews remote changes and exports/discards drafts. Connections survive refresh in the same tab. Select **Remember on this device**, then connect or **Reconnect**, to keep the credential after closing it. **Disconnect** forgets this project's saved connection and retains drafts. Credentials are separate from YAML, exports and commits.
 

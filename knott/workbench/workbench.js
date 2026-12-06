@@ -4,7 +4,13 @@ import { GitHubRepository } from '../core/github.js';
 import { createRepositorySession } from '../core/repository-session.js';
 import { monitorPublication } from '../core/publishing.js';
 import { assertSchema } from '../core/validation.js';
-import { el, button, display, download, tarFiles, icon, helpHint } from './dom.js';
+import { el, button, display, download, icon, helpHint } from './dom.js';
+import { formField, toggle } from './forms.js';
+import { createAppearance } from './appearance.js';
+import { recordView, fieldsTable } from './records.js';
+import { mountGettingStarted } from './getting-started.js';
+import { tarFiles } from '../core/archive.js';
+import { fieldDefaults } from '../core/field-values.js';
 import { recordFields, fieldTypes } from './fields.js';
 import { createToast } from './toasts.js';
 import { anchorMenu } from './menus.js';
@@ -15,7 +21,7 @@ const toaster = createToast($('toast'), { duration: 10000 });
 anchorMenu($('string-menu'));
 const reportIssue=$('report-issue'), reportUrl=issueUrl();
 if(reportIssue){reportIssue.hidden=!reportUrl;if(reportUrl)reportIssue.href=reportUrl;}
-let manifest, stringName, schema, knots = [], selected = null, view = 'table', context = 'string';
+let manifest, stringName, schema, knots = [], selected = null, view = 'table';
 let editor = null, repository = null, repoSettings = {}, request = 0, renderTicket = 0, referenceLabels = {};
 let uiBusy = false, bench = 'knots';
 let publication = null, publicationMonitor = null;
@@ -74,6 +80,11 @@ function updateStatus() {
     if(projectEditor.connectAction)projectEditor.connectAction.textContent=connecting?'Connecting…':repository?'Reconnect':'Connect repository';
     if(projectEditor.disconnectAction)projectEditor.disconnectAction.hidden=!repository&&!connecting&&!repositorySession.load();
     if(projectEditor.reviewAction)projectEditor.reviewAction.disabled=!repository||!count||uiBusy;
+  }
+  if (projectEditor?.kind === 'start' && projectEditor.connectionNode) {
+    projectEditor.connectionNode.textContent = repository
+      ? `Repository: ${repoSettings.owner}/${repoSettings.repo} · ${repoSettings.branch}`
+      : connecting ? 'Repository: connecting…' : 'Repository: local drafts';
   }
   $('file-status').textContent = count ? `${count} file${count === 1 ? '' : 's'} pending` : '';
   $('status').textContent = status.storageWarning || '';
@@ -135,6 +146,24 @@ function closeProject(force=false) {
   projectReturnFocus=null;
   if(uiBusy)pendingProjectFocus=target;else restoreProjectFocus(target);
 }
+function openGettingStarted() {
+  const current = projectPanel('Getting started', 'start');
+  if (!current) return;
+  const openWorkspace = next => safe(async () => {
+    closeProject();
+    if (!projectEditor) await switchWorkspace(next);
+  });
+  const guide = mountGettingStarted({
+    host: $('project-detail'),
+    actions: $('project-actions'),
+    onWorkbench: openWorkspace('workbench'),
+    onRepository: safe(openRepository),
+    onPublishing: safe(openPublishing),
+    onLoom: openWorkspace('loom')
+  });
+  current.connectionNode = guide.connectionNode;
+  updateStatus();
+}
 function modified() {
   if (!editor) return;
   editor.dirty = true; $('edit-state').textContent = 'Unsaved'; $('structure-state').hidden = !(editor.kind === 'schema' && $('inspector').hidden);
@@ -144,7 +173,7 @@ function canLeave() {
   if (editor?.dirty && !confirm('Discard the unsaved changes in this inspector? Previously saved drafts will remain.')) return false;
   return true;
 }
-function panel(title, kind, tabs = false) {
+function panel(title, tabs = false) {
   $('inspector').hidden = false; $('structure-state').hidden=true; $('inspector-title').textContent = title; $('record-menu').hidden = true; $('record-menu').open = false; $('record-actions').replaceChildren();
   $('inspector-tabs').hidden = !tabs; $('edit-state').textContent = editor?.dirty ? 'Unsaved' : '';
   $('detail').replaceChildren(); $('inspector-actions').replaceChildren();
@@ -202,7 +231,7 @@ async function selectString(name, {initial = false} = {}) {
   const labels=await referenceMap(structure);
   if(ticket!==request)return;
   editor = null; selected = null; $('inspector').hidden = true;
-  stringName = name; schema = structure; knots = records; context = 'string'; referenceLabels=labels;
+  stringName = name; schema = structure; knots = records; referenceLabels=labels;
   $('new').hidden = false; $('toolbar').hidden = false; $('search').value = '';
   markNav(); renderRecords(); updateStatus();
   if (bench === 'strings') await openStructure({skipGuard:true});
@@ -215,7 +244,7 @@ function updateViewControl() {
 }
 function renderRecords() {
   updateViewControl();
-  if (context !== 'string' || !schema) {
+  if (!schema) {
     const root=$('records');root.replaceChildren();
     if(manifest&&!Object.keys(manifest.strings).length){const empty=el('div',null,'empty');empty.append(el('h3','No strings'),button('New string',newString));root.append(empty);}
     return;
@@ -228,48 +257,27 @@ function renderRecords() {
     const empty = el('div', null, 'empty'); empty.append(el('h3',query ? 'No matches' : 'No knots'));
     root.append(empty); return;
   }
-  // The closed inspector exposes every schema field. The open inspector
-  // uses the configured primary and supporting fields, never truncated.
-  const primary = schema.presentation?.primary || schema.fields[0]?.name || 'id';
-  const configured = schema.presentation?.secondary || [];
-  const columns = [...new Set([primary, ...configured, ...($('inspector').hidden ? schema.fields.map(f=>f.name) : [])])];
-  const labelOf = name => schema.fields.find(f=>f.name===name)?.label || name;
-  if (view === 'table') {
-    const wrap = el('div',null,'table-wrap'), table = el('table',null,'data-table'), thead = el('thead'), header = el('tr');
-    wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',`${manifest.strings[stringName].label || stringName} table`);
-    table.dataset.columns=String(columns.length);table.style.setProperty('--table-columns',String(columns.length));table.setAttribute('aria-label','Knots');
-    for (const name of columns) { const th = el('th',labelOf(name)); th.scope = 'col'; header.append(th); }
-    thead.append(header); table.append(thead); const body = el('tbody');
-    for (const knot of records) {
-      const row = el('tr'); row.classList.toggle('active',selected === knot.id);
-      columns.forEach((name, index) => {
-        const cell=el('td'); cell.dataset.label=labelOf(name); cell.dataset.field=name;
-        if(index===0){const select=button(fieldValue(knot,name),safe(()=>openRecord(knot))); select.setAttribute('aria-label',`Inspect ${fieldValue(knot,name)}`); if(selected===knot.id)select.setAttribute('aria-current','true');cell.append(select);}
-        else cell.textContent=fieldValue(knot,name);
-        row.append(cell);
-      });
-      row.addEventListener('click',event=>{if(!event.target.closest('button')&&!window.getSelection?.()?.toString())safe(()=>openRecord(knot))();});
-      body.append(row);
-    }
-    table.append(body); wrap.append(table); root.append(wrap);
-  } else {
-    // List is an explicit view. Table keeps its columns at every viewport width.
-    const list = el('div',null,'record-list');
-    records.forEach(knot => {
-      const row = button('',safe(() => openRecord(knot)),'record' + (selected === knot.id ? ' active' : ''));
-      row.setAttribute('aria-label',`Inspect ${fieldValue(knot,primary)}`);
-      if (selected === knot.id) row.setAttribute('aria-current','true');
-      const text=el('span',null,'record-content'); text.append(el('strong',fieldValue(knot,primary)));
-      const values=el('span',null,'record-fields');
-      for(const name of columns.slice(1)) { const cell=el('span',null,'record-field'); cell.dataset.field=name; cell.append(el('span',labelOf(name),'record-field-label'),el('span',fieldValue(knot,name))); values.append(cell); }
-      if(columns.length>1)text.append(values);
-      row.append(text); list.append(row);
-    }); root.append(list);
-  }
-
+  root.append(recordView({
+    schema,
+    records,
+    selected,
+    view,
+    fullDetails: $('inspector').hidden,
+    label: manifest.strings[stringName].label || stringName,
+    fieldValue,
+    onOpen: safe(openRecord)
+  }));
 }
+
 function defaults() {
-  return Object.fromEntries(schema.fields.filter(field => field.default !== undefined || ['list','boolean'].includes(field.type)).map(field => [field.name, structuredClone(field.default ?? (field.type === 'list' ? [] : false))]));
+  const values = fieldDefaults(schema);
+  // Untouched list/checkbox controls still have their existing Workbench values.
+  for (const field of schema.fields) {
+    if (['list', 'boolean'].includes(field.type) && values[field.name] == null) {
+      values[field.name] = field.type === 'list' ? [] : false;
+    }
+  }
+  return values;
 }
 function newRecord() { return openRecord(defaults(), true); }
 async function openRecord(record, isNew = false, skipGuard = false) {
@@ -300,7 +308,11 @@ async function renderEditor() {
   const ticket=++renderTicket;
   const isRecord = current.kind === 'record';
   if(!isRecord)renderFieldList(current);
-  panel(isRecord ? current.originalId ? titleOf(current.data) : 'New knot' : current.openField === 'presentation' ? 'Presentation' : current.data.fields[current.openField]?.label || current.data.fields[current.openField]?.name || 'Structure', `${isRecord ? 'Knot' : 'Structure'} / ${manifest.strings[stringName].label}`,true);
+  const title = isRecord
+    ? current.originalId ? titleOf(current.data) : 'New knot'
+    : current.openField === 'presentation' ? 'Presentation'
+      : current.data.fields[current.openField]?.label || current.data.fields[current.openField]?.name || 'Structure';
+  panel(title, true);
   $('form-tab').setAttribute('aria-pressed',String(current.tab === 'form')); $('source-tab').setAttribute('aria-pressed',String(current.tab === 'source'));
   if (current.tab === 'source') {
     const label = el('label','YAML source','field-label'), source = el('textarea',null,'source-editor'); source.id = 'yaml-source'; label.htmlFor = source.id;
@@ -374,45 +386,28 @@ async function saveEditor() {
 }
 async function reloadCollection() {
   await renderNav();
-  if (context === 'string' && stringName && manifest.strings[stringName]) {
+  if (stringName && manifest.strings[stringName]) {
     [schema,knots]=await Promise.all([knott.schema(stringName),knott.get(stringName)]); referenceLabels=await referenceMap(schema); renderRecords();
   }
   updateStatus();
 }
-function formField(label, value, onInput, {type='text',hint,readOnly=false,options} = {}) {
-  const wrapper=el('div',null,'field'), id=`control-${crypto.randomUUID()}`, text=el('label',label); text.htmlFor=id;
-  let input;
-  if (options) { input=el('select'); for (const option of options) { const node=el('option',typeof option==='string'?option:option.label); node.value=typeof option==='string'?option:option.value; input.append(node); } }
-  else if (type==='textarea') { input=el('textarea'); input.rows=3; }
-  else { input=el('input'); input.type=type; }
-  input.id=id; input.value=value ?? ''; input.readOnly=readOnly;
-  input.addEventListener(options?'change':'input',()=>onInput(input.value,input));
-  const head=el('div',null,'field-head');head.append(text);
-  if(hint){const help=helpHint(hint,`Help: ${label}`),description=help.querySelector('p');description.id=`${id}-hint`;input.setAttribute('aria-describedby',description.id);head.append(help);}
-  wrapper.append(head,input);
-  return {wrapper,input};
-}
-function toggle(label, checked, change) { const text=el('label',label,'checkbox-label'), input=el('input'); input.type='checkbox'; input.checked=checked; input.onchange=()=>change(input.checked); text.prepend(input); return text; }
 function renderFieldList(current) {
-  const root=$('records'), query=$('search').value.trim().toLowerCase(); root.replaceChildren();
-  const wrap=el('div',null,'table-wrap'), table=el('table',null,'data-table fields-table'), head=el('thead'), header=el('tr'), body=el('tbody');
-  wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',`${manifest.strings[stringName].label || stringName} fields table`);
-  table.dataset.columns='3';table.style.setProperty('--table-columns','3');table.setAttribute('aria-label','Fields');
-  for(const label of ['Field','Type','Key']){const cell=el('th',label);cell.scope='col';header.append(cell);}
-  head.append(header);table.append(head,body);
-  const pick=async index=>{applySource();current.tab='form';current.openField=index;await renderEditor();if(window.innerWidth<=680)$('inspector-title').focus();};
-  current.data.fields.forEach((field,index)=>{
-    if(!`${field.label || ''} ${field.name} ${field.type}`.toLowerCase().includes(query))return;
-    const label=field.label || field.name, row=el('tr'), name=el('td'), select=button(label,safe(()=>pick(index)));
-    row.classList.toggle('active',current.openField===index);select.setAttribute('aria-label',`Edit ${label}`);
-    if(current.openField===index)select.setAttribute('aria-current','true');
-    name.append(select);row.append(name,el('td',field.type,'field-list-type'),el('td',field.name,'field-list-key'));
-    row.addEventListener('click',event=>{if(!event.target.closest('button')&&!window.getSelection?.()?.toString())safe(()=>pick(index))();});
-    body.append(row);
+  const onOpen = safe(async index => {
+    applySource();
+    current.tab = 'form';
+    current.openField = index;
+    await renderEditor();
+    if (window.innerWidth <= 680) $('inspector-title').focus();
   });
-  if(!body.children.length){const row=el('tr'), cell=el('td',query?'No matching fields':'No fields','empty');cell.colSpan=3;row.append(cell);body.append(row);}
-  wrap.append(table);root.append(wrap);
+  $('records').replaceChildren(fieldsTable({
+    fields: current.data.fields,
+    query: $('search').value.trim().toLowerCase(),
+    label: manifest.strings[stringName].label || stringName,
+    selected: current.openField,
+    onOpen
+  }));
 }
+
 async function addField() {
   if(editor?.kind!=='schema')return;
   applySource();editor.tab='form';
@@ -518,7 +513,7 @@ async function removeCurrentString() {
 }
 function newString() {
   if(!canLeave())return;
-  editor={kind:'new-string',dirty:false}; bench='knots';selected=null;markNav();renderRecords();panel('New string','Strings / Create');
+  editor={kind:'new-string',dirty:false}; bench='knots';selected=null;markNav();renderRecords();panel('New string');
   let label='',key='',keyEdited=false;
   const labelField=formField('String name','',value=>{label=value;if(!keyEdited){key=value.toLowerCase().replace(/[^a-z0-9_-]+/g,'-').replace(/^-|-$/g,'');keyField.input.value=key;}modified();});
   const keyField=formField('String key','',value=>{key=value.trim();keyEdited=true;modified();},{hint:'A short key used in files and the JavaScript API.'});
@@ -531,22 +526,24 @@ function newString() {
     });notify(draftNotice('String created'),'success');
   }),'primary'));labelField.input.focus();
 }
-const systemTheme = matchMedia('(prefers-color-scheme: dark)');
-let themePreference='auto';
-function applyTheme() {
-  const dark=themePreference==='dark'||(themePreference==='auto'&&systemTheme.matches);
-  document.documentElement.dataset.theme=dark?'dark':'light';
-  const button=$('theme-toggle');
-  button.replaceChildren(icon(dark?'moon':'sun'));
-  button.title=button.ariaLabel=dark?'Switch to light':'Switch to dark';
-  const selector=$('appearance-mode');if(selector)selector.value=themePreference;
-}
-function setTheme(value) { themePreference=value;savePreference('knott-theme',value);applyTheme(); }
+const appearancePreferences = createAppearance({ button: $('theme-toggle'), notify });
+
 function appearance() {
-  if(!projectPanel('Appearance','appearance'))return;
-  const mode=formField('Mode',themePreference,setTheme,{options:[{value:'auto',label:'Automatic'},{value:'light',label:'Light'},{value:'dark',label:'Dark'}]});mode.input.id='appearance-mode';mode.wrapper.querySelector('label').htmlFor=mode.input.id;
-  $('project-detail').append(mode.wrapper,formField('Density',document.documentElement.dataset.density || 'comfortable',value=>{document.documentElement.dataset.density=value;savePreference('knott-density',value);},{options:['comfortable','compact']}).wrapper);
-  $('project-actions').append(el('span',null,'grow'),button('Done',()=>closeProject(),'primary'));
+  if (!projectPanel('Appearance', 'appearance')) return;
+  const mode = formField('Mode', appearancePreferences.mode, appearancePreferences.setMode, {
+    options: [
+      { value: 'auto', label: 'Automatic' },
+      { value: 'light', label: 'Light' },
+      { value: 'dark', label: 'Dark' }
+    ]
+  });
+  mode.input.id = 'appearance-mode';
+  mode.wrapper.querySelector('label').htmlFor = mode.input.id;
+  const density = formField('Density', appearancePreferences.density, appearancePreferences.setDensity, {
+    options: ['comfortable', 'compact']
+  });
+  $('project-detail').append(mode.wrapper, density.wrapper);
+  $('project-actions').append(el('span', null, 'grow'), button('Done', () => closeProject(), 'primary'));
 }
 function savePreference(key,value) { try{localStorage.setItem(key,value);}catch{notify('This preference will last for this visit only.');} }
 function rememberPublication(value) {
@@ -869,6 +866,7 @@ $('search').oninput=renderRecords;$('list-view').onclick=()=>{view='list';render
 function closeEditor(){if(uiBusy)return;if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderFieldList(editor);}catch(error){showError(error);}return;}dismiss();}
 $('close').onclick=closeEditor;$('form-tab').onclick=safe(()=>switchEditorTab('form'));$('source-tab').onclick=safe(()=>switchEditorTab('source'));
 $('appearance').onclick=appearance;$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
+$('getting-started').onclick=openGettingStarted;
 $('connection-button').onclick=safe(openRepository);
 $('publishing-settings').onclick=safe(openPublishing);
 $('workbench-view').onclick=safe(()=>switchWorkspace('workbench'));
@@ -877,8 +875,6 @@ $('project-close').onclick=()=>closeProject();
 $('project-dialog').addEventListener('cancel',event=>{event.preventDefault();closeProject();});
 $('new-string').onclick=newString;$('remove-string').onclick=safe(removeCurrentString);
 $('export-string').onclick=safe(async()=>{if(stringName)download(`${stringName}.yaml`,await knott.readFile(manifest.strings[stringName].data),'text/yaml');});
-$('theme-toggle').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
-systemTheme.addEventListener('change',()=>{if(themePreference==='auto')applyTheme();});
 document.addEventListener('click',event=>{document.querySelectorAll('details.menu[open],details.field-help[open]').forEach(menu=>{if(!menu.contains(event.target)||event.target.closest('.menu-popover button,.menu-popover a'))menu.open=false;});});
 document.addEventListener('focusin',event=>{
   if($('workspace').contains(event.target))workspaceFocus.workbench=event.target;
@@ -900,7 +896,6 @@ document.addEventListener('keydown',event=>{
     if(['record','schema'].includes(editor?.kind))return safe(saveEditor)();
   }
 });
-try { const saved=localStorage.getItem('knott-theme');themePreference=['light','dark','auto'].includes(saved)?saved:'auto';document.documentElement.dataset.density=localStorage.getItem('knott-density') || 'comfortable'; }catch{}applyTheme();
 try{repoSettings=repositoryDetails(JSON.parse(localStorage.getItem(repositorySettingsKey) || localStorage.getItem('knott-repository') || '{}'));}catch{}
 const savedConnection=repositorySession.load();if(savedConnection)repoSettings=repositoryDetails(savedConnection);
 try {
@@ -908,11 +903,13 @@ try {
   const prefix=`https://github.com/${encodeURIComponent(repoSettings.owner)}/${encodeURIComponent(repoSettings.repo)}/actions/`;
   if(saved&&/^[a-f0-9]{40,64}$/i.test(saved.sha||'')&&typeof saved.label==='string'&&typeof saved.url==='string'&&saved.url.startsWith(prefix)&&/^[a-z0-9_.-]+\.ya?ml$/i.test(saved.workflow||''))publication=saved;
 }catch{}
-knott.subscribe('*',safe(async()=>{await renderNav();if(context==='string'&&manifest.strings[stringName]){knots=await knott.get(stringName);renderRecords();}updateStatus();}));
+knott.subscribe('*',safe(async()=>{await renderNav();if(manifest.strings[stringName]){knots=await knott.get(stringName);renderRecords();}updateStatus();}));
 try{
   await renderNav();const first=Object.keys(manifest.strings)[0];
   if(first)await selectString(first,{initial:true});else emptyWorkspace();
-  if(new URLSearchParams(globalThis.location?.search || '').get('view')==='loom')await switchWorkspace('loom');
+  const parameters = new URLSearchParams(globalThis.location?.search || '');
+  if (parameters.get('view') === 'loom') await switchWorkspace('loom');
+  if (parameters.get('setup') === '1') openGettingStarted();
 }catch(error){$('heading').textContent='Unable to load';showError(error);}
 
 void reconnectSavedRepository();

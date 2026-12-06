@@ -1,12 +1,16 @@
 {
   "name": "knott",
-  "version": "0.5.0",
+  "version": "0.6.0-rc.2",
+  "description": "A small Git-based CMS for structured data and simple websites.",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
+    "dev": "node knott/dev.mjs",
+    "check": "node knott/check.mjs",
     "publish:site": "node knott/publish.mjs",
     "test": "node --test knott/tests/*.test.js"
   }

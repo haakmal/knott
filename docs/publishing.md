@@ -4,22 +4,21 @@ The browser commits source. GitHub Actions runs Node, generates `dist/` and depl
 
 ## Set up once
 
-1. Add the project and `.github/workflows/knott-publish.yml` to GitHub.
-2. Select **Settings → Pages → Build and deployment → Source → GitHub Actions**.
-3. Connect **Repository** in the workbench to the publishing branch.
-4. In **Publishing**, enable **Publish site**, select the theme/homepage string and enable individual pages. Save.
+For a new fork, follow [Getting started](getting-started.md#fork-and-publish-a-copy) through the first deployment. Keep `.github/workflows/knott-publish.yml`, enable workflows if prompted, choose **GitHub Actions** as the Pages source, and run **Publish Knott** on the configured publishing branch. Then open Workbench at the deployed website's `/knott/` path, including any repository prefix.
 
-A fine-grained token needs **Contents: read and write**; **Actions: read** is optional for status checks. Installing workflow files with a token may also require **Workflows: write**. Ordinary content edits do not modify workflows.
+In Workbench, open **Repository** and connect your repository and publishing branch. A fork uses its own owner and repository name. In **Publishing**, enable **Publish site**, select the theme/homepage String and enable individual pages as needed. Save these settings before publishing them.
+
+A fine-grained token needs access to the chosen repository and **Contents: read and write**; **Actions: read** is optional for status checks. Installing workflow files with a token may also require **Workflows: write**. Ordinary content edits do not modify workflows. Enter the token only in Repository: it must not be stored in project YAML, an HTML embed or a commit.
 
 ### Keep the connection
 
-After connecting, Knott keeps the credential in this tab's session storage and reconnects once when the page reloads. Select **Remember on this device** before choosing **Connect repository** to use persistent browser storage instead. If already connected, change the checkbox and choose **Reconnect** to apply it. Enter the token once after installing 03C.5; earlier versions kept it only in page memory.
+After connecting, Knott keeps the credential in this tab's session storage and reconnects once when the page reloads. Select **Remember on this device** before choosing **Connect repository** to use persistent browser storage instead. If already connected, change the checkbox and choose **Reconnect** to apply it.
 
 The saved connection belongs to this project URL and includes the repository and branch. It is separate from YAML, draft exports and Git commits. Reopening Repository leaves the token field blank; a matching saved credential can be reused. Switching to another repository or branch requires its connection details. **Disconnect** clears this project's saved credential while retaining content drafts. A rejected token is forgotten; a temporary network failure leaves it available for another attempt.
 
 Browser storage can be unavailable or blocked. Knott reports when the connection can last only for the current page; it does not silently opt into persistent storage. Remembering a device does not make its token encrypted or available on another device.
 
-The workflow reads its branch from `knott.yaml` and uses GitHub's configured Pages URL, including project prefixes/custom domains.
+The workflow reads its branch from `knott.yaml` and uses GitHub's configured Pages URL, including project prefixes/custom domains. Its build URL overrides `publishing.siteUrl`; if you set that value for local builds, check it when copying a project or changing domains. The included workflow's `workflow_dispatch` declaration must exist on the default branch for GitHub to offer a manual run.
 
 ## Daily use
 
@@ -68,11 +67,22 @@ Export drafts to disk, or commit and pull first. With Node 24:
 
 ```sh
 node knott/publish.mjs --base-url http://localhost:8000/
-python3 -m http.server 8000 --directory dist
+npm run dev -- --dir dist
 ```
 
-Rebuild after changes. HTML works without JavaScript. Optional flags include `--base-path /project/` and `--out preview`; existing non-Knott output folders are protected.
+Stop any source-preview server using port 8000 before starting this server. Rebuild after changes. Generated content pages work without JavaScript; interactive weaves still require it. Optional publisher flags include `--base-path /project/` and `--out preview`; existing non-Knott output folders are protected. The development server serves files only and does not write browser drafts to disk.
+
+## Common setup problems
+
+| Symptom | Check |
+| --- | --- |
+| No **Run workflow** button | Enable the fork's workflows if prompted, and ensure the workflow file is on the default branch. |
+| Build succeeds but deployment is skipped | Run the branch named by `publishing.branch` and check `publishing.enabled`. |
+| Workbench or assets return 404 | Use the deployed Pages URL, including the repository prefix, then append `knott/`. |
+| Connection is rejected | Check the fork owner/name, branch, token expiry and repository permission. |
+| A local build lacks a browser edit | Export drafts into the source folder, or publish and pull the commit before building. |
+| Git rejects a local push after a CMS edit | Pull and reconcile the CMS commit before pushing; do not force-push over it. |
 
 ## GitHub references
 
-[Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) · [Custom workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) · [Workflow run API](https://docs.github.com/en/rest/actions/workflow-runs) · [Pages visibility](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site)
+[Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) · [Custom workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) · [Manual workflow runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) · [Workflow run API](https://docs.github.com/en/rest/actions/workflow-runs) · [Pages visibility](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site)

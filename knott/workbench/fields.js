@@ -1,4 +1,5 @@
 import { el, helpHint } from './dom.js';
+import { fieldInputValue, fieldInputText, fieldLabel } from '../core/field-values.js';
 let controlSequence = 0;
 const fieldHelp = {
   text: 'Enter a single line of text.', textarea: 'Enter longer plain text. Line breaks are preserved.',
@@ -9,7 +10,7 @@ const fieldHelp = {
   url: 'Enter an https:// link, an email link, or a path within this site.',
   image: 'Enter an https:// image URL or a repository path such as fabric/media/cover.jpg.'
 };
-export const fieldTypes = ['text','textarea','markdown','number','boolean','date','list','select','reference','url','image'];
+export { FIELD_TYPES as fieldTypes } from '../core/field-values.js';
 export async function recordFields(schema, data, knott, onChange) {
   const form = el('form');
   form.addEventListener('submit', e => e.preventDefault());
@@ -27,7 +28,7 @@ export async function recordFields(schema, data, knott, onChange) {
       if (field.required) label.append(el('span', '*', 'required-mark'));
       if (['textarea','markdown','list'].includes(field.type)) {
         input = el('textarea'); input.rows = field.type === 'list' ? 3 : 4;
-        input.value = field.type === 'list' ? (Array.isArray(data[field.name]) ? data[field.name].join('\n') : '') : (data[field.name] ?? '');
+        input.value = fieldInputText(field, data[field.name]);
       } else if (['select','reference'].includes(field.type)) {
         input = el('select'); const empty = el('option','Choose…'); empty.value = ''; input.append(empty);
         let options = [];
@@ -36,14 +37,14 @@ export async function recordFields(schema, data, knott, onChange) {
           const relatedSchema = await knott.schema(field.string);
           options = records.map(k => {
             const value = k[field.display || relatedSchema.presentation?.primary || 'title'];
-            return {value:k.id, label:value == null || value === '' ? k.id : value};
+            return {value:k.id, label:fieldLabel(value, k.id)};
           });
         } else options = (field.options || []).map(x => typeof x === 'object' ? x : {value:x,label:x});
         for (const option of options) { const node = el('option',String(option.label)); node.value = String(option.value); input.append(node); }
-        input.value = data[field.name] ?? '';
+        input.value = fieldInputText(field, data[field.name]);
       } else {
         input = el('input'); input.type = field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text';
-        input.value = data[field.name] ?? '';
+        input.value = fieldInputText(field, data[field.name]);
         if (['url','image'].includes(field.type)) { input.inputMode = 'url'; input.spellcheck = false; }
         if (field.type === 'number') { input.step = field.integer ? '1' : 'any'; if (field.min !== undefined) input.min = field.min; if (field.max !== undefined) input.max = field.max; }
       }
@@ -52,8 +53,7 @@ export async function recordFields(schema, data, knott, onChange) {
     }
     input.id = id; input.name = field.name;
     input.addEventListener('input', () => {
-      const raw = input.value;
-      data[field.name] = field.type === 'boolean' ? input.checked : field.type === 'number' ? (raw === '' ? null : Number(raw)) : field.type === 'list' ? raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean) : raw;
+      data[field.name] = fieldInputValue(field, input);
       onChange(field.name);
     });
     const help = field.description || fieldHelp[field.type];

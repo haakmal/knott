@@ -125,6 +125,62 @@ test('configured homepage string and resolved reference labels stay generic', as
   assert.equal((await loadString(custom)).string, 'plays');
 });
 
+test('reference fields targeting the same String keep their own display choices in lists and details', async () => {
+  const config = { strings: {
+    people: { label: 'People', publish: { enabled: true, path: 'people' } },
+    articles: { label: 'Articles' }
+  } };
+  const schemas = {
+    people: { presentation: { primary: 'name' }, fields: [
+      { name: 'name', type: 'text' }, { name: 'handle', type: 'text' }
+    ] },
+    articles: { presentation: { primary: 'title', secondary: ['author', 'editor'], detail: ['author', 'editor'] }, fields: [
+      { name: 'title', type: 'text' },
+      { name: 'author', type: 'reference', string: 'people', display: 'name' },
+      { name: 'editor', type: 'reference', string: 'people', display: 'handle' }
+    ] }
+  };
+  const records = {
+    people: [{ id: 'ada', name: 'Ada Example', handle: '@ada' }],
+    articles: [{ id: 'post', title: 'Article', author: 'ada', editor: 'ada' }]
+  };
+  const reads = [];
+  const store = { config: async () => config, schema: async name => schemas[name], get: async name => { reads.push(name); return records[name]; } };
+  const model = await loadString(store, 'articles', { basePath: '/project/' });
+  assert.deepEqual(model.rows, [['Article', 'Ada Example', '@ada']]);
+  assert.deepEqual(reads, ['articles', 'people'], 'reference targets are loaded once');
+  assert.equal(model.references.people, model.referenceFields.author, 'legacy map remains available');
+  assert.equal(model.referenceFields.editor.ada.label, '@ada');
+  assert.equal(model.referenceFields.editor.ada.href, '/project/people/ada/');
+  const html = renderKnotDetails(model.schema, model.records[0], model);
+  assert.match(html, /data-field="author"[^]*?>Ada Example<\/a>/);
+  assert.match(html, /data-field="editor"[^]*?>@ada<\/a>/);
+  assert.match(renderCollectionHTML(model, 'table'), /<td>@ada<\/td>/);
+  assert.ok(renderKnots(doc, model, 'table').textContent.includes('@ada'));
+
+  records.people[0].entryOnly = true;
+  const inert = await loadString(store, 'articles');
+  assert.equal(inert.referenceFields.editor.ada.href, null);
+  assert.match(renderKnotDetails(inert.schema, inert.records[0], inert), /@ada/);
+  assert.doesNotMatch(renderKnotDetails(inert.schema, inert.records[0], inert), /href=/);
+});
+
+test('self references retain field-specific labels, zero and false without reloading their String', async () => {
+  const schema = { presentation: { primary: 'title', secondary: ['parent', 'related'] }, fields: [
+    { name: 'title', type: 'text' }, { name: 'count', type: 'number' }, { name: 'active', type: 'boolean' },
+    { name: 'parent', type: 'reference', string: 'notes', display: 'count' },
+    { name: 'related', type: 'reference', string: 'notes', display: 'active' }
+  ] };
+  const records = [{ id: 'one', title: 'One', count: 0, active: false, parent: 'one', related: 'one' }];
+  let reads = 0;
+  const store = { config: async () => ({ strings: { notes: {} } }), schema: async () => schema, get: async () => { reads++; return records; } };
+  const model = await loadString(store, 'notes');
+  assert.deepEqual(model.rows, [['One', '0', 'No']]);
+  assert.equal(reads, 1);
+  assert.equal(model.referenceFields.parent.one.href, null);
+  assert.equal(model.referenceFields.related.one.label, 'No');
+});
+
 test('HTML output treats values and labels as text while retaining URL links', () => {
   const model = { title:'<script>alert(1)</script>', columns:[{label:'<b>Title</b>'}], rows:[['<img src=x onerror=alert(1)>']], links:['/games/azul/'] };
   for (const view of ['list','editorial','table']) {

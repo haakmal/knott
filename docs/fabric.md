@@ -1,4 +1,4 @@
-# Fabric and themes
+# Website themes
 
 Use the supplied renderer, replace it, or read the API directly. Publishing settings select the homepage string and theme:
 
@@ -90,14 +90,16 @@ Markdown supports paragraphs, headings, lists, quotes, emphasis, links and code;
 
 ## Weaves
 
-The [Loom](loom.md) configures Randomisers, Filtered lists and Counters, previews the actual website component and provides **Copy embed**. Conditions and optional knot selections choose the data; a result-label field controls its displayed text. Paste the generated section where it belongs in your HTML. Its `data-knott-weave` value is a stable saved ID. Later configuration changes follow the normal Save and Publish flow; the placed HTML stays the same.
+The [Loom](loom.md) configures Randomisers, Filtered lists, Counters and Input forms, previews the actual website component and provides **Copy embed**. Conditions and optional knot selections choose eligible records; a result-label field controls their displayed text. Input forms select the fields to create or update. Paste the generated section where it belongs in your HTML. Its `data-knott-weave` value is a stable saved ID. Later configuration changes follow the normal Save and Publish flow; the placed HTML stays the same.
+
+Input forms save browser drafts for review in Workbench. They do not collect remote visitors' submissions into your repository. Read-only weaves use published data; publish a saved draft and reload before expecting those results to change. See [Input forms](loom.md#input-forms).
 
 Place the first embed by editing the source HTML and committing it with Git or GitHub's file editor. On the supplied homepage, put the complete generated code before `<!--knott:content-->`, after the heading. The publisher replaces that marked content region; custom HTML outside it is retained. External HTML edits do not appear in Knott's YAML draft review. Copying an embed does not itself alter the page.
 
-Use `./` in Loom's path field for the root homepage, or `../../../` for a file in `fabric/themes/index/`. From 03C.2, the generated embed uses an external `embed.js` loader so both its stylesheet and script follow the publisher's path adjustments. For a knot template, place the embed outside the `{{content}}` token. Replace an older inline embed when placing it in a generated template.
+Use `./` in Loom's path field for the root homepage, or `../../../` for a file in `fabric/themes/index/`. The generated embed uses an external `embed.js` loader so both its stylesheet and script follow the publisher's path adjustments. For a knot template, place the embed outside the `{{content}}` token. Replace an older inline embed when placing it in a generated template.
 
 `fabric/weaves/style.css` provides optional bordered monochrome styles. Override its `.knott-weave-*` classes in the theme. The shared script supplies behavior; ordinary HTML/CSS controls layout. No visual page builder is included.
 
-The simple `fabric/examples/weaves/` page puts the first saved randomiser above its String's list. It reads files without browser drafts. The earlier board-game experiment remains in `fabric/examples/boardgames/`.
+The simple `fabric/examples/weaves/` page puts the first saved randomiser above its String's list. It reads files without browser drafts. `fabric/examples/boardgames/` demonstrates an application using Games and Play history, including local draft logging. Neither example is required by the CMS.
 
 Weave results link to eligible clean pages through the shared route helper. Entry-only records and Strings without pages stay plain labels. In a source-only local preview, page links need a generated build before those routes exist. Older inline-configuration snippets keep their copied rules; replace them with a Loom ID embed if future edits should follow the saved weave.

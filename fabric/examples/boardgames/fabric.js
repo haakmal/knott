@@ -52,7 +52,7 @@ function draftStatus(){
     $('draft-status').textContent=`${state.storageWarning||'Browser storage is unavailable. Drafts last for this visit only.'} Open the workbench to export drafts or commit them before closing the page.`;
     return;
   }
-  $('draft-status').textContent=count?`${count} project ${count===1?'file has':'files have'} local changes. Open the workbench to commit them to Git.`:'Data as material. The fabric is yours.';
+  $('draft-status').textContent=count?`${count} project ${count===1?'file has':'files have'} local changes. Open Workbench to publish them.`:'No pending drafts.';
 }
 async function load(){
   const ticket=++request;

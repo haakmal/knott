@@ -1,12 +1,12 @@
 {
   "name": "knott",
-  "version": "0.5.0",
-  "increment": "03D",
-  "baseVersion": "0.4.9",
+  "version": "0.6.0-rc.2",
+  "increment": "04.1",
+  "baseVersion": "0.6.0-rc.1",
   "date": "2026-12-06",
-  "status": "prototype",
-  "fullArchive": "knott-03D-input-weaves-full.tar",
-  "updateArchive": "knott-03D-input-weaves-update.tar",
+  "status": "release-candidate",
+  "fullArchive": "knott-04.1-test-fixtures-full.tar",
+  "updateArchive": "knott-04.1-test-fixtures-update.tar",
   "changelog": "CHANGELOG.md",
   "updateGuide": "docs/updates.md"
 }

@@ -1,64 +1,80 @@
-# knott.
+<img src="knott/brand/wordmark.svg" width="180" height="100" alt="Description">
 
-A small Git-based CMS with an optional static publisher.
+A small Git-based CMS for data-driven websites.
 
-**Prototype 03D · 0.5.0**
+**Release candidate 04.1 · 0.6.0-rc.2**
 
-Edit YAML in the browser and publish clean HTML URLs. Ordinary HTML, CSS and JavaScript; no framework, database or package installation.
+---
 
-## Start
+\
+Knott emerged from an attempt at making a board game cataloging website. It turned into something modular and more freeing which I decided would be best shared with the world.
 
-From the project folder:
+In this Git-based CMS you can edit YAML records and fields in the browser, use compilings of data in ordinary HTML, CSS and JavaScript, or publish as static pages with clean URLs. Knott's _Workbench_ provides a clean way to edit data and what I call the _Loom_ for configuring reusable components called _Weaves_.
+
+No framework, database or package installation is required.Simply fork and follow the instructions in the `docs/`.
+
+## Ideology
+
+Knott follows a simple ideology of being data-first. All data is considered a _string_, and collections of strings make up a _knot_. These knot's form the _fabric_ of what makes the website on the other end. Knott's workbench lets you put together you strings and knotts, and the dedicated _Loom_ in the workbench lets you bring together your strings and knots into _weaves_, collections of data that make sense or have purpose, all compiled into your web pages.
+
+This ideology is what drives the data-first approach and is what you see throughout the code. It's is all thematic through, so feel free to make it your own.
+
+## Try it locally
+
+Download the full release into an empty folder, or clone your repository. With **Node 24 or later**, run from that folder:
 
 ```sh
-python3 -m http.server 8000
+npm run dev
 ```
 
-Open [the workbench](http://localhost:8000/knott/) or [homepage](http://localhost:8000/). Serve the whole folder rather than opening HTML directly.
+Open the [Workbench](http://localhost:8000/knott/) and choose a record to edit. Don't forget to **Save** as it keeps a draft in your browser. No account or repository connection is needed to try it.
 
-Select a **String**, then choose **Knots** for records or **Fields** for structure. **Presentation** controls the selected string's display. String actions includes creation, export and removal. Removing a string keeps its YAML files; see the workbench guide for references and recovery.
+For a hosted copy, follow [Getting started](docs/getting-started.md) to fork the repository, enable GitHub Pages and connect your Workbench. The project menu's **Getting started** guide can be reopened whenever you need it.
 
-The header switches between **Workbench** and **Loom**. Each keeps its working state, including unfinished forms. Loom creates Randomisers, Filtered lists, Counters and Input forms. Choose a Type and String, configure it, try the preview, then Save and Copy embed. **Selection and labels** optionally limits matching knots and chooses their displayed field. A placed embed follows its saved ID; publishing changes its output without replacing the HTML. See the [Loom guide](docs/loom.md) and [Weave recipes](docs/weave-recipes.md).
+## The basic workflow
 
-An **Input form** adds a knot or updates a chosen knot using fields from its String. **Check input** in the Loom preview validates without saving. **Save draft** on the website saves in the current browser; open Workbench at the same project URL to review and Publish. Forms do not send visitors' submissions to your repository. Existing read-only weaves continue to show published data until publication and reload.
+1. In **Workbench**, choose a **String** (collection). Edit its **Knots** (records), **Fields** or **Presentation**.
+2. **Save** a browser draft. **Publish** reviews selected YAML changes, commits them to GitHub and starts the static-site build.
+3. In **Loom**, choose a Randomiser, Filtered list, Counter or Input form. Configure it, try the preview and save it.
+4. Place its copied embed in your source HTML once. Later changes to that saved weave use the same Save and Publish workflow.
 
-The initial embed is placed in a source HTML file using a local editor or GitHub's file editor, then committed through Git. Knott currently stages managed YAML drafts, not external HTML edits. For the homepage, insert the complete embed before the `knott:content` opening comment; the publisher replaces the contents of that marked region.
+Input forms add or update records in the current browser's drafts. They do not send visitors' submissions to the site owner. The preview checks input without saving it. See [Input forms](docs/loom.md#input-forms).
 
-The root `index.html` controls the homepage. A theme's `index.html` controls collection pages and its theme preview. The embed path is relative to the **source HTML file**: `./` for the root homepage and `../../../` for `fabric/themes/index/index.html`. The external embed loader keeps its imports valid when a template is published at a different URL. Replace older inline embed blocks in templates with newly copied code; see [Loom](docs/loom.md).
+## Project structure
 
-A knot can be **Entry only**: it stays in lists and data without opening a page or modal. Its slug is retained if you enable a page later. Disable Pages for a whole string to use it as a collection of data points.
+| Path         | Purpose                                                  |
+| ------------ | -------------------------------------------------------- |
+| `knott/`     | CMS, data API, bundled dependencies, tests and publisher |
+| `data/`      | Your records and field definitions                       |
+| `fabric/`    | Website themes, styles, scripts, media and weaves        |
+| `docs/`      | Guides and reference                                     |
+| `knott.yaml` | Project settings and collection paths                    |
+| `index.html` | Website homepage                                         |
 
-**Save** keeps a browser draft. **Publish** lets you choose and review pending files, then commits the selected files; GitHub Actions builds and deploys the site. Set up Repository and Publishing in the project menu, and select GitHub Actions as the Pages source once. With publishing disabled, use **Commit**.
-
-Repository connections survive refresh in the same tab. Select **Remember on this device**, then connect or **Reconnect**, to retain the connection after closing the browser. Credentials are stored separately from project files and draft exports. If a file changed in GitHub, review its remote and proposed YAML in the browser, apply a local resolution, then publish. See [Publishing](docs/publishing.md).
-
-Browser drafts do not change files on disk. Export them, or commit and pull, before building locally.
-
-Use an Input form on **Play history** to log a play, or one on **Games** to edit notes and availability. [Weave recipes](docs/weave-recipes.md#record-a-play) gives both configurations. For custom filters, a navigation bar and more specialised interactions, see [Weave patterns](docs/weave-patterns.md). The earlier board-game example demonstrates play history, counts, last-played dates and local draft logging.
-
-**Report an issue** opens the support repository configured in `knott/project.js`. It is separate from the repository connected for editing content. A fork can retain the upstream destination, replace it or hide the link. See [Workbench](docs/workbench.md#issue-destination).
-
-The wordmark, standalone scribbled knot and favicon share one mark. Reusable SVG assets are in `knott/brand/`; see [Brand assets](docs/workbench.md#brand-assets).
-
-## Layout
-
-| Folder | Contents |
-| --- | --- |
-| `knott/` | Workbench, core, dependencies, tests and publisher |
-| `data/` | Records and schemas |
-| `fabric/` | Themes, site code, media and weaves |
-| `docs/` | Guides |
-
-`knott.yaml` connects them; `index.html` is the homepage. Generated `dist/` is ignored by Git. Board games are an example. `fabric/examples/weaves/` demonstrates a saved randomiser above a plain collection list; it reads published files only.
+Themes are ordinary editable files. Generated `dist/` is build output and is ignored by Git. A fork can change any part of the project; keeping site-specific work in `data/` and `fabric/` makes CMS updates easier to review.
 
 ## Guides
 
-[Start](docs/getting-started.md) · [Workbench](docs/workbench.md) · [Loom](docs/loom.md) · [Recipes](docs/weave-recipes.md) · [Publish](docs/publishing.md) · [Themes](docs/fabric.md) · [API](docs/api.md) · [Update](docs/updates.md) · [Decisions](docs/decisions.md) · [Changelog](CHANGELOG.md)
+[Getting started](docs/getting-started.md) · [Workbench](docs/workbench.md) · [Loom](docs/loom.md) · [Weave recipes](docs/weave-recipes.md) · [Publishing](docs/publishing.md) · [Themes](docs/fabric.md) · [Data API](docs/api.md) · [Updates](docs/updates.md)
 
-Use Node 24 for the publisher and tests:
+The [docs index](docs/README.md) explains the terms. [Decisions](docs/decisions.md) describes the deliberately limited scope. Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+
+## Before using your own content
+
+Browser drafts do not change files on disk. Publish and pull, or export drafts, before a local build. Deployed YAML and schemas are public website files, including entry-only records and collections without pages. Repository credentials stay separately in browser storage and are not included in project files or draft exports.
+
+Use a different port for each local checkout, such as `npm run dev -- --port 8123` for a fork. Reusing the same URL also reuses its browser drafts and repository connection; check the destination before publishing. [Getting started](docs/getting-started.md#fork-and-publish-a-copy) explains which changes are included when you fork.
+
+YAML form saves preserve values but normalise formatting and discard comments. HTML and CSS edits use your editor and Git; they are not pending YAML drafts in Workbench.
+
+## Development
 
 ```sh
-node --test knott/tests/*.test.js
+npm run check
 ```
 
-YAML saves normalise formatting and discard comments. Automated checks cover data, rendering, publishing and simulated Git operations; live authenticated deployment and browser rendering remain unverified here. Bundled dependency licences are retained with their files.
+This runs the tests and builds a fixture project. See [Contributing](CONTRIBUTING.md) for the source map and checks, and [Verification](docs/verification.md) for what has been tested. This is a release candidate; real-browser and fork/deployment acceptance checks remain part of release validation.
+
+## Licence
+
+Knott is available under the [MIT licence](LICENSE), copyright © 2026 Dr Haider Ali Akmal. Bundled components retain their own licences; see [Third-party notices](THIRD_PARTY_NOTICES.md).

@@ -1,5 +1,28 @@
 # Changelog
 
+## 04.1 — Isolated publishing fixtures / 0.6.0-rc.2 — 2026-12-06
+
+- Fixed a false publishing-test failure on customised sites. The test previously copied the user's homepage and themes before adding its own weave, then expected exactly one embed's two asset references. An existing embed correctly produced four references and failed that assumption.
+- Added dedicated test page templates and a shared project fixture for publisher tests and `npm run check`. Checks use real application/runtime code with test-owned HTML, schemas, records and saved weaves; they no longer depend on the site's homepage or theme files.
+- Retained the strict single-embed path assertions and added coverage for two distinct saved embeds on the homepage, collection template and individual-page template.
+- Preserved the site's HTML, themes, data, saved weaves and application behaviour. The publisher's release label changes; its publishing logic is unchanged.
+
+Validation and the customised-site reproduction are recorded in `docs/verification.md`. No content migration is required. Apply this patch over release candidate 04.
+
+## 04 — Release candidate / 0.6.0-rc.1 — 2026-12-06
+
+- Added MIT licensing with copyright attributed to Dr Haider Ali Akmal, a contribution guide and a consolidated third-party notice. Included dependencies retain their own licence files.
+- Added an optional **Getting started** panel to the project menu and a direct `knott/?setup=1` link. Its actions reuse Workbench, Repository, Publishing and Loom without clearing unfinished forms or creating drafts.
+- Added a small browser reader for the Markdown guides, with a guide selector, heading links, tables, source links and system light/dark appearance. Documentation now opens this reader; the Markdown remains editable source.
+- Consolidated field types, defaults, labels and input conversion across the core, Workbench and Input forms. Extracted shared form controls, appearance settings, record/table rendering and TAR generation into focused modules, retaining existing API entry points and storage keys.
+- Preserved explicit null defaults in ordinary Workbench fields instead of converting them to false. Field-type exports now share one frozen list in the existing Workbench order; the supported types are unchanged.
+- Corrected reference labels when two fields point to the same String but choose different display fields. Related collections load once, self-references reuse the current collection and labels retain meaningful zero/false values.
+- Added a dependency-free local server (`npm run dev`), a fixture-based verification command (`npm run check`) and a read-only GitHub Actions check workflow. Checks use a temporary project and preserve personal data and existing build output.
+- Reworked onboarding around trying the starter, forking, connecting the correct repository, publishing and theming. Clarified browser drafts, local port isolation and the limits of visitor Input forms. Cleaned current example and brand guidance.
+- Retained collection data, schemas, saved weave configurations, homepage, public themes, approved wordmark and favicons. No content migration, framework, runtime dependency or backend is introduced.
+
+Validation: automated regression tests, project-prefix publication, local serving, documentation links and release-overlay comparison are recorded in `docs/verification.md`. This is a release candidate for the fork and browser acceptance check; a live authenticated deployment is not claimed.
+
 ## 03D — Input weaves / 0.5.0 — 2026-12-06
 
 - Added **Input form** to Loom with **Add knot** and **Update knot** actions, a schema field checklist and an optional fixed update target. Update choices can use the existing conditions and selected knots.

@@ -1,4 +1,47 @@
-# 03D verification
+# Verification
+
+## 04.1 publishing-fixture verification
+
+Reproduced the reported release 04 failure exactly: adding an existing weave to `fabric/themes/index/index.html` makes the old saved-embed test fail with **`4 !== 2`**. The old fixture copied that template, added its own embed and counted both pairs of stylesheet/script references.
+
+The corrected shared fixture uses test-owned page templates and content with real application modules. Targeted publisher checks pass **21/21**. Single- and two-embed cases cover the homepage, collection page and individual record page under a repository URL prefix, retaining exact asset counts, distinct IDs, working paths and unchanged source HTML.
+
+On Node **24.22.3**, `npm run check` passes **284 tests**, none failed or skipped, and builds **eight pages from six knots**. The same command also passes in a separate customised copy with existing embeds in all three page placements, removed public Editorial/Table themes, deliberately invalid personal manifest/data/saved-weave YAML, and an existing output sentinel. The fixture build still succeeds, and all checked website/content/output files retain their exact bytes in both runs.
+
+The update overlay is checked against **04 / 0.6.0-rc.1** and reproduces the full release exactly. All website, theme, content, Workbench, Loom and brand files are unchanged. The publisher differs only in its version label. The new fixtures are under `knott/tests/` and remain excluded from published website output.
+
+This fixes the application's verification setup. A real site build still uses and validates that site's own data and templates; `npm run check` is not a substitute for that build. Browser and live deployment acceptance remain as described below.
+
+## 04 release candidate verification
+
+Tested on Node **24.22.3**. `npm run check` completes with **283 passing tests**, none failed or skipped, followed by an isolated project-prefix build of **eight pages from six knots**. This retains the previous 253 cases and adds 30 focused cases for shared field values, reference rendering, extracted utilities, onboarding, guide rendering, local serving and published documentation.
+
+The existing core, Git reconciliation, Input weave, embed, publisher, Workbench and Loom checks remain in the suite. New reference regressions use two fields pointing to the same collection with different display labels, self-references, zero/false labels and actual generated pages. The field helper tests cover cloned defaults, typed input, missing values and invalid numeric input.
+
+Onboarding checks confirm normal startup remains unchanged, the guide reopens without writing drafts, existing record and weave input survives, repository and publishing actions reuse their existing dialogs, project-editor guards apply, tokens do not appear in the guide, and explicit `?setup=1` links work. The form and appearance extractions retain existing controls, storage keys and theme behaviour. The public TAR helper remains available through its previous import.
+
+The documentation reader's seven tests cover its fixed guide map, project prefixes, source-relative links, headings, tables, literal code, escaped raw HTML, rejected unsafe links and load failures. A fresh temporary publication includes and renders all **18 guides**. Its local links, internal headings, reader assets and module dependencies resolve under a renamed repository prefix. The reader intentionally supports the existing small Markdown renderer with added tables and heading anchors; it is not a complete CommonMark implementation.
+
+The local server's five tests cover files and folder indexes, JavaScript MIME types, HEAD requests, redirects, missing pages, read-only methods, path boundaries, hidden files, symlinks, local host checks and command options. It binds to loopback and only serves files; it does not implement saving or publishing.
+
+`npm run check` leaves all **138 checked source/output files** byte-unchanged. A separate isolated run with deliberately invalid personal collection YAML and an existing `dist/` sentinel also preserves both: the verification build uses its own fixture data. The new workflow has read-only repository permissions; the existing deployment workflow is unchanged. No live workflow run is claimed here.
+
+The update is compared with the delivered **03D / 0.5.0** source. Applying it to that baseline reproduces the full release byte for byte. Collection data, schemas, manifest, saved weave configurations, homepage, public themes and media remain unchanged. All seven brand asset/CSS files, the Workbench wordmark markup and its asset references are unchanged. There are no file deletions, content migrations or new runtime dependencies.
+
+A final smoke check from a temporary copy of the packaged source resolves **27 JavaScript modules** from Workbench, the guide reader, the website and the embed loader. All **61 local HTTP checks** pass, covering source setup/docs, generated clean pages, Workbench, guides and modules. JavaScript responses have the expected MIME type; temporary servers and build copies are removed afterward.
+
+### Browser and fork acceptance
+
+These results cover automated core/DOM/controller checks, source review, local HTTP serving and real publisher builds. Full browser layout, native focus/keyboard behaviour and live authenticated GitHub deployment remain unverified in this environment. Before treating this candidate as the public release, use a fresh fork to check:
+
+1. First deployment and Workbench at the fork's own project URL; Getting started and all guide links open.
+2. A record edit survives Save and reload, publishes to the fork, and appears on its clean page URL after deployment.
+3. Loom preview, saved embed updates and an Input form draft work together in the same browser/project URL.
+4. Workbench and Loom remain comfortable at narrow widths, with keyboard navigation and both colour modes; the approved wordmark stays on its text baseline.
+
+Use a distinct local port when comparing the original and fork. The [setup guide](getting-started.md) explains the full sequence and the difference between browser drafts, committed source and published pages. [Updates](updates.md) covers installation and rollback.
+
+## 03D verification
 
 Tested on Node **24.22.3**. The complete suite has **253 passing tests**, none skipped. The 28 added cases cover core expected-field guards, Input form rendering and writes, Loom configuration, and the actual external embed loader.
 

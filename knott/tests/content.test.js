@@ -72,3 +72,22 @@ test('HTML escaping keeps quotes and brackets inert in all contexts', () => {
   assert.doesNotMatch(html, /<b>|<img/);
   assert.match(html,/&lt;img/);
 });
+
+test('detail reference fields override per-String maps while older caller maps remain supported', () => {
+  const structure = { fields: [
+    { name: 'title', type: 'text' },
+    { name: 'author', type: 'reference', string: 'people' },
+    { name: 'editor', type: 'reference', string: 'people' }
+  ] };
+  const record = { title: 'Article', author: 'ada', editor: 'ada' };
+  const references = { people: { ada: { label: 'Ada', href: '/people/ada/' } } };
+  const legacy = renderKnotDetails(structure, record, { references });
+  assert.equal((legacy.match(/>Ada<\/a>/g) || []).length, 2);
+  const perField = renderKnotDetails(structure, record, {
+    references, referenceFields: { editor: { ada: { label: '@ada', href: null } } }
+  });
+  assert.match(perField, /data-field="author"[^]*?>Ada<\/a>/);
+  assert.match(perField, /data-field="editor"><dt>editor<\/dt><dd>@ada<\/dd>/);
+  const missing = renderKnotDetails(structure, record, { references, referenceFields: { editor: {} } });
+  assert.match(missing, /data-field="editor"><dt>editor<\/dt><dd>ada<\/dd>/);
+});

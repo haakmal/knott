@@ -1,8 +1,9 @@
-// Knott 0.2. Ordinary arrays, readable YAML, explicit drafts and commits.
+// Ordinary arrays, readable YAML, explicit drafts and commits.
 import { parse, stringify, validateData } from './yaml.js';
 import { assertSchema, assertRecords, isObject, validKey } from './validation.js';
 import { isEntryOnly, knotSlug, slugify, stringPath } from './routes.js';
 import { relocatePath, relocateManifest, sameData } from './layout.js';
+import { fieldDefaults } from './field-values.js';
 
 const copy = value => structuredClone(value);
 const newId = () => globalThis.crypto?.randomUUID?.() || `knot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -234,9 +235,8 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
   async function add(name, data) {
     return locked(async () => {
       if (!isObject(data)) throw new Error('A knot must be an object.');
-      const structure = await schema(name), defaults = {};
-      for (const field of structure.fields) if (Object.hasOwn(field, 'default')) defaults[field.name] = copy(field.default);
-      const record = { ...defaults, ...copy(data), id: data.id || newId() }, existing = await get(name);
+      const structure = await schema(name);
+      const record = { ...fieldDefaults(structure), ...copy(data), id: data.id || newId() }, existing = await get(name);
       if ((await definition(name)).publish?.enabled && !isEntryOnly(record) && !record.slug) {
         const candidate = slugify(record[structure.presentation?.primary || structure.fields[0]?.name] || record.id) || slugify(record.id);
         const occupied = new Set(existing.filter(item => !isEntryOnly(item)).map(knotSlug));

@@ -1,5 +1,79 @@
 # Updates
 
+## 04 → 04.1: Isolated publishing fixtures
+
+Version **0.6.0-rc.2** fixes the `saved embeds ... asset paths` test failure where a customised page gives `4 !== 2`. The old fixture read the site's HTML, so an existing embed was counted alongside the test's own embed. The corrected tests use their own pages and exercise both one and two saved embeds.
+
+Apply the update TAR over **04 / 0.6.0-rc.1**. Keep existing embeds where they are; no HTML, data or theme repair is needed for this assertion failure. Save browser work, commit any local changes and pull remote commits before extracting into the project root:
+
+If the earlier 04 update is still uncommitted because its test failed, apply this patch on top and commit both updates together after the checks pass. Skip the pull until those local changes are safely committed; keep unrelated edits separate.
+
+```bash
+git status --short
+git pull --ff-only
+tar -xf ~/Downloads/knott-04.1-test-fixtures-update.tar
+git status --short
+git diff --stat
+npm run check
+```
+
+Skip pull/push if no remote is configured. Review the changes, including the new test fixture files, before staging:
+
+```bash
+git add -A
+git diff --cached --stat
+git commit -m "Isolate Knott publishing tests from site customisations (04.1)"
+git push
+```
+
+The update changes test setup, the check command, release labels and documentation. It does not replace the homepage, public themes, media, collection data, schemas, manifest or saved weave configurations. The full TAR is for a new, empty folder.
+
+`npm run check` checks application code against a known fixture. Use `npm run publish:site -- --base-url http://localhost:8000/` after putting edits on disk to validate your actual site. The latter builds your own templates and data into `dist/`.
+
+Rollback by reverting this update's commit. Drafts and source data require no conversion; the old false test failure may return when existing embeds are present.
+
+## 03D → 04: Release candidate
+
+Version **0.6.0-rc.1** prepares Knott for public use with MIT licensing, a short Getting started panel, readable browser guides, shared field/UI modules and one-command local development and verification. Existing content and saved weave formats do not change.
+
+For code extensions: existing import paths and exported names remain available. The field-type exports now share a frozen list in Workbench display order; copy it before sorting or modifying it for your own UI. Supported field types are unchanged. Explicit null defaults in ordinary fields now remain null instead of becoming false.
+
+Apply the **update** TAR over **03D / 0.5.0**. Use the full TAR only for a new, empty folder. Save unfinished browser forms and export pending drafts as a backup; retain those drafts in the browser. Commit local source edits, then pull any commits made through Workbench before extracting. Start with a clean Git working tree and review customisations to the system files being replaced.
+
+From the project root, with Node 24 or newer:
+
+```bash
+git status --short
+git pull --ff-only
+tar -xf ~/Downloads/knott-04-release-candidate-update.tar
+git status --short
+git diff --stat
+npm run check
+```
+
+Skip pull/push if no remote is configured. The update contains application code, tests, guides, release metadata, licence files and the new check workflow. It does not replace `knott.yaml`, collection data or schemas, saved weave configurations, your homepage, public themes or media. The approved wordmark and favicon assets are also unchanged.
+
+Try the local Workbench and its **Getting started** menu action:
+
+```bash
+npm run dev
+```
+
+Open `http://localhost:8000/knott/?setup=1`. Browser saves remain drafts; this static server does not write them to disk. Documentation now opens a readable guide at `/docs/`. If this checkout must stay separate from another local Knott project, use a different port, for example `npm run dev -- --port 8123`.
+
+After reviewing the complete change, including new files:
+
+```bash
+git add -A
+git diff --cached --stat
+git commit -m "Prepare Knott release candidate 04"
+git push
+```
+
+Only use `git add -A` after checking that the working tree contains the intended update. After deployment, reload Workbench and the guides. Try an edit, a Loom preview and a save/publish cycle on the fork as described in [Getting started](getting-started.md). The check workflow validates code on pushes and pull requests; the existing publishing workflow still handles deployment separately.
+
+Rollback: revert the update commit and push. Browser drafts, YAML, stable IDs, existing embed code and Input forms need no conversion. New onboarding URLs and `npm run dev`/`npm run check` belong to this release; use the previous setup commands after reverting. Later content commits are independent of the code rollback.
+
 ## 03C.9 → 03D: Input weaves
 
 Version **0.5.0** adds Input forms to Loom. Forms create or update browser drafts using existing String fields. They do not send visitors' submissions to the site owner. Workbench still reviews and publishes the drafts.

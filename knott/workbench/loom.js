@@ -1,5 +1,6 @@
 import { stringify } from '../core/yaml.js';
 import { el, button, icon, helpHint } from './dom.js';
+import { labelledField } from './forms.js';
 import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed } from '../../fabric/weaves/runtime.js';
 
 const copy = value => structuredClone(value);
@@ -15,21 +16,12 @@ function option(value, label) {
   return node;
 }
 function field(label, control, hint) {
-  const root = el('div', null, 'loom-field');
-  const head = el('div', null, 'field-head loom-field-head');
-  const labelNode = el('label', label);
   control.id ||= `loom-control-${++controlSequence}`;
-  labelNode.htmlFor = control.id;
-  head.append(labelNode);
-  if (hint) {
-    const help = helpHint(hint, `Help: ${label}`);
-    const text = help.querySelector('p');
-    text.id = `${control.id}-help`;
-    control.setAttribute('aria-describedby', text.id);
-    head.append(help);
-  }
-  root.append(head, control);
-  return root;
+  return labelledField(label, control, {
+    hint,
+    className: 'loom-field',
+    headClassName: 'field-head loom-field-head'
+  });
 }
 function allowedOperators(type) {
   if (['boolean', 'select', 'reference'].includes(type)) return ['eq', 'neq', 'empty', 'filled'];

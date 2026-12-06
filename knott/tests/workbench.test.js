@@ -76,6 +76,8 @@ Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{getI
 const projectBase=new URL('../../',import.meta.url), fixtureBase=new URL('./fixtures/project/',import.meta.url);
 globalThis.fetch=async url=>{try{const path=new URL(url).href.slice(projectBase.href.length);const content=await readFile(new URL(path,fixtureBase),'utf8');return {ok:true,status:200,text:async()=>content};}catch{return {ok:false,status:404,text:async()=>''};}};
 const reconnectMode=process.env.KNOTT_TEST_RECONNECT_UI;
+const setupQuery=process.env.KNOTT_TEST_SETUP_UI;
+if(setupQuery)globalThis.location={search:setupQuery};
 let releaseConnection,bootRequests=0;
 if(reconnectMode){
   const {createRepositorySession}=await import('../core/repository-session.js');
@@ -94,6 +96,19 @@ if(reconnectMode){
 const nativeTimeout=globalThis.setTimeout;globalThis.setTimeout=(fn,ms,...args)=>{const timer=nativeTimeout(fn,ms,...args);if(ms>=5000)timer.unref();return timer;};
 await import('../workbench/workbench.js');
 const {knott}=await import('../core/knott.js');
+if(setupQuery){
+  assert.equal($('project-dialog').open,true);
+  assert.equal($('project-title').textContent,'Getting started');
+  assert.deepEqual(knott.changes(),[]);
+  assert.equal($('strings').value,'games');
+  if(setupQuery.includes('view=loom'))assert.equal($('loom-workspace').hidden,false);
+  await $('project-close').fire('click');
+  assert.equal($('project-dialog').open,false);
+  await $('getting-started').fire('click');
+  assert.equal($('project-dialog').open,true);
+  assert.deepEqual(knott.changes(),[]);
+  process.exit(0);
+}
 if(reconnectMode){
   const settle=async()=>{for(let index=0;index<12;index++)await new Promise(resolve=>setImmediate(resolve));};
   const press=async text=>{const action=$('project-actions').querySelectorAll('button').find(node=>node.textContent===text);assert.ok(action);await action.fire('click');};
@@ -131,7 +146,76 @@ const setEntryOnly=async value=>{const input=entryOnlyControl();assert.ok(input,
 const mode=async value=>{await $(value==='strings'?'bench-fields':'bench-knots').fire('click');};
 const assertView=value=>{const label=value==='table'?'Table':'List';assert.equal($('view-label').textContent,label);assert.equal($('view-icon').dataset.icon,value);assert.equal($('view-options').attributes['aria-label'],`View options: ${label}`);assert.equal($('view-options').title,`View options: ${label}`);assert.equal($(`${value}-view`).attributes['aria-pressed'],'true');};
 const assertTheme=value=>{assert.equal(document.documentElement.dataset.theme,value);assert.equal($('theme-toggle').querySelector('span').dataset.icon,value==='dark'?'moon':'sun');assert.equal($('theme-toggle').ariaLabel,value==='dark'?'Switch to light':'Switch to dark');};
-await test('workspace starts with a string and no forced editor; automatic mode follows system',()=>{assert.equal($('strings').value,'games');assert.equal($('inspector').hidden,true);assertTheme('dark');assert.equal($('commit').hidden,true);assertView('table');theme.change(false);assertTheme('light');});
+await test('workspace starts with a string and no forced editor; automatic mode follows system',()=>{assert.equal($('strings').value,'games');assert.equal($('inspector').hidden,true);assert.equal($('project-dialog').open,false);assertTheme('dark');assert.equal($('commit').hidden,true);assertView('table');theme.change(false);assertTheme('light');});
+
+await test('Getting started opens on request, links readable guides and stages no changes',async()=>{
+  const before=knott.changes();
+  await $('getting-started').fire('click');
+  assert.equal($('project-dialog').open,true);
+  assert.equal($('project-title').textContent,'Getting started');
+  assert.deepEqual($('project-detail').querySelectorAll('h3').map(node=>node.textContent),[
+    'Explore data','Connect your repository','Publish your website','Make a weave'
+  ]);
+  assert.match($('project-detail').textContent,/Repository: local drafts/);
+  assert.match($('project-detail').textContent,/Save keeps a draft in this browser/);
+  assert.ok($('project-detail').querySelectorAll('summary').some(node=>node.getAttribute('aria-label')==='Help: Published files'));
+  const guide=$('project-actions').querySelector('a');
+  assert.equal(guide.href,'../docs/?guide=getting-started');assert.equal(guide.target,'_blank');assert.equal(guide.rel,'noopener');
+  assert.match(page,/<a id="documentation" href="\.\.\/docs\/"/);
+  assert.ok($('getting-started').querySelector('span').className.includes('icon'));
+  await $('project-close').fire('click');assert.equal($('project-dialog').open,false);
+  await $('getting-started').fire('click');assert.equal($('project-title').textContent,'Getting started');
+  await click($('project-actions'),'Open Workbench');
+  assert.equal($('project-dialog').open,false);assert.equal($('workspace').hidden,false);
+  assert.deepEqual(knott.changes(),before);
+});
+
+await test('Getting started routes between workspaces without losing unfinished record or weave input',async()=>{
+  const before=knott.changes();
+  await record('Azul');await edit('notes','Keep my unfinished onboarding note');
+  const note=$('detail').querySelectorAll('textarea').find(node=>node.name==='notes');
+  await $('getting-started').fire('click');await click($('project-detail'),'Open data');
+  assert.equal($('detail').querySelectorAll('textarea').find(node=>node.name==='notes'),note);
+  assert.equal(note.value,'Keep my unfinished onboarding note');assert.equal($('edit-state').textContent,'Unsaved');
+  await $('getting-started').fire('click');await click($('project-detail'),'Open Loom');
+  assert.equal($('project-dialog').open,false);assert.equal($('loom-workspace').hidden,false);
+  const name=$('loom-workspace').querySelectorAll('input').find(node=>node.name==='name');
+  name.value='Keep my unfinished onboarding weave';await name.fire('input');
+  await $('getting-started').fire('click');await click($('project-actions'),'Open Workbench');
+  assert.equal($('workspace').hidden,false);assert.equal(note.value,'Keep my unfinished onboarding note');
+  await $('getting-started').fire('click');await click($('project-detail'),'Open Loom');
+  assert.equal($('loom-workspace').querySelectorAll('input').find(node=>node.name==='name'),name);
+  assert.equal(name.value,'Keep my unfinished onboarding weave');assert.deepEqual(knott.changes(),before);
+  await click($('loom-workspace'),'Discard');
+  await $('workbench-view').fire('click');await $('close').fire('click');
+  assert.deepEqual(knott.changes(),before);
+});
+
+await test('Getting started reuses repository and publishing dialogs and respects project draft guards',async()=>{
+  const before=knott.changes();
+  await $('getting-started').fire('click');await click($('project-detail'),'Repository');
+  assert.equal($('project-title').textContent,'Repository');
+  assert.equal($('project-detail').querySelectorAll('input').find(node=>node.name==='repository-token').value,'');
+  await $('getting-started').fire('click');await click($('project-detail'),'Publishing');
+  assert.equal($('project-title').textContent,'Publishing');
+  await edit('publishing-branch','unfinished-setup-branch');
+  confirmAnswer=false;await $('getting-started').fire('click');
+  assert.equal($('project-title').textContent,'Publishing');
+  assert.equal($('project-detail').querySelectorAll('input').find(node=>node.name==='publishing-branch').value,'unfinished-setup-branch');
+  confirmAnswer=true;await $('getting-started').fire('click');
+  assert.equal($('project-title').textContent,'Getting started');
+  assert.deepEqual(knott.changes(),before);
+  await $('project-close').fire('click');
+});
+
+await test('an explicit setup URL opens the guide after the requested workspace loads',()=>{
+  for(const query of ['?setup=1','?view=loom&setup=1']){
+    const result=spawnSync(process.execPath,[new URL(import.meta.url).pathname],{
+      encoding:'utf8',env:{...process.env,KNOTT_TEST_SETUP_UI:query},timeout:15000
+    });
+    assert.equal(result.status,0,`${query}: ${result.stderr || result.stdout}`);
+  }
+});
 await test('strings are labelled collections; Knots, Fields and Presentation act within their context',async()=>{
   assert.equal($('bench'),null);
   assert.deepEqual($('strings').children.filter(option=>option.value).map(option=>option.textContent),['Games','Play history']);
@@ -421,6 +505,9 @@ await test('connection indicator tracks successful connection, invalid credentia
     await connect();assert.equal($('connection-button').dataset.connected,'true');assert.equal($('connection-label').textContent,'Connected');assert.equal($('toast').dataset.kind,'success');
     assert.equal($('report-issue').href,issueDestination);
     assert.match($('connection-status').textContent,/owner\/knott/);assert.equal($('status').textContent,'');
+    await $('getting-started').fire('click');
+    assert.match($('project-detail').textContent,/Repository: owner\/knott · main/);
+    assert.ok(!$('project-detail').textContent.includes('fresh-session-token'));
     denied=true;await $('commit').fire('click');await click($('project-actions'),'Publish to GitHub');
     assert.equal($('connection-button').dataset.connected,'false');assert.equal($('connection-label').textContent,'Local');
     assert.equal($('toast').dataset.kind,'error');assert.match($('toast-message').textContent,/did not accept this token/);assert.equal($('status').textContent,'');

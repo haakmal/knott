@@ -1,9 +1,9 @@
 /** Schema-driven forms. Writes are explicit browser drafts, never Git requests. */
 import { assertField, assertRecords, assertSchema } from '../../knott/core/validation.js';
 import { sameData } from '../../knott/core/layout.js';
+import { fieldDefaults, fieldInputValue, fieldInputText, fieldLabel, hasFieldValue as present } from '../../knott/core/field-values.js';
 
 const copy = value => structuredClone(value);
-const present = value => value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && !value.length);
 const modeFor = config => config.mode || 'create';
 let sequence = 0;
 
@@ -26,19 +26,6 @@ export function validateInputWeave(config, schema) {
     }
   }
   return config;
-}
-
-function defaultsFor(schema) {
-  return Object.fromEntries(schema.fields.filter(field => Object.hasOwn(field, 'default')).map(field => [field.name, copy(field.default)]));
-}
-function labelValue(value, fallback) {
-  return !present(value) ? fallback : Array.isArray(value) ? value.join(', ') : String(value);
-}
-function valueFrom(field, node) {
-  if (field.type === 'boolean') return node.checked;
-  if (field.type === 'number') return node.validity?.badInput ? NaN : node.value === '' ? null : Number(node.value);
-  if (field.type === 'list') return node.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-  return node.value;
 }
 
 /** The caller owns the root; cleanup removes listeners without clearing a newer mount. */
@@ -114,7 +101,7 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
   }
   async function referenceChoices(field) {
     const [records, structure] = await Promise.all([client.get(field.string), client.schema(field.string)]);
-    return records.map(record => ({value: record.id, label: labelValue(record[field.display || structure.presentation?.primary || 'title'], record.id)}));
+    return records.map(record => ({value: record.id, label: fieldLabel(record[field.display || structure.presentation?.primary || 'title'], record.id)}));
   }
   function showChoicesAction() {
     refreshChoices.hidden = !schema || (!schema.fields.some(field => field.type === 'reference' && (!config.fields || config.fields.includes(field.name))) && !(modeFor(config) === 'update' && !config.targetId));
@@ -136,7 +123,7 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
       let node;
       if (['textarea', 'markdown', 'list'].includes(field.type)) {
         node = make('textarea'); node.rows = field.type === 'list' ? 3 : 4;
-        node.value = field.type === 'list' ? (Array.isArray(data[field.name]) ? data[field.name].join('\n') : '') : (data[field.name] ?? '');
+        node.value = fieldInputText(field, data[field.name]);
       } else if (['select', 'reference'].includes(field.type)) {
         node = make('select');
         const options = field.type === 'reference' ? referenceOptions.get(field.name) : field.options.map(value => ({value, label: value}));
@@ -144,7 +131,7 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
       } else {
         node = make('input'); node.type = field.type === 'boolean' ? 'checkbox' : field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text';
         if (field.type === 'boolean') node.checked = data[field.name] === true;
-        else node.value = data[field.name] ?? '';
+        else node.value = fieldInputText(field, data[field.name]);
         if (['url', 'image'].includes(field.type)) { node.inputMode = 'url'; node.spellcheck = false; }
         if (field.type === 'number') { node.step = field.integer ? '1' : 'any'; if (field.min !== undefined) node.min = field.min; if (field.max !== undefined) node.max = field.max; }
       }
@@ -179,7 +166,7 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
         const matches = select(records, config), record = matches.find(item => item.id === id);
         if (!record) throw new Error(id ? 'This entry is no longer available to this form. Choose another entry or review its conditions.' : 'Choose an entry to edit.');
         nextBaseline = copy(record);
-      } else nextBaseline = defaultsFor(schema);
+      } else nextBaseline = fieldDefaults(schema);
       await renderFields(nextBaseline, ticket);
       if (!current() || ticket !== loadTicket) return;
       baseline = nextBaseline; activeId = modeFor(config) === 'update' ? id : '';
@@ -206,7 +193,7 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
       const nextSchema = await client.schema(config.source); validate(config, nextSchema);
       const values = {}, expected = {};
       for (const [name, {field, node}] of controls) {
-        const value = valueFrom(field, node);
+        const value = fieldInputValue(field, node);
         if (modeFor(config) === 'create' || (touched.has(name) && !sameData(value, baseline[name]))) {
           values[name] = value; expected[name] = copy(baseline[name]);
         }
@@ -223,7 +210,7 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
         candidate = {...latest, ...values};
       } else {
         let id = 'input-preview'; while (records.some(record => record.id === id)) id += '-new';
-        candidate = {...defaultsFor(nextSchema), ...values, id};
+        candidate = {...fieldDefaults(nextSchema), ...values, id};
       }
       const checked = modeFor(config) === 'create' ? [...records, candidate] : records.map(record => record.id === activeId ? candidate : record);
       await assertRecords(checked, nextSchema, name => client.get(name));
@@ -251,7 +238,7 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
             if (['select', 'reference'].includes(field.type) && present(record[name]) && ![...node.querySelectorAll('option')].some(option => option.value === record[name])) {
               const currentOption = make('option', `${record[name]} — current`); currentOption.value = record[name]; node.append(currentOption);
             }
-            node.value = field.type === 'list' ? (Array.isArray(record[name]) ? record[name].join('\n') : '') : (record[name] ?? '');
+            node.value = fieldInputText(field, record[name]);
           }
         }
         status.textContent = 'Draft saved in this browser. Publish from Workbench.';
@@ -274,7 +261,7 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
       if (selector) {
         const [records, structure] = await Promise.all([client.get(config.source), client.schema(config.source)]);
         const display = config.display || structure.presentation?.primary || structure.fields?.[0]?.name || 'id';
-        choices.push({node: selector, options: select(records, config).map(record => ({value: record.id, label: labelValue(record[display], record.id)})), target: true});
+        choices.push({node: selector, options: select(records, config).map(record => ({value: record.id, label: fieldLabel(record[display], record.id)})), target: true});
       }
       if (!current()) return;
       for (const {node, options, target} of choices) fillChoices(node, options, node.value, target ? {emptyLabel: 'Choose an entry…', missingLabel: 'unavailable'} : {});
@@ -302,7 +289,7 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
       else {
         const label = make('label', 'Entry'); const selector = make('select'); selector.id = `knott-input-${++sequence}`; selector.name = 'knott-entry'; label.htmlFor = selector.id;
         const display = config.display || schema.presentation?.primary || schema.fields?.[0]?.name || 'id';
-        fillChoices(selector, records.map(record => ({value: record.id, label: labelValue(record[display], record.id)})), '', {emptyLabel: records.length ? 'Choose an entry…' : 'No matching entries'});
+        fillChoices(selector, records.map(record => ({value: record.id, label: fieldLabel(record[display], record.id)})), '', {emptyLabel: records.length ? 'Choose an entry…' : 'No matching entries'});
         targetArea.append(label, selector);
         listen(selector, 'change', async () => {
           if (busy) { selector.value = activeId; return; }

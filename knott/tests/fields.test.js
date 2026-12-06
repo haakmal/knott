@@ -151,3 +151,17 @@ test('reference choices keep zero and false labels and store IDs when selected',
     assert.deepEqual(changes, ['related']);
   }
 });
+
+test('an incomplete native number remains invalid instead of becoming an empty saved value', async t => {
+  installDocument(t);
+  const data = { count: 3 };
+  const form = await recordFields({ fields: [{ name: 'count', type: 'number' }] }, data, noReferences, () => {});
+  const input = form.querySelector('input');
+  // Browsers expose some incomplete number input as an empty value with badInput.
+  input.value = ''; input.validity = { badInput: true };
+  await input.fire('input');
+  assert.ok(Number.isNaN(data.count));
+  input.validity.badInput = false;
+  await input.fire('input');
+  assert.equal(data.count, null);
+});

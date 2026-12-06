@@ -1,11 +1,11 @@
 import { validateData } from './yaml.js';
 import { resolveContentURL } from './content.js';
 import { isEntryOnly } from './routes.js';
+import { FIELD_TYPES, hasFieldValue as present } from './field-values.js';
 
-export const FIELD_TYPES = Object.freeze(['text', 'textarea', 'markdown', 'url', 'image', 'number', 'boolean', 'date', 'list', 'select', 'reference']);
+export { FIELD_TYPES } from './field-values.js';
 export const isObject = value => value !== null && !Array.isArray(value) && typeof value === 'object';
 export const validKey = value => typeof value === 'string' && /^[a-z][a-z0-9_-]*$/.test(value) && !['__proto__', 'prototype', 'constructor', 'id'].includes(value);
-const present = value => value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && value.length === 0);
 
 export function assertSchema(schema) {
   validateData(schema);

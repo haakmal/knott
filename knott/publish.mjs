@@ -8,7 +8,7 @@ import { assertRecords, isObject, validKey } from './core/validation.js';
 import { normalizeBasePath, knotSlug, stringPath, isEntryOnly } from './core/routes.js';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
-const VERSION = '0.5.0';
+const VERSION = '0.6.0-rc.2';
 const OUTPUT_MARKER = '.knott-output.json';
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
@@ -198,7 +198,9 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
     const { renderKnotDetails, resolveContentURL } = await import('./core/content.js');
     const outputs = new Map(), generated = new Map(), urls = [];
     for (const directory of ['knott', 'fabric', 'docs']) await collectFiles(root, directory, files);
-    for (const optional of ['README.md']) if (await exists(path.join(root, optional))) files.add(optional);
+    for (const optional of ['README.md', 'CONTRIBUTING.md', 'THIRD_PARTY_NOTICES.md', 'CHANGELOG.md', 'LICENSE']) {
+      if (await exists(path.join(root, optional))) files.add(optional);
+    }
     for (const file of files) { await sourceFile(root, file); reserve(outputs, file, 'source'); }
     const canonical = relative => location.canonicalBase ? new URL(relative, location.canonicalBase).href : null;
     function addPage(relative, html) {
@@ -232,7 +234,9 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
         if (isEntryOnly(record)) continue;
         const slug = knotSlug(record), recordPath = `${relative}${slug}/`;
         const title = model.rows[index]?.[0] ?? record.id;
-        const content = renderKnotDetails(schemas[name], record, { basePath, references: model.references });
+        const content = renderKnotDetails(schemas[name], record, {
+          basePath, references: model.references, referenceFields: model.referenceFields
+        });
         addPage(`${recordPath}index.html`, renderTemplate(knotTemplate, values(title, content, recordPath, model.title, `${basePath}${relative}`, record), { templatePath: `${themePath}/knot.html`, basePath, requireContent: true }));
         knotCount += 1;
       }
@@ -283,7 +287,7 @@ async function main(argv) {
   }
   const result = await publish(options);
   console.log(`Built ${result.pages} pages (${result.knots} knots) in ${result.output}`);
-  console.log(`Local test: python3 -m http.server 8000 --directory ${options.out || 'dist'}`);
+  console.log(`Local test: npm run dev -- --dir ${options.out || 'dist'}`);
   if (result.basePath !== '/') console.log(`This build uses ${result.basePath}; serve it at that path, or rebuild with --base-url http://localhost:8000/ for local testing.`);
 }
 

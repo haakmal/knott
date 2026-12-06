@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { publish, renderTemplate } from '../publish.mjs';
 import { stringify } from '../core/yaml.js';
 import { generateEmbed } from '../../fabric/weaves/runtime.js';
+import { copyProjectFixture } from './project-fixture.js';
 
 const sourceRoot = fileURLToPath(new URL('../../', import.meta.url));
 const read = (root, file) => fs.readFile(path.join(root, file), 'utf8');
@@ -19,9 +20,7 @@ const absent = async (root, file) => assert.rejects(fs.lstat(path.join(root, fil
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'knott-publish-test-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  for (const directory of ['fabric', 'knott/core', 'knott/vendor']) await fs.cp(path.join(sourceRoot, directory), path.join(root, directory), { recursive: true });
-  await fs.copyFile(path.join(sourceRoot, 'knott/index.html'), path.join(root, 'knott/index.html'));
-  await fs.copyFile(path.join(sourceRoot, 'index.html'), path.join(root, 'index.html'));
+  await copyProjectFixture(root);
   await write(root, 'knott/tests/private.test.js', 'test source');
   await write(root, 'knott/publish.mjs', 'publisher source');
   await write(root, 'data/unlisted.txt', 'unlisted data');
@@ -80,7 +79,21 @@ test('publisher writes complete clean pages and project-relative assets without 
   await absent(root, 'dist/data/unlisted.txt');
 });
 
-test('saved embeds in homepage and theme sources keep working asset paths after publication', async t => {
+test('published documentation includes its guide sources and notices without local Node tools', async t => {
+  const { root } = await fixture(t);
+  await fs.cp(path.join(sourceRoot, 'docs'), path.join(root, 'docs'), { recursive: true });
+  const files = ['README.md', 'CONTRIBUTING.md', 'THIRD_PARTY_NOTICES.md', 'CHANGELOG.md', 'LICENSE'];
+  for (const file of files) await fs.copyFile(path.join(sourceRoot, file), path.join(root, file));
+  await write(root, 'knott/dev.mjs', 'local server source');
+  await write(root, 'knott/check.mjs', 'local checks source');
+  await publish({ root, baseURL: 'https://example.github.io/fork/' });
+  for (const file of [...files, 'docs/index.html', 'docs/guide.js', 'docs/style.css', 'docs/getting-started.md']) {
+    assert.equal(await read(root, `dist/${file}`), await read(root, file), `${file} remains available in published output`);
+  }
+  for (const file of ['knott/dev.mjs', 'knott/check.mjs', 'knott/publish.mjs', 'knott/tests']) await absent(root, `dist/${file}`);
+});
+
+for (const count of [1, 2]) test(`${count} saved embed${count === 1 ? '' : 's'} per homepage or theme source keep working asset paths after publication`, async t => {
   const { root } = await fixture(t);
   const site = new URL('https://example.github.io/shelf/');
   const placements = [
@@ -91,23 +104,29 @@ test('saved embeds in homepage and theme sources keep working asset paths after 
   const assets = html => [...html.matchAll(/\b(?:href|src)="([^"]*fabric\/weaves\/(?:style\.css|embed\.js))"/g)].map(match => match[1]);
   for (const placement of placements) {
     const original = await read(root, placement.source);
-    const embed = generateEmbed(placement.id, { basePath: placement.prefix });
-    assert.equal(assets(embed).length, 2);
-    for (const ref of assets(embed)) {
-      const resolved = new URL(ref, new URL(placement.source, site));
-      assert.ok(['fabric/weaves/style.css', 'fabric/weaves/embed.js'].some(file => resolved.href === new URL(file, site).href));
+    placement.ids = Array.from({ length: count }, (_, index) => index ? `${placement.id}-${index + 1}` : placement.id);
+    const embeds = placement.ids.map(id => generateEmbed(id, { basePath: placement.prefix }));
+    for (const embed of embeds) {
+      assert.equal(assets(embed).length, 2);
+      for (const ref of assets(embed)) {
+        const resolved = new URL(ref, new URL(placement.source, site));
+        assert.ok(['fabric/weaves/style.css', 'fabric/weaves/embed.js'].some(file => resolved.href === new URL(file, site).href));
+      }
     }
-    const edited = original.replace(placement.slot, `${embed}\n${placement.slot}`);
+    assert.ok(original.includes(placement.slot));
+    const edited = original.replace(placement.slot, `${embeds.join('\n')}\n${placement.slot}`);
     await write(root, placement.source, edited);
     placement.edited = edited;
   }
-  await write(root, 'fabric/weaves/saved.yaml', placements.map(({id}) => ({ id, name: id, type: 'randomiser', source: 'games' })));
+  await write(root, 'fabric/weaves/saved.yaml', placements.flatMap(({ids}) => ids.map(id => ({ id, name: id, type: 'randomiser', source: 'games' }))));
   await publish({ root, baseURL: site.href });
   for (const placement of placements) {
     const built = await read(root, `dist/${placement.output}`);
-    assert.ok(built.includes(`data-knott-weave="${placement.id}"`));
-    for (const other of placements.filter(item => item.id !== placement.id)) assert.ok(!built.includes(`data-knott-weave="${other.id}"`));
-    assert.equal(assets(built).length, 2);
+    for (const id of placement.ids) assert.ok(built.includes(`data-knott-weave="${id}"`));
+    for (const other of placements.filter(item => item.id !== placement.id)) {
+      for (const id of other.ids) assert.ok(!built.includes(`data-knott-weave="${id}"`));
+    }
+    assert.equal(assets(built).length, count * 2);
     for (const ref of assets(built)) {
       const resolved = new URL(ref, new URL(placement.output, site));
       assert.ok(resolved.pathname.startsWith(site.pathname), `${placement.output}: lost project prefix`);
@@ -125,6 +144,35 @@ test('saved embeds in homepage and theme sources keep working asset paths after 
     assert.ok(resolved.pathname.startsWith(site.pathname));
     await fs.access(path.join(root, 'dist', resolved.pathname.slice(site.pathname.length)));
   }
+});
+
+test('published collections and record pages honour independent reference field labels', async t => {
+  const { root, config, schema, records } = await fixture(t);
+  config.fabric.theme = 'table';
+  config.strings.people = {
+    label: 'People', schema: 'data/schemas/people.yaml', data: 'data/strings/people.yaml',
+    publish: { enabled: true, path: 'people' }
+  };
+  schema.fields.push(
+    { name: 'author', label: 'Author', type: 'reference', string: 'people', display: 'name' },
+    { name: 'editor', label: 'Editor', type: 'reference', string: 'people', display: 'handle' }
+  );
+  schema.presentation.secondary = ['author', 'editor'];
+  schema.presentation.detail = ['author', 'editor'];
+  records[0].author = 'ada'; records[0].editor = 'ada';
+  await write(root, 'knott.yaml', config);
+  await write(root, 'data/schemas/games.yaml', schema);
+  await write(root, 'data/strings/games.yaml', records);
+  await write(root, 'data/schemas/people.yaml', { presentation: { primary: 'name' }, fields: [
+    { name: 'name', type: 'text' }, { name: 'handle', type: 'text' }
+  ] });
+  await write(root, 'data/strings/people.yaml', [{ id: 'ada', name: 'Ada Example', handle: '@ada' }]);
+  await publish({ root, baseURL: 'https://example.github.io/project/' });
+  const collection = await read(root, 'dist/games/index.html');
+  assert.match(collection, /<td>Ada Example<\/td><td>@ada<\/td>/);
+  const detail = await read(root, 'dist/games/azul/index.html');
+  assert.match(detail, /data-field="author"><dt>Author<\/dt><dd><a href="\/project\/people\/ada\/">Ada Example<\/a>/);
+  assert.match(detail, /data-field="editor"><dt>Editor<\/dt><dd><a href="\/project\/people\/ada\/">@ada<\/a>/);
 });
 
 test('entry-only records remain in published lists and data without detail routes or reference links', async t => {

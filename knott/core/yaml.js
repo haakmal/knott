@@ -24,7 +24,7 @@ export function validateData(value, depth = 0) {
 
 export function parse(source) {
   if (typeof source !== 'string') throw new Error('YAML source must be text.');
-  if (new TextEncoder().encode(source).length > MAX_BYTES) throw new Error('This prototype accepts YAML files up to 1 MiB.');
+  if (new TextEncoder().encode(source).length > MAX_BYTES) throw new Error('Knott accepts YAML files up to 1 MiB.');
   const document = parseDocument(source, { version: '1.2', schema: 'core', uniqueKeys: true, strict: true, merge: false, logLevel: 'silent' });
   if (document.errors.length) throw new Error(document.errors[0].message);
   if (document.warnings.length) throw new Error(document.warnings[0].message);

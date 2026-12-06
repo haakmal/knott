@@ -126,14 +126,16 @@ export function renderFieldValue(field, value, { basePath = '/', referenceLabel,
   return `<span class="plain-value">${escapeHTML(value)}</span>`;
 }
 
-export function renderKnotDetails(schema, record, { basePath = '/', references = {} } = {}) {
+export function renderKnotDetails(schema, record, { basePath = '/', references = {}, referenceFields = {} } = {}) {
   const primary = schema.presentation?.primary || schema.fields[0]?.name || 'id';
   const keys = schema.presentation?.detail ?? schema.fields.filter(field => field.name !== primary).map(field => field.name);
   const definitions = new Map(schema.fields.map(field => [field.name, field]));
   definitions.set('id', { name: 'id', label: 'ID', type: 'text' });
   return `<dl class="knot-fields">${keys.map(key => {
     const field = definitions.get(key); if (!field) return '';
-    const reference = field.type === 'reference' ? references[field.string]?.[record[key]] : null;
+    const reference = field.type === 'reference'
+      ? (referenceFields[field.name] ?? references[field.string])?.[record[key]]
+      : null;
     const content = renderFieldValue(field, record[key], { basePath, referenceLabel: reference?.label, referenceHref: reference?.href });
     return `<div class="knot-field" data-field="${escapeHTML(key)}"><dt>${escapeHTML(field.label || key)}</dt><dd>${content}</dd></div>`;
   }).join('')}</dl>`;
