@@ -40,6 +40,35 @@ const record=async label=>{const b=$('records').querySelectorAll('button').find(
 const edit=async(name,value)=>{const n=$('detail').querySelectorAll('input,textarea,select').find(n=>n.name===name);assert.ok(n,`Missing field: ${name}`);n.value=value;await n.fire('input');};
 const select=async(id,value)=>{$(id).value=value;await $(id).fire('change');};
 await test('workspace starts with a string and no forced editor; automatic mode follows system',()=>{assert.equal($('strings').value,'games');assert.equal($('inspector').hidden,true);assert.equal(document.documentElement.dataset.theme,'dark');assert.equal($('commit').hidden,true);theme.change(false);assert.equal(document.documentElement.dataset.theme,'light');});
+await test('closed inspector displays all schema columns; open inspector uses configured fields',async()=>{
+  const headers=()=>$('records').querySelectorAll('th').map(x=>x.textContent);
+  assert.deepEqual(headers(),['Title','Categories','Minimum players','Maximum players','Available','Notes']);
+  await record('Azul');
+  assert.deepEqual(headers(),['Title','Categories','Minimum players','Maximum players']);
+  assert.equal($('inspector').hidden,false);
+  await $('close').fire('click');
+  assert.equal($('inspector').hidden,true);
+  assert.equal(headers().length,6);
+});
+await test('list presentation preserves labels and complete supporting values',async()=>{
+  await $('list-view').fire('click');
+  const first=$('records').querySelectorAll('button')[0];
+  assert.ok(first.textContent.includes('CategoriesAbstract · Strategy'));
+  assert.ok(first.textContent.includes('AvailableYes'));
+  await record('Azul');
+  assert.ok(!$('records').querySelectorAll('button')[0].textContent.includes('AvailableYes'));
+  await $('close').fire('click');
+  await $('table-view').fire('click');
+});
+await test('every record field has contextual help, including boolean and text areas',async()=>{
+  await record('Azul');
+  const hints=$('detail').querySelectorAll('.field-help');
+  assert.equal(hints.length,6);
+  assert.ok(hints.some(h=>h.textContent.includes('Checked is true')));
+  assert.ok(hints.some(h=>h.textContent.includes('Line breaks are preserved')));
+  assert.ok(hints.every(h=>h.querySelector('summary').attributes['aria-label'].startsWith('Help:')));
+  await $('close').fire('click');
+});
 await test('manual switch overrides system; Automatic can be restored',async()=>{await $('theme-toggle').fire('click');assert.equal(document.documentElement.dataset.theme,'dark');theme.change(false);assert.equal(document.documentElement.dataset.theme,'dark');await $('appearance').fire('click');const mode=$('detail').querySelectorAll('select')[0];mode.value='auto';await mode.fire('change');assert.equal(document.documentElement.dataset.theme,'light');await $('close').fire('click');});
 await test('record edits guard string navigation and Save stages a knot',async()=>{await record('Azul');await edit('notes','Workspace check');confirmAnswer=false;await select('strings','plays');assert.equal($('strings').value,'games');assert.equal($('inspector-title').textContent,'Azul');confirmAnswer=true;await click($('inspector-actions'),'Save');assert.equal((await knott.get('games')).find(g=>g.id==='azul').notes,'Workspace check');assert.equal($('commit').hidden,false);});
 await test('field selection retains schema edits and saves whole schema from selection area',async()=>{await select('bench','strings');assert.equal($('inspector').hidden,true);await record('Title');await $('new').fire('click');const label=$('detail').querySelectorAll('input')[0];label.value='Studio note';await label.fire('input');await record('Minimum players');await $('close').fire('click');assert.equal($('bench').value,'strings');assert.equal($('inspector').hidden,true);assert.equal($('structure-state').hidden,false);await $('save-structure').fire('click');assert.ok((await knott.schema('games')).fields.some(f=>f.label==='Studio note'));assert.equal($('inspector').hidden,true);assert.equal($('structure-state').hidden,true);});
@@ -47,3 +76,21 @@ await test('new knot can be saved using generated form and Source remains access
 await test('selecting a different string retains the selected workbench',async()=>{await select('bench','strings');await select('strings','plays');assert.equal($('bench').value,'strings');assert.equal($('strings').value,'plays');assert.ok($('records').textContent.includes('Game'));await record('Game');assert.ok($('detail').querySelector('select'));});
 await test('create a string from the dropdown and keep it in the shared manifest',async()=>{await select('strings','@new-string');const inputs=$('detail').querySelectorAll('input');inputs[0].value='Design notes';await inputs[0].fire('input');assert.equal(inputs[1].value,'design-notes');await click($('inspector-actions'),'Create string');assert.equal($('strings').value,'design-notes');assert.equal($('bench').value,'strings');assert.ok((await knott.config()).strings['design-notes']);assert.equal((await knott.schema('design-notes')).fields[0].name,'title');});
 await test('project menu preserves repository and commit review access',async()=>{await $('project-settings').fire('click');assert.equal($('inspector-title').textContent,'Repository');assert.ok($('detail').querySelectorAll('button').some(b=>b.textContent==='Export drafts'));await $('commit').fire('click');assert.equal($('inspector-title').textContent,'Commit changes');assert.ok($('inspector-actions').querySelectorAll('button').some(b=>b.textContent==='Connect repository'));});
+
+await test('schema help text is editable and reused in the record form',async()=>{
+  await $('close').fire('click');
+  await select('strings','games');await select('bench','strings');await record('Title');
+  const help=$('detail').querySelector('textarea');help.value='Use the printed game title.';await help.fire('input');
+  await click($('inspector-actions'),'Save');
+  assert.equal((await knott.schema('games')).fields.find(f=>f.name==='title').description,'Use the printed game title.');
+  await select('bench','knots');await record('Azul');
+  assert.ok($('detail').querySelectorAll('.field-help').some(h=>h.textContent.includes('Use the printed game title.')));
+  await $('close').fire('click');
+});
+await test('wide schemas use labelled rows without dropping any fields',async()=>{
+  const sc=await knott.schema('games');sc.fields.push({name:'long_value',label:'Long value',type:'text'},{name:'extra_value',label:'Extra value',type:'text'});await knott.setSchema('games',sc);
+  const long='a'.repeat(240);await knott.update('games','azul',{long_value:long,extra_value:'another value'});
+  await select('strings','games');
+  assert.equal($('records').querySelectorAll('table').length,0);
+  const first=$('records').querySelectorAll('button')[0];assert.ok(first.textContent.includes(long));assert.ok(first.textContent.includes('Extra valueanother value'));
+});

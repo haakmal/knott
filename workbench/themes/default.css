@@ -1,41 +1,43 @@
-/* Soft monochrome. All colour, geometry and elevation live here. */
+/* Bordered monochrome. All theme and spacing tokens live here. */
 :root {
   color-scheme: light;
-  --bg: #f2f2f2;
+  --bg: #fff;
   --surface: #fff;
-  --control: #f7f7f7;
-  --hover: #e8e8e8;
-  --selected: #e3e3e3;
-  --text: #202020;
-  --muted: #646464;
-  --faint: #777;
+  --control: #fff;
+  --hover: #f4f4f4;
+  --selected: #ebebeb;
+  --text: #181818;
+  --muted: #606060;
+  --faint: #727272;
   --border: #dedede;
-  --strong-border: #a3a3a3;
+  --strong-border: #a1a1a1;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   --font-size: 14px;
-  --radius: 10px;
-  --panel-radius: 20px;
-  --shadow: 0 3px 16px #00000009, 0 1px 3px #00000007;
-  --menu-shadow: 0 5px 22px #00000015, 0 1px 3px #0000000d;
-  --row-pad: 11px;
-  --gutter: clamp(16px, 3vw, 42px);
-  --select-width: clamp(230px, 29vw, 350px);
+  --radius: 5px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --control-height: 36px;
+  --row-pad: 12px;
+  --gutter: 24px;
+  --inspector-width: clamp(360px, 40vw, 600px);
   --form-width: 680px;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #171717;
-  --surface: #252525;
-  --control: #2c2c2c;
-  --hover: #343434;
-  --selected: #363636;
-  --text: #f1f1f1;
-  --muted: #b2b2b2;
+  --surface: #171717;
+  --control: #202020;
+  --hover: #252525;
+  --selected: #303030;
+  --text: #f0f0f0;
+  --muted: #b5b5b5;
   --faint: #a0a0a0;
-  --border: #404040;
+  --border: #3b3b3b;
   --strong-border: #777;
-  --shadow: 0 3px 16px #00000026, 0 1px 3px #0000001a;
-  --menu-shadow: 0 5px 22px #00000040;
 }
-:root[data-density="compact"] { --row-pad: 7px; --font-size: 13px; }
+:root[data-density="compact"] { --row-pad: 8px; --font-size: 13px; }

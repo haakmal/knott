@@ -2,7 +2,9 @@
 
 ## One workspace
 
-Choose **Knots** in the workbench dropdown and a string in the second dropdown. Select a knot on the left to edit it on the right. **+** opens a new knot. Search and the view menu provide list/table views. The record menu contains Duplicate and Delete. On a narrow screen, close the editor to return to the list.
+Choose **Knots** and a string above the data list. The list fills the workspace and shows all schema fields. Select a knot to open the right-hand inspector; the list then shows the primary and supporting fields configured in Presentation. Close the inspector to restore the full list. **New knot** opens a new form. Search and the view menu provide list/table views; narrow or very wide tables wrap into labelled rows so values remain readable. The record menu contains Duplicate and Delete. On narrow screens the editor takes the workspace until closed.
+
+Use the question icons for contextual help. Fields have default hints, and a custom **Help text** in the schema overrides its default. Hints open in bordered boxes and are not permanently displayed.
 
 **Save** validates the form and keeps the changes locally. Closing or switching away from an edited form requires you to deal with its unsaved changes. A saved draft is still waiting for export or a Git commit.
 
@@ -63,7 +65,7 @@ If a remote file changed, export your drafts first. Pull the repository changes 
 
 ## Appearance and modification
 
-The default is soft monochrome: opaque surfaces, rounded geometry and restrained shadows. The sun/moon button switches light and dark directly; Project menu (⋯) → Appearance restores Automatic mode, which follows system changes. Appearance and density are browser-local preferences. Theme values are in `workbench/themes/default.css`; layout and controls are in `workbench/styles/workbench.css`. Use those CSS files directly for more extensive changes.
+The default is bordered monochrome: white, black and grey, small radii and no shadows. Spacing is set by shared CSS tokens. Font Awesome Free SVGs are bundled locally in `workbench/icons/`; the license and instructions for adding icons are there. The sun/moon button switches light and dark directly; Project menu (⋯) → Appearance restores Automatic mode, which follows system changes. Appearance and density are browser-local preferences. Theme values are in `workbench/themes/default.css`; layout and controls are in `workbench/styles/workbench.css`. Use those CSS files directly for more extensive changes.
 
 The fabric has its own stylesheet. Changing the workbench does not impose a frontend theme. The source is ordinary HTML/CSS/JavaScript throughout, so interfaces, field renderers and weaves can be replaced independently.
 

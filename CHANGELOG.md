@@ -2,6 +2,22 @@
 
 Each increment records the changes, compatibility notes and remaining limits here. Releases are supplied as TAR archives; overlays preserve the existing Git repository.
 
+## 0.3.1 — Increment 03A.1 / Data-first workbench (2026-12-06)
+
+### Changed
+
+- Removed the elevated toolbar and card-like editor. The compact header contains project utilities; workbench and string selectors sit directly above the data list. Small radii, grayscale surfaces and borders replace shadows.
+- The inspector opens on selection and closes completely. With it closed the data list takes the full workspace and shows every schema field. When open, the list shows the configured primary and supporting fields; values wrap without ellipses. Table mode is the default, with labelled responsive rows for narrower widths or very wide schemas.
+- Structure fields use a columned list. Existing search, list mode, forms, Source, local draft and Git controls remain available.
+- Added on-demand workspace and field help, including fallbacks for all eight field types. Optional schema `description` text is editable as Help text and appears only when requested. Help boxes expand in the form rather than being clipped by the inspector.
+- Standardised field, label, checkbox, textarea and control spacing around CSS tokens. Retained Automatic, Light and Dark modes.
+- Locally bundled a small Font Awesome Free 6.7.2 SVG subset (CC BY 4.0) with attribution and license; no icon runtime or remote dependency. Lucide was not available in the build environment.
+
+### Compatibility and checks
+
+- Overlay for 0.3.0 only. No changes to data, schemas, manifest, core, Loom or homepage. The optional help field uses the existing schema description property; existing strings need no migration.
+- 47 automated tests pass, including five new workbench tests for full/split columns, complete list values, contextual help, editable schema descriptions and wide schemas. No real-browser layout or live GitHub write verification in this environment.
+
 ## 0.3.0 — Increment 03A / Workspace (2026-12-06)
 
 ### Changed

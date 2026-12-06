@@ -4,9 +4,17 @@ export const el = (tag, text, className) => {
   if (className) node.className = className;
   return node;
 };
-export function button(label, action, className = '') {
+export function icon(name) {
+  const node=el('span',null,'icon'); node.dataset.icon=name; node.setAttribute('aria-hidden','true'); return node;
+}
+export function helpHint(text, label='Help') {
+  const hint=el('details',null,'field-help'), summary=el('summary');
+  summary.setAttribute('aria-label',label); summary.title=label; summary.append(icon('circle-question')); hint.append(summary,el('p',text)); return hint;
+}
+export function button(label, action, className = '', iconName) {
   const node = el('button', label, className);
   node.type = 'button';
+  if(iconName) node.prepend(icon(iconName));
   if (action) node.addEventListener('click', action);
   return node;
 }

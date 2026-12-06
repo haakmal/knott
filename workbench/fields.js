@@ -1,5 +1,11 @@
-import { el } from './dom.js';
+import { el, helpHint } from './dom.js';
 let controlSequence = 0;
+const fieldHelp = {
+  text: 'Enter a single line of text.', textarea: 'Enter longer plain text. Line breaks are preserved.',
+  number: 'Enter a number within any defined limits.', boolean: 'Checked is true; unchecked is false.',
+  date: 'Choose a calendar date.', list: 'One item per line. Empty lines are ignored.',
+  select: 'Choose one of the configured options.', reference: 'Select a knot from the linked string.'
+};
 export const fieldTypes = ['text','textarea','number','boolean','date','list','select','reference'];
 export async function recordFields(schema, data, knott, onChange) {
   const form = el('form');
@@ -42,10 +48,10 @@ export async function recordFields(schema, data, knott, onChange) {
       data[field.name] = field.type === 'boolean' ? input.checked : field.type === 'number' ? (raw === '' ? null : Number(raw)) : field.type === 'list' ? raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean) : raw;
       onChange(field.name);
     });
-    const help = field.description || (field.type === 'list' ? 'One item per line.' : '');
+    const help = field.description || fieldHelp[field.type];
     if (help) {
-      const head=el('div',null,'field-head'), hint=el('details',null,'field-help'), summary=el('summary','?');summary.setAttribute('aria-label',`Help: ${field.label || field.name}`);hint.append(summary,el('p',help));
-      label.replaceWith(head);head.append(label,hint);
+      const head=el('div',null,'field-head');
+      label.replaceWith(head);head.append(label,helpHint(help,`Help: ${field.label || field.name}`));
     }
     form.append(wrapper);
   }

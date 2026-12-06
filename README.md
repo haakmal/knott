@@ -16,13 +16,13 @@ Open [the workbench](http://localhost:8000/workbench/) to manage data, or [the b
 
 No build or package installation is needed. The YAML parser is included locally. Python is only a convenient development server; a static host serves the deployed project.
 
-## Increment 03A · 0.3.0
+## Increment 03A.1 · 0.3.1
 
 - Inspect, create and edit knots in one workspace, through a form or YAML source.
 - Define string structures with typed fields and references.
-- Use dropdown navigation and a single Select → Work layout. The Loom is temporarily hidden while its interface is reconsidered.
+- Use the full-width, columned data list and open a right-hand inspector on demand. Workbench and string selection live above the list. The Loom is temporarily hidden while its interface is reconsidered.
 - Save changes as local browser drafts, then explicitly commit them to GitHub.
-- Switch appearance with the toolbar button, or choose Automatic, Light or Dark in Appearance. The workbench theme uses ordinary CSS; the fabric is independent.
+- Open contextual help with the question icons. Switch appearance with the header button, or choose Automatic, Light or Dark in Appearance. The workbench theme uses ordinary CSS; the fabric is independent.
 - Explore six illustrative board games, record plays and favour neglected games through the public data API.
 
 The homepage remains the Increment 02 fabric until 03B. The example is sample material, not the owner's real collection. Knott itself contains no board-game rules.

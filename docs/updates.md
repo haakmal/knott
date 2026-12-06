@@ -1,8 +1,37 @@
 # Releases and incremental updates
 
-Each release has a version in `release.json` and an entry in `CHANGELOG.md`. Increment 03A is `0.3.0`, based on `0.2.0`.
+Each release has a version in `release.json` and an entry in `CHANGELOG.md`. Increment 03A.1 is `0.3.1`, based on `0.3.0`.
 
 The **full TAR** starts a new checkout. The **update TAR** overlays changed and new project files on an existing checkout. Neither contains a `.git` directory. Future increments follow the same convention; file removals or data migrations will be stated explicitly.
+
+## Applying Increment 03A.1
+
+Export or commit browser drafts first. From a clean 0.3.0 checkout:
+
+```sh
+git status --short
+git pull --ff-only
+git status --short
+git tag before-knott-03A.1
+tar -tf ~/Downloads/knott-03A.1-workbench-update.tar
+tar -xf ~/Downloads/knott-03A.1-workbench-update.tar
+git diff --stat
+git status --short
+node --test tests/*.test.js
+python3 -m http.server 8000
+```
+
+The overlay only updates workbench files, icons, tests and release documentation. Review any local modifications before applying it. After testing, stop the server and commit:
+
+```sh
+git add .
+git commit -m "Refine Knott data-first workspace (03A.1)"
+git tag v0.3.1
+git push
+git push origin v0.3.1
+```
+
+Skip pull/push if no remote is configured. Roll back through `git revert` if necessary.
 
 ## Applying Increment 03A
 
