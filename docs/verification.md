@@ -1,4 +1,12 @@
-# 03C.8 verification
+# 03C.9 verification
+
+Source checks confirm that the knot mask has no vertical centring, upward offset or vertical translation. An inline grid shares the normal o’s baseline with a zero-size anchor; the mask’s bottom is attached to that anchor. The approved SVG geometry, mark dimensions, base typography and favicon files are byte-unchanged from 03C.8. Fallback and forced-colour rules explicitly restore the normal o.
+
+A temporary browser fixture covers normal and enlarged type, three font stacks, two line heights, light/dark presentations and the ordinary-o fallback. It measures baseline and letter-position differences when opened, but no passing browser result is claimed here: the local browser remains unavailable, and the cloud browser’s URL policy rejects the self-contained data URL. No browser restrictions were bypassed.
+
+The publisher builds eight pages from six knots and includes the corrected HTML and CSS. The update overlay is compared with the delivered 03C.8 source and full release. There is no data or runtime change. No new permanent tests are added, and the functional suite is not rerun for this presentation-only correction.
+
+## 03C.8 verification
 
 The canonical knot is traced from the approved E sample. A render at the source size retains the same connected outline; changed thresholded edge pixels are no more than one source pixel from the reference. The light mark, both outlined wordmarks and favicon embed the exact canonical knot path. All SVGs parse, and the ICO contains 16, 32 and 48 pixel frames. The SVGs are rendered and visually inspected in light and dark presentations, including the small favicon sizes.
 

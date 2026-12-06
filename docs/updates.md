@@ -1,5 +1,26 @@
 # Updates
 
+## 03C.8 → 03C.9: wordmark baseline
+
+Version **0.4.9** fixes the knot sitting above the text baseline in the Workbench. It retains the approved E drawing and size, standalone wordmarks and favicons. No content migration is needed.
+
+Apply the update TAR over **03C.8 / 0.4.8**, from the project root. Save open forms and commit local source changes first.
+
+```bash
+git status --short
+git pull --ff-only
+tar -xf ~/Downloads/knott-03C.9-wordmark-baseline-update.tar
+git diff --stat
+git add knott/index.html knott/workbench/styles/brand.css \
+  knott/brand/README.md knott/publish.mjs docs/updates.md \
+  docs/verification.md docs/workbench.md README.md CHANGELOG.md \
+  package.json release.json
+git commit -m "Align the Knott mark to the text baseline (03C.9)"
+git push
+```
+
+Skip the pull if no remote is configured. Hard-refresh the Workbench after deployment. The corrected stylesheet has a new version URL. To roll back, revert this update’s commit; data and browser drafts require no conversion.
+
 ## 03C.7 → 03C.8: Knott identity
 
 Version **0.4.8** applies the approved rounded scribble to the wordmark, standalone mark and favicon. The Workbench keeps its existing live type and letter spacing. Reusable wordmark SVGs for light and dark backgrounds are included in `knott/brand/`. No content migration is needed.

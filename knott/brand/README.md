@@ -17,7 +17,7 @@ The complete wordmark SVGs have outlined lettering, so they preserve the approve
 
 ## In the Workbench
 
-The Workbench keeps its existing live system type, weight and tracking. A normal inline **o** retains its natural width; the knot sits over it as an absolute mask. The knot follows the font's x-height at the larger approved proportion, without moving **kn**, **tt** or the full stop. System fonts still vary between operating systems, as they did before the mark was added.
+The Workbench keeps its existing live system type, weight and tracking. The normal **o** supplies the letter space and the text baseline. A zero-size anchor shares that baseline, and the mask draws upward from it. The knot keeps the larger approved proportion relative to the font's x-height; it is not centred within the font box. System fonts still vary between operating systems, as they did before the mark was added.
 
 The mask follows the interface's text colour. An ordinary **o** appears if masking is unavailable or forced colours are active. Keep the link's accessible label as “Knott workbench”. The standalone exports are available for placements that need the exact approved lettering on every platform.
 

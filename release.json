@@ -1,12 +1,12 @@
 {
   "name": "knott",
-  "version": "0.4.8",
-  "increment": "03C.8",
-  "baseVersion": "0.4.7",
+  "version": "0.4.9",
+  "increment": "03C.9",
+  "baseVersion": "0.4.8",
   "date": "2026-12-06",
   "status": "prototype",
-  "fullArchive": "knott-03C.8-brand-full.tar",
-  "updateArchive": "knott-03C.8-brand-update.tar",
+  "fullArchive": "knott-03C.9-wordmark-baseline-full.tar",
+  "updateArchive": "knott-03C.9-wordmark-baseline-update.tar",
   "changelog": "CHANGELOG.md",
   "updateGuide": "docs/updates.md"
 }

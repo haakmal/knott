@@ -1,5 +1,13 @@
 # Changelog
 
+## 03C.9 — Wordmark baseline / 0.4.9 — 2026-12-06
+
+- Replaced font-box centring and the upward offset with a baseline-aligned anchor for the knot. The bottom of the mark now follows the live lettering’s baseline.
+- Retained the approved E outline, size, wordmark type settings, standalone exports and favicons. The normal o continues to supply the letter space; unsupported masks and forced colours show that letter.
+- Versioned the corrected brand stylesheet to refresh cached copies.
+
+Validation: source/asset checks, the publisher build and the overlay comparison are recorded in `docs/verification.md`. Browser rendering of this fix remains unverified.
+
 ## 03C.8 — Knott identity / 0.4.8 — 2026-12-06
 
 - Replaced the geometric knot-o with the approved larger, rounded scribble. The Workbench retains its live typography and original letter spacing.
