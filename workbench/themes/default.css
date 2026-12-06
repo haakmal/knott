@@ -1,0 +1,31 @@
+/* Change these ordinary CSS properties to theme the workbench independently. */
+:root {
+  color-scheme: light;
+  --bg: #fff;
+  --surface: #f6f6f6;
+  --hover: #ededed;
+  --text: #202020;
+  --muted: #6b6b6b;
+  --faint: #909090;
+  --border: #dedede;
+  --strong-border: #b5b5b5;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --font-size: 14px;
+  --radius: 4px;
+  --sidebar: 208px;
+  --inspector: clamp(340px, 31vw, 450px);
+  --row-pad: 17px;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #191919;
+  --surface: #222;
+  --hover: #2c2c2c;
+  --text: #eee;
+  --muted: #adadad;
+  --faint: #888;
+  --border: #3c3c3c;
+  --strong-border: #666;
+}
+:root[data-density="compact"] { --row-pad: 10px; --font-size: 13px; }

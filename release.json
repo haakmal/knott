@@ -1,0 +1,12 @@
+{
+  "name": "knott",
+  "version": "0.2.0",
+  "increment": "02",
+  "baseVersion": "0.1.0",
+  "date": "2026-12-06",
+  "status": "prototype",
+  "fullArchive": "knott-02-prototype-full.tar",
+  "updateArchive": "knott-02-prototype-update.tar",
+  "changelog": "CHANGELOG.md",
+  "updateGuide": "docs/updates.md"
+}

@@ -1,0 +1,78 @@
+# Releases and incremental updates
+
+Each release has a version in `release.json` and an entry in `CHANGELOG.md`. Increment 02 is `0.2.0`, based on `0.1.0`.
+
+The **full TAR** starts a new checkout. The **update TAR** overlays changed and new project files on an existing checkout. Neither contains a `.git` directory. Future increments follow the same convention; file removals or data migrations will be stated explicitly.
+
+## Applying Increment 02
+
+First export or commit browser drafts. They are separate from your local Git working tree.
+
+In an existing Increment 01 checkout:
+
+```sh
+git status --short
+git pull --ff-only
+git status --short
+```
+
+If no remote is configured, skip `git pull`. Both status checks should be empty before proceeding; commit or otherwise preserve your local changes first.
+
+Create a reference to the current working version:
+
+```sh
+git tag before-knott-02
+tar -tf ~/Downloads/knott-02-prototype-update.tar
+tar -xf ~/Downloads/knott-02-prototype-update.tar
+git diff --stat
+git diff
+git status --short
+```
+
+The 02 overlay leaves the existing sample manifest, schemas and strings in place. Their JSON syntax remains valid YAML. Customisations to application code or CSS still need review: an overlay replaces included files. If you have edited those files, extract the archive to a temporary directory first and merge the changes deliberately.
+
+Run checks and test both interfaces:
+
+```sh
+node --test tests/*.test.js
+python3 -m http.server 8000
+```
+
+After inspection, stop the server and commit:
+
+```sh
+git add .
+git commit -m "Update Knott to 0.2.0"
+git tag v0.2.0
+git push
+git push origin v0.2.0
+```
+
+Skip the two push commands if the repository has no remote. Tags are created once; if a tag already exists, inspect it instead of overwriting it.
+
+## Rollback
+
+Keep updates in their own commits so they are easy to undo while preserving history.
+
+```sh
+git log --oneline -8
+git revert UPDATE_COMMIT
+git push
+```
+
+Replace `UPDATE_COMMIT` with the commit that applied the update. Resolve any conflicts if subsequent edits overlap it. This reverses the update through a new commit rather than discarding later work.
+
+To inspect the previous version without changing your current checkout:
+
+```sh
+git worktree add ../knott-before-02 before-knott-02
+```
+
+Browser drafts are not Git history. Export them before any rollback, then review which drafts remain appropriate for the older code.
+
+## Remote CMS edits
+
+The browser commits directly to the remote branch. Your local branch may therefore fall behind even when you have not used Git on this computer.
+
+Use `git pull --ff-only` before editing or applying an archive. If it fails, inspect the two histories and merge or rebase your local work deliberately. Knott does not force-push or automatically resolve conflicts.
+

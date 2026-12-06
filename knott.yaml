@@ -1,0 +1,12 @@
+project:
+  name: Playground
+  theme: light
+strings:
+  games:
+    label: Games
+    schema: schemas/games.yaml
+    data: strings/games.yaml
+  plays:
+    label: Play history
+    schema: schemas/plays.yaml
+    data: strings/plays.yaml
