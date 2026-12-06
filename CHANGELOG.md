@@ -1,5 +1,22 @@
 # Changelog
 
+## 03B.1 — Pages and publishing / 0.3.3 — 2026-12-06
+
+- Consolidated the project into `knott/`, `data/`, `fabric/` and `docs/`; the workbench opens at `/knott/`.
+- Added a checked migration installer for 03B, with code conflict detection, original-file recovery copies, unchanged data/schema bytes and preserved manifest comments.
+- Migrated saved browser draft paths while keeping their project namespace and a recovery snapshot.
+- Added real static knot pages and string indexes with clean URLs, stable generated slugs, route validation, project-prefix support and direct-load HTML content.
+- Added optional Node publishing to `dist/`, controlled replacement of previous builds, canonical metadata and sitemap generation when a site URL is known.
+- Added the GitHub Pages workflow and a compact Publishing panel in the existing workbench inspector. Save remains local; Publish commits reviewed drafts and tracks the corresponding workflow deployment separately.
+- Added optional detail-field selection and small Markdown, URL and image field types. Notes and other declared fields appear in detail views.
+- Added editable knot templates for the three existing themes and detail previews when serving the source project.
+- Kept the approved workbench layout, automatic/light/dark appearance, contextual help and deferred Loom navigation.
+- Isolated developer test data from the user's own collection. The publishing workflow validates current content instead of comparing it with sample records.
+- Updated the compact documentation and retained vendor/icon licenses.
+
+Validation: automated core, workbench-controller, Git API, content, routing and publisher checks; migration and local HTTP verification. No authenticated GitHub deployment or real-browser visual test was performed in this environment.
+
+
 Each increment records the changes, compatibility notes and remaining limits here. Releases are supplied as TAR archives; overlays preserve the existing Git repository.
 
 ## 0.3.2 — Increment 03B / Bare fabric (2026-12-06)

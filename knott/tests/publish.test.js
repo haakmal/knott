@@ -1,0 +1,200 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { publish, renderTemplate } from '../publish.mjs';
+import { stringify } from '../core/yaml.js';
+
+const sourceRoot = fileURLToPath(new URL('../../', import.meta.url));
+const read = (root, file) => fs.readFile(path.join(root, file), 'utf8');
+const write = async (root, file, value) => {
+  await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+  await fs.writeFile(path.join(root, file), typeof value === 'string' ? value : stringify(value));
+};
+const absent = async (root, file) => assert.rejects(fs.lstat(path.join(root, file)), { code: 'ENOENT' });
+
+async function fixture(t) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'knott-publish-test-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  for (const directory of ['fabric', 'knott/core', 'knott/vendor']) await fs.cp(path.join(sourceRoot, directory), path.join(root, directory), { recursive: true });
+  await fs.copyFile(path.join(sourceRoot, 'knott/index.html'), path.join(root, 'knott/index.html'));
+  await fs.copyFile(path.join(sourceRoot, 'index.html'), path.join(root, 'index.html'));
+  await write(root, 'knott/tests/private.test.js', 'test source');
+  await write(root, 'knott/publish.mjs', 'publisher source');
+  await write(root, 'data/unlisted.txt', 'unlisted data');
+  const config = {
+    project: { name: 'Shelf', description: 'A collection of games.' },
+    fabric: { theme: 'index', string: 'games' },
+    publishing: { enabled: true, branch: 'main' },
+    strings: {
+      games: { label: 'Games', schema: 'data/schemas/games.yaml', data: 'data/strings/games.yaml', publish: { enabled: true, path: 'games' } },
+      plays: { label: 'Plays', schema: 'data/schemas/plays.yaml', data: 'data/strings/plays.yaml' }
+    }
+  };
+  const schema = { presentation: { primary: 'title', secondary: ['players'] }, fields: [
+    { name: 'title', label: 'Title', type: 'text', required: true },
+    { name: 'players', label: 'Players', type: 'number', min: 1 },
+    { name: 'notes', label: 'Notes', type: 'textarea' },
+    { name: 'available', label: 'Available', type: 'boolean' }
+  ] };
+  const records = [{ id: 'azul', title: 'Azul', players: 2, available: false, notes: 'Read before playing.\n{{title}} <script>alert(1)</script>' }];
+  await write(root, 'knott.yaml', config);
+  await write(root, 'data/schemas/games.yaml', schema);
+  await write(root, 'data/schemas/plays.yaml', { fields: [{ name: 'game_id', type: 'reference', string: 'games', required: true }] });
+  await write(root, 'data/strings/games.yaml', records);
+  await write(root, 'data/strings/plays.yaml', []);
+  return { root, config, schema, records };
+}
+
+test('publisher writes complete clean pages and project-relative assets without touching source', async t => {
+  const { root } = await fixture(t);
+  const originalIndex = (await read(root, 'index.html')).replace('<body>', '<body><aside>Custom home content</aside>');
+  await write(root, 'index.html', originalIndex);
+  const data = await read(root, 'data/strings/games.yaml');
+  const result = await publish({ root, baseURL: 'https://example.github.io/shelf/' });
+  assert.deepEqual({ pages: result.pages, strings: result.strings, knots: result.knots, base: result.basePath }, { pages: 3, strings: 1, knots: 1, base: '/shelf/' });
+  const home = await read(root, 'dist/index.html'), detail = await read(root, 'dist/games/azul/index.html');
+  assert.match(home, /Custom home content/);
+  assert.match(home, /href="\/shelf\/games\/azul\/"/);
+  assert.match(home, /href="\/shelf\/fabric\/style\.css"/);
+  assert.match(detail, /href="\/shelf\/games\/"/);
+  assert.match(detail, /Read before playing\./);
+  assert.match(detail, /\{\{title\}\}/);
+  assert.match(detail, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.doesNotMatch(detail, /<script>alert/);
+  assert.match(detail, /<meta name="knott-built"/);
+  assert.match(detail, /rel="canonical" href="https:\/\/example\.github\.io\/shelf\/games\/azul\/"/);
+  assert.match(detail, /No/);
+  assert.doesNotMatch(home, /Loading…|knott:content/);
+  assert.match(await read(root, 'dist/sitemap.xml'), /https:\/\/example\.github\.io\/shelf\/games\/azul\//);
+  assert.equal(await read(root, 'index.html'), originalIndex);
+  assert.equal(await read(root, 'data/strings/games.yaml'), data);
+  assert.equal(await read(root, 'dist/data/strings/games.yaml'), data);
+  assert.equal(await read(root, 'dist/data/strings/plays.yaml'), await read(root, 'data/strings/plays.yaml'));
+  await absent(root, 'dist/plays/index.html');
+  await absent(root, 'dist/knott/tests');
+  await absent(root, 'dist/knott/publish.mjs');
+  await absent(root, 'dist/data/unlisted.txt');
+});
+
+test('custom-domain roots and selected themes are reflected in generated HTML', async t => {
+  const { root, config } = await fixture(t);
+  config.fabric.theme = 'editorial'; config.publishing.siteUrl = 'https://games.example/';
+  await write(root, 'knott.yaml', config);
+  await publish({ root });
+  const home = await read(root, 'dist/index.html');
+  assert.match(home, /href="\/fabric\/themes\/editorial\/style\.css"/);
+  assert.match(home, /<ol class="knot-list"/);
+  assert.match(home, /href="\/games\/azul\/"/);
+  assert.match(home, /rel="canonical" href="https:\/\/games\.example\/"/);
+  await publish({ root, baseURL: 'http://localhost:8000/' });
+  assert.match(await read(root, 'dist/index.html'), /rel="canonical" href="http:\/\/localhost:8000\/"/);
+});
+
+test('social images use the same project-root URL rules as visible content', async t => {
+  const { root, records } = await fixture(t);
+  records[0].image = '/fabric/media/cover.png'; await write(root, 'data/strings/games.yaml', records);
+  await publish({ root, baseURL: 'https://example.github.io/shelf/' });
+  const detail = await read(root, 'dist/games/azul/index.html');
+  assert.match(detail, /property="og:image" content="https:\/\/example\.github\.io\/shelf\/fabric\/media\/cover\.png"/);
+  assert.match(detail, />← Games<\/a>/);
+  records[0].image = 'javascript:alert(1)'; await write(root, 'data/strings/games.yaml', records);
+  await publish({ root, baseURL: 'https://example.github.io/shelf/' });
+  assert.doesNotMatch(await read(root, 'dist/games/azul/index.html'), /property="og:image"/);
+});
+
+test('a failed rebuild preserves the last output and later successful builds remove stale pages', async t => {
+  const { root, records } = await fixture(t);
+  await publish({ root });
+  const previous = await read(root, 'dist/games/azul/index.html');
+  await write(root, 'data/strings/games.yaml', [...records, { id: 'different-id', slug: 'azul', title: 'Collision' }]);
+  await assert.rejects(publish({ root }), /Output collision/);
+  assert.equal(await read(root, 'dist/games/azul/index.html'), previous);
+  await absent(root, '.knott-publish.lock');
+  await write(root, 'data/strings/games.yaml', [{ id: 'new-game', title: 'New game' }]);
+  await publish({ root });
+  assert.match(await read(root, 'dist/games/new-game/index.html'), /New game/);
+  await absent(root, 'dist/games/azul');
+  assert.equal((await fs.readdir(root)).some(name => name.startsWith('.knott-build-') || name.startsWith('.knott-previous-')), false);
+});
+
+test('cross-string URL collisions fail before replacing output', async t => {
+  const { root, config } = await fixture(t);
+  config.strings.plays.publish = { enabled: true, path: 'games/azul' };
+  await write(root, 'knott.yaml', config);
+  await assert.rejects(publish({ root }), /Output collision/);
+  await absent(root, 'dist');
+});
+
+test('invalid records and broken references fail even in strings without published pages', async t => {
+  const { root } = await fixture(t);
+  await write(root, 'data/strings/plays.yaml', [{ id: 'play-1', game_id: 'missing-game' }]);
+  await assert.rejects(publish({ root }), /referenced knot missing-game does not exist/);
+  await absent(root, 'dist');
+  await write(root, 'data/strings/plays.yaml', []);
+  await write(root, 'data/strings/games.yaml', [{ id: 'azul', title: 'Azul', players: 0 }]);
+  await assert.rejects(publish({ root }), /at least 1/);
+});
+
+test('unsafe and unmanaged output folders are preserved', async t => {
+  const { root } = await fixture(t);
+  for (const out of ['', '.', '..', '../outside', '/tmp/knott', 'data', 'fabric', 'docs', 'knott', 'nested/output']) await assert.rejects(publish({ root, out }), /separate folder/);
+  await write(root, 'dist/my-file.txt', 'Keep me');
+  await assert.rejects(publish({ root }), /not a Knott build/);
+  assert.equal(await read(root, 'dist/my-file.txt'), 'Keep me');
+});
+
+test('an output folder cannot become the source of authoritative data', async t => {
+  const { root, config, records } = await fixture(t);
+  await publish({ root });
+  await write(root, 'dist/source.yaml', records);
+  config.strings.games.data = 'dist/source.yaml'; await write(root, 'knott.yaml', config);
+  await assert.rejects(publish({ root }), /cannot contain source data/);
+  assert.deepEqual(await read(root, 'dist/source.yaml'), stringify(records));
+});
+
+test('symbolic links cannot publish outside files or redirect the output', async t => {
+  const { root, config } = await fixture(t);
+  const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'knott-outside-test-'));
+  t.after(() => fs.rm(outside, { recursive: true, force: true }));
+  await write(outside, 'keep.txt', 'Keep me');
+  await fs.symlink(outside, path.join(root, 'dist'), 'dir');
+  await assert.rejects(publish({ root }), /symbolic link/);
+  assert.equal(await read(outside, 'keep.txt'), 'Keep me');
+  await fs.unlink(path.join(root, 'dist'));
+  await fs.symlink(path.join(outside, 'keep.txt'), path.join(root, 'data/linked.yaml'));
+  config.strings.games.data = 'data/linked.yaml'; await write(root, 'knott.yaml', config);
+  await assert.rejects(publish({ root }), /Symbolic links/);
+  await absent(root, 'dist');
+});
+
+test('disabled publishing, unknown themes and malformed canonical locations stop explicitly', async t => {
+  const { root, config } = await fixture(t);
+  config.publishing.enabled = false; await write(root, 'knott.yaml', config);
+  await assert.rejects(publish({ root }), /disabled/);
+  config.publishing.enabled = true; config.fabric.theme = '../outside'; await write(root, 'knott.yaml', config);
+  await assert.rejects(publish({ root }), /theme folder/);
+  config.fabric.theme = 'index'; await write(root, 'knott.yaml', config);
+  for (const baseURL of ['javascript:alert(1)', 'https://user:secret@example.test/', 'https://example.test/?x=1']) await assert.rejects(publish({ root, baseURL }), /site URL/);
+  await assert.rejects(publish({ root, baseURL: 'https://example.test/project/', basePath: '/' }), /must match/);
+});
+
+test('template values are substituted once and custom templates need an explicit content slot', () => {
+  const source = '<html><head><title><!--knott:title-->Old<!--/knott:title--></title><!--knott:head--><!--/knott:head--></head><body><!--knott:content-->Loading<!--/knott:content--></body></html>';
+  const result = renderTemplate(source, { title: '{{content}}', content: '<p>{{title}}</p>', head: '<meta name="knott-built">' }, { requireContent: true });
+  assert.match(result, /<title>\{\{content\}\}<\/title>/);
+  assert.match(result, /<p>\{\{title\}\}<\/p>/);
+  assert.throws(() => renderTemplate('<html><head></head><body>Custom page</body></html>', {}, { requireContent: true }), /content slot/);
+});
+
+test('a second build refuses an existing lock without changing output', async t => {
+  const { root } = await fixture(t);
+  await publish({ root });
+  const previous = await read(root, 'dist/index.html');
+  await write(root, '.knott-publish.lock', 'another process');
+  await assert.rejects(publish({ root }), /Another Knott build/);
+  assert.equal(await read(root, 'dist/index.html'), previous);
+  assert.equal(await read(root, '.knott-publish.lock'), 'another process');
+});

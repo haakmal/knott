@@ -1,101 +1,58 @@
 # Data API
 
-Import the core from a page inside your project:
+From a page at the project root:
 
 ```js
-import { knott } from './core/knott.js';
-
+import { knott } from './knott/core/knott.js';
 const games = await knott.get('games');
-const fourPlayers = games.filter(game =>
-  game.available &&
-  game.min_players <= 4 &&
-  game.max_players >= 4
-);
+const pool = games.filter(game => game.available);
 ```
 
-Adjust the relative import for nested pages. The default instance locates the project relative to its own module, not the current page. Strings return ordinary arrays; knots return ordinary objects. Returned values are copies.
-
-## Everyday methods
+Adjust nested-page imports. Results are copies of ordinary objects/arrays.
 
 | Method | Result |
 | --- | --- |
-| `await knott.config()` | Project manifest |
-| `await knott.get(name)` | All knots in a string |
-| `await knott.get(name, id)` | One knot, or `null` |
-| `await knott.schema(name)` | Field and presentation definitions |
-| `await knott.add(name, data)` | New knot with stable ID |
-| `await knott.update(name, id, patch)` | Updated knot |
-| `await knott.remove(name, id)` | Remove an unreferenced knot |
-| `await knott.refresh(name)` | Fetch current published data and schema, retaining local drafts |
-| `knott.subscribe(name, callback)` | Subscribe; returns an unsubscribe function |
+| `config()` / `schema(name)` | Manifest / structure |
+| `get(name, id?)` | All records, or one record / `null` |
+| `add(name, data)` | Validated record with stable ID |
+| `update(name, id, patch)` | Updated record |
+| `remove(name, id)` | Remove an unreferenced record |
+| `refresh(name)` | Refresh published files, retaining drafts |
+| `subscribe(name, fn)` | Subscription; returns unsubscribe function |
 
-Writes validate data and stage local drafts. They do not commit to Git automatically.
+These are async except `subscribe`. Use `'*'` for all changes. Writes stage drafts, not commits.
 
 ```js
-const play = await knott.add('plays', {
-  game_id: 'azul',
-  date: '2026-12-06',
-  players: 4
+await knott.createString({ id: 'notes', label: 'Notes',
+  fields: [{ name: 'title', type: 'text' }, { name: 'body', type: 'markdown' }]
 });
-
-const unsubscribe = knott.subscribe('plays', async () => {
-  const plays = await knott.get('plays');
-  console.log(plays.length);
-});
-
-// When the component is removed:
-unsubscribe();
+await knott.setStringPublishing('notes', { enabled: true, path: 'notes' });
+await knott.setFabric({ theme: 'editorial', string: 'notes' });
+await knott.setPublishing({ enabled: true, branch: 'main' });
 ```
 
-Subscriptions communicate changes within the running application. They are not a real-time server channel.
+`setPublishing` also accepts `siteUrl` and `workflow` (default `knott-publish.yml`). Status checks require a successful `deploy` job.
 
-## Structure and source
+`setSchema(name, schema)` validates existing data without migrating values. `presentation.detail` is an ordered field-key array; see [Fabric](fabric.md).
+
+## Source and drafts
+
+`readFile(path)` reads source. `stageFile(path, source)` stages managed data, schema or weave YAML; use settings methods for the manifest. `files()` returns managed files. `changes()` returns pending `{path, source, base}` entries; `status()` reports pending count and storage availability.
+
+`resetDrafts()` discards drafts. `acceptChanges(files)` acknowledges committed versions while deployment catches up. These are async except `changes` and `status`.
+
+To ignore browser drafts:
 
 ```js
-await knott.createString({
-  id: 'notes',
-  label: 'Notes',
-  fields: [
-    { name: 'title', label: 'Title', type: 'text', required: true },
-    { name: 'body', label: 'Body', type: 'textarea' }
-  ]
-});
-
-const schema = await knott.schema('notes');
-schema.fields[0].label = 'Heading';
-await knott.setSchema('notes', schema);
+import { createKnott } from './knott/core/knott.js';
+const published = createKnott({ storage: null });
 ```
-
-`setSchema` checks the existing records against the proposed structure. Breaking changes reject; it does not migrate data. `createString` creates schema and data files and updates the manifest together.
-
-`await knott.readFile(path)` returns source text. `await knott.stageFile(path, source)` stages a managed data, schema or weave file. These are the underlying operations used by the Loom to save configurations. Manifest changes go through `createString`.
-
-`knott.changes()` returns pending files as `{path, source, base}`. `await knott.files()` returns the known project files. `knott.status()` reports pending file count and whether browser persistence is available. `await knott.resetDrafts()` discards local drafts; export anything needed first.
-
-After a successful Git write, `knott.acceptChanges(committedFiles)` acknowledges the exact file versions sent. Edits made while the commit was running remain drafts. A committed snapshot stays visible while the static host catches up; `refresh` replaces it once the published source has caught up or changed again.
 
 ## Weaves
 
-A weave can be a function operating on an array:
-
 ```js
-import { randomPick } from './weaves/runtime.js';
-
-const game = randomPick(fourPlayers);
-console.log(game?.title ?? 'No matching games');
+import { randomPick } from './fabric/weaves/runtime.js';
+const choice = randomPick(pool); // null for an empty pool
 ```
 
-The optional runtime also exports `filterKnots`, `select`, `counter`, `runWeave`, `mountWeave`, `mountWeaves` and `generateSnippet`. See [weaves/README.md](../weaves/README.md) for configuration examples. Your own code can use standard array methods instead.
-
-## A separate instance
-
-```js
-import { createKnott } from './core/knott.js';
-
-const store = createKnott({
-  base: new URL('./', import.meta.url)
-});
-```
-
-A custom `fetcher` can be supplied for tests. The core is independent of the workbench and Loom.
-
+See [weaves](../fabric/weaves/README.md) for filter, counter and embedding functions. The Loom UI is deferred.

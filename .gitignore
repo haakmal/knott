@@ -2,3 +2,10 @@
 node_modules/
 .env
 .env.*
+dist/
+.knott-backups/
+knott-update-*/
+.knott-publish.lock
+.knott-upgrade.lock
+.knott-build-*/
+.knott-previous-*/

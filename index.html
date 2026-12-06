@@ -3,20 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Knott</title>
-  <link rel="stylesheet" href="themes/base.css">
-  <link rel="stylesheet" href="themes/index/style.css">
+  <meta name="color-scheme" content="light dark">
+  <title><!--knott:title-->Knott<!--/knott:title--></title>
+  <!--knott:head--><!--/knott:head-->
+  <link rel="stylesheet" href="fabric/style.css">
+  <link id="theme-style" rel="stylesheet" href="fabric/themes/index/style.css">
 </head>
 <body>
-  <main data-string="games" data-view="list">
-    <h1 id="title">Games</h1>
+  <main data-string="" data-view="">
+    <h1 id="title"><!--knott:title-->Knott<!--/knott:title--></h1>
+    <!--knott:content-->
     <p id="status" role="status">Loading…</p>
     <div id="knots"></div>
+    <!--/knott:content-->
   </main>
   <footer>
-    <a href="themes/">Themes</a>
-    <a href="workbench/">Workbench <span aria-hidden="true">↗</span></a>
+    <a href="fabric/themes/">Themes</a>
+    <a href="knott/">Workbench <span aria-hidden="true">↗</span></a>
   </footer>
-  <script type="module" src="assets/index.js"></script>
+  <script type="module" src="fabric/app.js"></script>
 </body>
 </html>

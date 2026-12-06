@@ -1,51 +1,61 @@
 # Fabric and themes
 
-A fabric is an ordinary website using Knott data. There is no theme engine and no build step.
+Use the supplied renderer, replace it, or read the API directly. Publishing settings select the homepage string and theme:
 
-## Try the same data three ways
-
-| Page | Presentation |
-| --- | --- |
-| `/` or `themes/index/` | Index: one line per knot |
-| `themes/editorial/` | Editorial: numbered entries and supporting fields |
-| `themes/table/` | Table: primary and secondary fields as columns |
-
-Open these relative to your project URL. The theme examples are independent of the workbench. The earlier board-game picker remains in `examples/boardgames/` for later experimentation.
-
-## Choose a string
-
-In `index.html`, change `games` to a string key from `knott.yaml`:
-
-```html
-<main data-string="games" data-view="list">
-  <h1 id="title">Games</h1>
-  <p id="status" role="status">Loading...</p>
-  <div id="knots"></div>
-</main>
-<script type="module" src="assets/index.js"></script>
+```yaml
+fabric:
+  theme: index
+  string: games
 ```
 
-The optional `assets/index.js` renderer reads the string label and its schema's `presentation.primary` and `presentation.secondary`. Index uses only the primary field; Editorial and Table also use secondary fields. Set `data-string=""` to use the first configured string. Record order is the YAML order. Values are displayed as text (lists are joined; references display their stored IDs). The renderer does not write anything. In the same browser and project address, local drafts are visible; commit and deploy to share them with other visitors.
+`fabric/themes/` contains Index, Editorial and Table, each with `index.html`, `knot.html` and `style.css`. Shared styles: `fabric/style.css`. List renderer: `fabric/app.js`. Source previews include drafts; generated pages remain static.
 
-## Change the appearance
+## Lists and pages
 
-Each example has its own `index.html` and `style.css` in `themes/`. A shared, optional `themes/base.css` provides typography, neutral colour tokens and automatic light/dark appearance.
+Schema presentation selects fields:
 
-To use Editorial on the root page, change `data-view="list"` to `data-view="editorial"` and change `themes/index/style.css` to `themes/editorial/style.css`. For Table use `data-view="table"` and `themes/table/style.css`. You can also change the HTML and CSS directly or remove the renderer completely.
-
-## Use Knott without the example renderer
-
-```html
-<ul id="games"></ul>
-<script type="module">
-  import { knott } from './core/knott.js';
-  const games = await knott.get('games');
-  for (const game of games) {
-    const item = document.createElement('li');
-    item.textContent = game.title;
-    document.querySelector('#games').append(item);
-  }
-</script>
+```yaml
+presentation:
+  primary: title
+  secondary: [categories, min_players, max_players]
+  detail: [notes, categories, available]
 ```
 
-Adjust the import path for nested pages. The API handles data retrieval, and the HTML, CSS and JavaScript are yours to change. See [API](api.md) for other operations.
+Omit `detail` for all fields, with the primary label as heading. Include `id` explicitly if needed. References show labels and link to enabled pages.
+
+Enable pages in Publishing, or in the manifest:
+
+```yaml
+strings:
+  games:
+    label: Games
+    schema: data/schemas/games.yaml
+    data: data/strings/games.yaml
+    publish: { enabled: true, path: games }
+```
+
+`id: azul` becomes `/games/azul/`. An explicit `slug` overrides the stable-ID fallback. Use lowercase letters, numbers, hyphens and underscores. Conflicting paths fail validation or the build.
+
+## Templates
+
+Root `index.html` is the homepage; collections use the theme index template. Comment slots retain source fallbacks:
+
+```html
+<h1 id="title"><!--knott:title-->Games<!--/knott:title--></h1>
+<!--knott:content-->
+<p id="status">Loading…</p>
+<div id="knots"></div>
+<!--/knott:content-->
+```
+
+Keep `knott:head` in `<head>` for metadata. The source renderer also needs `main[data-string][data-view]` and the IDs above. Empty data attributes use the manifest's string and theme.
+
+Knot templates support `{{title}}`, `{{content}}`, `{{head}}`, `{{base}}`, `{{string}}` and `{{backHref}}`. The base includes leading/trailing slashes. Content and metadata are HTML; text values are escaped. Relative `href` and `src` attributes are rebased for generated pages. Templates are trusted code, not a general template language.
+
+## Content
+
+Markdown supports paragraphs, headings, lists, quotes, emphasis, links and code; raw HTML is escaped. Plain text retains line breaks. Images accept paths such as `fabric/media/azul.jpg` or HTTP(S) URLs. Relative links/images start at the project root; no media uploader is included.
+
+`description` or `summary` supplies record metadata, falling back to `project.description`. A record's `image` can supply a social image. `publishing.siteUrl`, or the workflow's URL, enables canonical links and a sitemap. Local builds can override it with `--base-url`.
+
+Weaves remain optional JavaScript. The board-game example is in `fabric/examples/boardgames/`; the Loom and visual placement controls remain deferred.

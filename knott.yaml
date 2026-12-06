@@ -4,9 +4,20 @@ project:
 strings:
   games:
     label: Games
-    schema: schemas/games.yaml
-    data: strings/games.yaml
+    schema: data/schemas/games.yaml
+    data: data/strings/games.yaml
+    publish:
+      enabled: true
+      path: games
   plays:
     label: Play history
-    schema: schemas/plays.yaml
-    data: strings/plays.yaml
+    schema: data/schemas/plays.yaml
+    data: data/strings/plays.yaml
+weaves: fabric/weaves/saved.yaml
+fabric:
+  theme: index
+  string: games
+publishing:
+  enabled: true
+  branch: main
+  workflow: knott-publish.yml
