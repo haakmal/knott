@@ -8,7 +8,6 @@
 .loom-state,.loom-muted,.loom-embed-hint { color:var(--muted); font-size:12px; }
 .loom-columns { display:grid; grid-template-columns:minmax(260px,350px) minmax(0,1fr); flex:1; min-height:0; min-width:0; }
 .loom-config { display:flex; flex-direction:column; gap:var(--space-6); padding:var(--space-6) var(--gutter); min-width:0; overflow:auto; border-right:1px solid var(--border); scrollbar-width:thin; }
-.loom-config>h2 { font-size:14px; letter-spacing:0; }
 .loom-field { display:flex; flex-direction:column; gap:var(--space-2); min-width:0; }
 .loom-section-head,.loom-preview-head { min-width:0; }
 .loom-section-head>h3,.loom-preview-head>h2 { display:flex; align-items:center; min-height:var(--space-6); }

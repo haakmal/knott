@@ -1,6 +1,6 @@
 # Weaves
 
-The [Loom](../../docs/loom.md) configures a randomiser and renders the same component as the website. Filter, Randomiser and Counter operations are also ordinary JavaScript.
+The [Loom](../../docs/loom.md) configures Randomisers, Filtered lists and Counters, and renders the same components as the website. Type chooses the output; Conditions choose its records. These operations are also ordinary JavaScript.
 
 Start with [Weave recipes](../../docs/weave-recipes.md) for copyable configurations, a visitor-controlled player filter and a picker that favours fewer recorded plays. The examples use the current runtime and explain where each file belongs.
 
@@ -15,7 +15,7 @@ const choice = randomPick(games.filter(game => game.available));
 
 ## Saved configurations
 
-Configurations are an array in the manifest's `weaves` path, defaulting to `fabric/weaves/saved.yaml`. Each has a stable unique `id`, `type` and source String. `loadWeaves(knott)` reads that list; `validateWeave(config, schema?)` checks its structure and optional schema-specific conditions.
+Configurations are an array in the manifest's `weaves` path, defaulting to `fabric/weaves/saved.yaml`. Each has a stable unique `id`, `type` and source String. YAML type values are `randomiser`, `filter` and `counter`. Loom's Type control preserves the saved ID and other settings when switching between them. `loadWeaves(knott)` reads that list; `validateWeave(config, schema?)` checks its structure and optional schema-specific conditions.
 
 ```js
 import { loadWeaves, generateEmbed } from './fabric/weaves/runtime.js';
@@ -23,7 +23,7 @@ const saved = await loadWeaves(knott);
 const html = generateEmbed(saved[0].id, { basePath: './' });
 ```
 
-`generateEmbed()` supplies a `data-knott-weave="saved-id"` section, optional `style.css` and external `embed.js` module. The loader uses `createKnott({storage:null})` so public widgets read published files only. Configuration changes reach the placed widget after Save, Publish and a page reload. Changing its name keeps the ID. Deleted IDs report a missing configuration.
+`generateEmbed()` supplies a `data-knott-weave="saved-id"` section, optional `style.css` and external `embed.js` module. The loader uses `createKnott({storage:null})` so public widgets read published files only. Configuration changes reach the placed widget after Save, Publish and a page reload. Changing its name or type keeps the ID and existing embed. Deleted IDs report a missing configuration.
 
 Its `basePath` starts at the HTML **source file**: `./` for root `index.html`, or `../../../` for `fabric/themes/index/index.html`. The publisher rebases the script `src` and stylesheet `href`. The loader's own imports resolve from its stable module location, so template previews and generated pages use the same snippet even at different URL depths.
 

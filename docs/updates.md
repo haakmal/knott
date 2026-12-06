@@ -1,5 +1,36 @@
 # Updates
 
+## 03C.3 → 03C.4: choose a weave type
+
+Version **0.4.4** lets Loom create **Randomisers**, **Filtered lists** and **Counters** through a Type dropdown at the top of the configuration panel. It uses the current runtime and saved weave format. Apply the **update** TAR over **03C.3 / 0.4.3**. The full TAR is a starter for an empty folder.
+
+Save open browser forms before refreshing. Commit local edits first, and pull any commits made through the CMS before applying the update. From your project folder:
+
+```bash
+git status --short
+git pull --ff-only
+tar -xf ~/Downloads/knott-03C.4-loom-types-update.tar
+git diff --stat
+```
+
+Skip `git pull` if there is no remote. Merge affected application or guide files if you customised them. The update preserves collection data, schemas, saved weave configurations, homepage and themes.
+
+For a local check, start the normal static server and hard-refresh `/knott/?view=loom`. Choose **New weave**, enter a name and select **Filtered list**. Set a String and conditions, then change Type to **Counter**: the preview should count the same matches. Switch to **Randomiser** to pick from them. Name, conditions and selection remain in place; Button text appears only for the Randomiser.
+
+```bash
+node --test knott/tests/loom.test.js knott/tests/weaves-runtime.test.js
+git add knott/workbench/loom.js knott/workbench/styles/loom.css \
+  knott/tests/loom.test.js knott/tests/weaves-runtime.test.js \
+  knott/publish.mjs docs fabric/weaves/README.md \
+  README.md CHANGELOG.md package.json release.json
+git commit -m "Add weave type selection in Loom (03C.4)"
+git push
+```
+
+After deployment, hard-refresh the hosted workbench once. Changing a saved weave's type is a normal draft: **Save**, then **Publish**. Its ID stays the same, so an existing saved-ID embed uses the new output after deployment and reload. The older copied-configuration snippets remain snapshots and need to be regenerated if their copied settings change.
+
+To roll back the code update, revert its commit and push. All three saved types were already supported by the previous runtime, so their configurations remain readable. Any separate configuration edits made afterward have their own Git history.
+
 ## 03C.2 → 03C.3: weave recipes
 
 Version **0.4.3** adds [Weave recipes](weave-recipes.md), links from the existing guides and updated release metadata. Apply the **update** TAR over **03C.2 / 0.4.2**. The full TAR is a starter for an empty folder. The update contains no replacement data, schema, saved weave configuration, homepage, theme or workbench interface files.

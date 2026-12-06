@@ -83,7 +83,7 @@ import { randomPick } from './fabric/weaves/runtime.js';
 const choice = randomPick(pool); // null for an empty pool
 ```
 
-See [weaves](../fabric/weaves/README.md) for filtering, counting, validation and mounting. The [Loom](loom.md) provides a small editor for the same runtime. [Weave recipes](weave-recipes.md) give complete configurations and custom page examples using these APIs.
+See [weaves](../fabric/weaves/README.md) for filtering, counting, validation and mounting. The [Loom](loom.md) creates Randomisers, Filtered lists and Counters with the same source and condition controls. Their YAML `type` values are `randomiser`, `filter` and `counter`. [Weave recipes](weave-recipes.md) give complete configurations and custom page examples using these APIs.
 
 ```js
 import { loadWeaves, generateEmbed } from './fabric/weaves/runtime.js';
@@ -91,6 +91,6 @@ const saved = await loadWeaves(knott); // honours the manifest's weaves path
 const html = generateEmbed(saved[0].id, { basePath: './' });
 ```
 
-`generateEmbed()` references a saved ID and uses a published-only client. `generateSnippet()` retains the earlier inline configuration format; changing a saved weave does not update an inline snapshot. `mountWeave(root, {knott, config})` renders an unsaved configuration for preview. Both mounting functions return a cleanup function.
+`generateEmbed()` references a saved ID and uses a published-only client. Changing a saved weave's type in Loom retains that ID; Save and Publish updates the placed component without new HTML. `generateSnippet()` retains the earlier inline configuration format; changing a saved weave does not update an inline snapshot. `mountWeave(root, {knott, config})` renders an unsaved configuration for preview. Both mounting functions return a cleanup function.
 
 For `generateEmbed()`, `basePath` is relative to the HTML source file. It supplies an external `fabric/weaves/embed.js` script whose asset URL can be rebased during publishing. Use `../../../` when placing the embed in `fabric/themes/index/index.html`; the same markup then works in that theme preview and a generated collection page.

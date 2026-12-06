@@ -1,5 +1,15 @@
 # Changelog
 
+## 03C.4 — Loom types / 0.4.4 — 2026-12-06
+
+- Replaced the configuration panel's type heading with a labelled Type dropdown: Randomiser, Filtered list and Counter. Each can now be created directly in Loom, using the same String and condition controls.
+- Kept names, sources, conditions, selected-record restrictions, result fields and stable IDs when switching type. Button text is shown only for a Randomiser and retained when switching away and back.
+- Updated the live preview and normal draft/save flow when Type changes. Saved-ID embeds follow the changed output after Save, Publish and reload, without replacing their HTML.
+- Kept the current form inputs and keyboard focus in place while changing type. Added short contextual help using the existing field layout and made the initial saved-weave choice follow its file order.
+- Updated the recipe guide to start with the Loom controls for common uses. YAML remains an optional configuration route, with explicit guidance for selected-record lists and result-field overrides. Visitor controls and weighted history examples remain custom JavaScript.
+
+Validation: all 187 tests pass. Coverage includes creation and reopening of all three types, state and focus preservation, save/discard behavior and published-only embeds following saved type changes. The project builds eight pages, and the overlay is checked against 03C.3.
+
 ## 03C.3 — Weave recipes / 0.4.3 — 2026-12-06
 
 - Added a compact recipe guide for filtered lists, counters, selected-record randomisers, missing values and date windows, using the supplied data and actual field keys.

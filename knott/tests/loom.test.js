@@ -69,6 +69,9 @@ await test('Loom is a compact labelled editor and uses the runtime component for
   assert.equal(view.byId('loom-weave').value, 'game-picker');
   assert.equal(view.byId('loom-save').disabled, true);
   assert.equal(view.controller.isDirty(), false);
+  assert.equal(view.input('type').value, 'randomiser');
+  assert.deepEqual(view.input('type').children.map(node => [node.value, node.textContent]), [['randomiser', 'Randomiser'], ['filter', 'Filtered list'], ['counter', 'Counter']]);
+  assert.ok([...view.host.querySelectorAll('label')].some(node => node.textContent === 'Type' && node.htmlFor === view.input('type').id));
   assert.ok(view.host.querySelector('.knott-weave-action'));
   assert.equal(view.byId('loom-code-toggle').textContent, 'View code');
   assert.equal(view.byId('loom-code-toggle').querySelector('span').dataset.icon, 'code');
@@ -101,9 +104,10 @@ await test('saving uses the configured YAML path and retains other weave types a
   view.controller.destroy();
 });
 
-await test('new Randomiser IDs are unique and stable after renaming; code follows the saved ID', async () => {
+await test('all weave types can be created, saved and reopened with stable embed IDs', async () => {
   const view = await setup();
   await view.click('New weave');
+  assert.equal(view.input('type').value, 'randomiser');
   assert.equal(view.input('name').value, '');
   assert.equal(view.byId('loom-copy').disabled, true);
   await view.edit('name', 'Game picker');
@@ -122,6 +126,82 @@ await test('new Randomiser IDs are unique and stable after renaming; code follow
   await view.edit('embedPath', '../../');
   await view.click('Copy embed');
   assert.match(copied.at(-1), /src="\.\.\/\.\.\/fabric\/weaves\/embed\.js"/);
+  const createdIds = [{ id: 'game-picker-2', type: 'randomiser', name: 'Tonight' }];
+  for (const [type, name] of [['filter', 'Available list'], ['counter', 'Available count']]) {
+    await view.click('New weave');
+    assert.equal(view.input('type').value, 'randomiser');
+    await view.edit('name', name); await view.edit('type', type, 'change');
+    assert.equal(view.input('buttonLabel'), undefined);
+    await view.click('Add condition');
+    await view.edit('rule-0-field', 'available', 'change');
+    await view.click('Save');
+    const saved = (await view.saved()).at(-1);
+    assert.equal(saved.type, type); assert.equal(saved.name, name); assert.equal(saved.source, 'games');
+    assert.deepEqual(saved.filters, [{ field: 'available', operator: 'eq', value: true }]);
+    assert.equal(view.controller.isDirty(), false); assert.equal(view.byId('loom-copy').disabled, false);
+    await view.click('Copy embed'); assert.ok(copied.at(-1).includes(`data-knott-weave="${saved.id}"`));
+    createdIds.push({ id: saved.id, type, name });
+  }
+  view.controller.destroy();
+  view.controller = await mountLoom({ host: view.host, knott: view.knott });
+  for (const item of createdIds) {
+    await view.edit('weave', item.id, 'change');
+    assert.equal(view.input('type').value, item.type); assert.equal(view.input('name').value, item.name);
+    assert.equal(view.byId('loom-weave').value, item.id); assert.equal(view.byId('loom-copy').disabled, false);
+    assert.equal(!!view.input('buttonLabel'), item.type === 'randomiser');
+  }
+  view.controller.destroy();
+});
+
+await test('type changes preserve the same configuration, input state and ID through round trips, saves and discard', async () => {
+  const configured = { id: 'curated-games', name: 'Curated games', type: 'counter', source: 'games',
+    filters: [{ field: 'available', operator: 'eq', value: true }, { field: 'min_players', operator: 'lte', value: 2 }, { field: 'max_players', operator: 'gte', value: 4 }],
+    selectedIds: ['azul', 'cascadia'], display: 'id', buttonLabel: 'Pick tonight' };
+  const view = await setup({ items: [configured, initial[0]] });
+  assert.equal(view.byId('loom-weave').value, configured.id);
+  assert.equal(view.input('type').value, 'counter');
+  assert.equal(view.host.querySelector('.knott-weave-count').textContent, '2');
+  const typeInput = view.input('type'), nameInput = view.input('name'), numberInput = view.input('rule-1-value');
+  await view.edit('rule-1-value', '2.0');
+  for (const type of ['filter', 'randomiser', 'counter']) {
+    typeInput.focus();
+    await view.edit('type', type, 'change');
+    assert.equal(view.input('type'), typeInput); assert.equal(document.activeElement, typeInput);
+    assert.equal(view.input('name'), nameInput); assert.equal(view.input('rule-1-value'), numberInput);
+    assert.equal(numberInput.value, '2.0'); assert.equal(view.input('source').value, 'games');
+    assert.equal(view.controller.isDirty(), type !== 'counter');
+    assert.equal(view.byId('loom-copy').disabled, type !== 'counter');
+    assert.equal(!!view.input('buttonLabel'), type === 'randomiser');
+    if (type === 'filter') assert.deepEqual([...view.host.querySelectorAll('li')].map(node => node.textContent), ['azul', 'cascadia']);
+    if (type === 'randomiser') assert.equal(view.input('buttonLabel').value, 'Pick tonight');
+    if (type === 'counter') assert.equal(view.host.querySelector('.knott-weave-count').textContent, '2');
+  }
+  assert.deepEqual((await view.saved())[0], configured); assert.equal(view.knott.changes().length, 0);
+  await view.edit('type', 'randomiser', 'change'); await view.click('Save');
+  assert.deepEqual((await view.saved())[0], { ...configured, type: 'randomiser' });
+  await view.click('Copy embed'); assert.ok(copied.at(-1).includes(`data-knott-weave="${configured.id}"`));
+  await view.edit('name', 'Unsaved name'); await view.edit('type', 'filter', 'change');
+  assert.equal(view.input('name').value, 'Unsaved name'); assert.equal(view.byId('loom-copy').disabled, true);
+  confirmation = false; await view.click('Discard'); assert.equal(view.input('type').value, 'filter');
+  confirmation = true; await view.click('Discard');
+  assert.equal(view.input('type').value, 'randomiser'); assert.equal(view.input('name').value, configured.name);
+  assert.equal(view.input('buttonLabel').value, 'Pick tonight'); assert.equal(view.controller.isDirty(), false);
+  await view.edit('type', 'counter', 'change'); await view.click('Save');
+  assert.deepEqual((await view.saved())[0], configured); assert.deepEqual((await view.saved())[1], initial[0]);
+  view.controller.destroy();
+  let block = false, release, started;
+  const pause = new Promise(resolve => { release = resolve; });
+  const loading = new Promise(resolve => { started = resolve; });
+  const delayed = { ...view.knott, get: async (...args) => { if (block) { started(); await pause; } return view.knott.get(...args); } };
+  view.controller = await mountLoom({ host: view.host, knott: delayed });
+  block = true;
+  const selector = view.input('type'); selector.focus(); selector.value = 'filter';
+  const changing = selector.fire('change');
+  await loading;
+  const movedTo = view.input('name'); movedTo.focus();
+  release(); await changing; await settle();
+  assert.equal(document.activeElement, movedTo);
+  assert.equal(view.input('name'), movedTo); assert.equal(view.input('type'), selector);
   view.controller.destroy();
 });
 
@@ -199,12 +279,13 @@ await test('a concurrent edit is retained and local unfinished work is not silen
 await test('saving merges unrelated newly saved weaves and deleting only removes the selected weave', async () => {
   const view = await setup();
   await view.edit('name', 'My picker');
-  const latest = await view.saved(); latest.push({ id: 'another', name: 'Another', type: 'filter', source: 'games', filters: [] });
+  const latest = await view.saved(); latest.push({ id: 'another', name: 'Another', type: 'randomiser', source: 'games', filters: [] });
   await view.knott.stageFile('data/weaves.yaml', stringify(latest)); await settle();
   await view.click('Save');
   assert.equal((await view.saved()).length, 3);
   await view.click('Delete');
   assert.deepEqual((await view.saved()).map(item => item.id), ['game-count', 'another']);
+  assert.equal(view.byId('loom-weave').value, 'game-count'); assert.equal(view.input('type').value, 'counter');
   view.controller.destroy();
 });
 

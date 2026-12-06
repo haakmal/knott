@@ -2,7 +2,7 @@
 
 A small Git-based CMS with an optional static publisher.
 
-**Prototype 03C.3 · 0.4.3**
+**Prototype 03C.4 · 0.4.4**
 
 Edit YAML in the browser and publish clean HTML URLs. Ordinary HTML, CSS and JavaScript; no framework, database or package installation.
 
@@ -18,7 +18,7 @@ Open [the workbench](http://localhost:8000/knott/) or [homepage](http://localhos
 
 Select a **String**, then choose **Knots** for records or **Fields** for structure. **Presentation** controls the selected string's display. String actions includes creation, export and removal. Removing a string keeps its YAML files; see the workbench guide for references and recovery.
 
-The header switches between **Workbench** and **Loom**. Each keeps its working state, including unfinished forms. Loom creates randomisers: choose a String, add optional conditions, try the live preview, then Save and Copy embed. A placed embed follows the saved weave's ID; publishing changes its configuration without replacing the HTML. See the [Loom guide](docs/loom.md). [Weave recipes](docs/weave-recipes.md) provide copyable filtered lists, counts, shortlists, date ranges, visitor controls and a picker informed by recorded plays.
+The header switches between **Workbench** and **Loom**. Each keeps its working state, including unfinished forms. Loom creates Randomisers, Filtered lists and Counters: choose a Type and String, add optional conditions, try the live preview, then Save and Copy embed. Changing Type keeps the same conditions and saved ID. A placed embed follows that ID; publishing changes its output without replacing the HTML. See the [Loom guide](docs/loom.md). [Weave recipes](docs/weave-recipes.md) provide filtered lists, counts, shortlists, date ranges, visitor controls and a picker informed by recorded plays.
 
 The initial embed is placed in a source HTML file using a local editor or GitHub's file editor, then committed through Git. Knott currently stages managed YAML drafts, not external HTML edits. For the homepage, insert the complete embed before the `knott:content` opening comment; the publisher replaces the contents of that marked region.
 

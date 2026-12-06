@@ -1,6 +1,6 @@
 # Weave recipes
 
-Copy a recipe, change its source and field names, then place it in your HTML. These examples use the supplied Games and Play history data. A weave reads records; picking or filtering does not change them.
+Create a recipe in Loom, choose its source and conditions, then place its embed in your HTML. The YAML examples show the same configurations and can also be copied into a file. These examples use the supplied Games and Play history data. A weave reads records; picking or filtering does not change them.
 
 | Use | Recipe |
 | --- | --- |
@@ -14,7 +14,24 @@ Copy a recipe, change its source and field names, then place it in your HTML. Th
 
 ## Use a saved recipe
 
-The first five recipes are saved configurations. Their filters are fixed until you edit the configuration. A `filter` displays a list; it does not add search boxes or dropdowns to the website. The visitor-controlled recipe below shows how to add those controls.
+The first five recipes are saved configurations. Their conditions are fixed until you edit the configuration. A **Filtered list** displays matching records; it does not add search boxes or dropdowns to the website. The visitor-controlled recipe below shows how to add those controls.
+
+1. In Loom, choose **New weave**, give it a **Name**, choose its **Type**, and select its **String**.
+2. Add the recipe's **Conditions**, using the field labels shown by that String.
+3. Try the preview, then **Save**. Use **Copy embed**, place the complete block in your source HTML, and commit the HTML.
+4. **Publish** the saved configuration. Reload the website after deployment.
+
+| Recipe YAML | Loom control |
+| --- | --- |
+| `name` | Name |
+| `type: randomiser` / `filter` / `counter` | Type: Randomiser / Filtered list / Counter |
+| `source` | String |
+| `filters` | Conditions: field, comparison and value |
+| `buttonLabel` | Button text, shown for Randomisers |
+
+Type selects the output; Conditions select the records. Switching Type retains the other settings and saved ID. Save and Publish the change to update an existing embed without replacing its HTML. Specific record IDs and a custom result field still use the optional YAML route below.
+
+### Optional YAML
 
 Publish or export any existing browser draft of the weave file before editing it elsewhere. If you publish from the browser, pull that Git commit before making local edits.
 
@@ -23,7 +40,7 @@ Publish or export any existing browser draft of the weave file before editing it
 3. Commit the YAML and let the site deploy. Reload Loom, choose the saved weave, and preview it.
 4. Use **Copy embed**, place the complete block in your source HTML, then commit the HTML.
 
-**New weave** currently creates Randomisers. Add Filter and Counter recipes through the YAML file first; Loom can then edit their conditions, preview them and copy their embeds. A later rename keeps the ID, so your placed HTML can stay as it is.
+### Place the weave
 
 The path in **View code** is relative to the HTML source file:
 
@@ -35,7 +52,7 @@ The path in **View code** is relative to the HTML source file:
 
 The root file is the homepage. The theme files supply the Index preview and generated collection or entry pages when Index is the selected theme. Keep embeds outside `<!--knott:content-->…<!--/knott:content-->`, or outside `{{content}}` in an entry template. See [Loom](loom.md#place-it-in-html) for placement and publishing.
 
-For example, this complete block places the first recipe on the root homepage:
+For example, this complete block places the first YAML recipe on the root homepage. For a weave created in Loom, use its copied embed so the ID matches the one Loom assigned:
 
 ```html
 <link rel="stylesheet" href="./fabric/weaves/style.css">
@@ -48,6 +65,8 @@ Change both asset prefixes to `../../../` for the Index theme template. Several 
 ## Four-player strategy games
 
 **Result:** a list of available Strategy games whose player range includes four. The supplied data returns Azul and Root. Remove the last condition to list all six games that support four players.
+
+In Loom, choose **Filtered list** and **Games**. Add Available **is** Yes, Minimum players **is at most** 4, Maximum players **is at least** 4, and Categories **contains** Strategy.
 
 ```yaml
 - id: four-player-strategy
@@ -69,11 +88,13 @@ Change both asset prefixes to `../../../` for the Index theme template. Several 
       value: Strategy
 ```
 
-Every condition must match. Use the field keys from the schema, such as `min_players`, rather than their labels. To support a different group size, change both numeric values. `contains` matches a whole category, ignoring case.
+Every condition must match. In YAML, use the field keys from the schema, such as `min_players`, rather than their labels. To support a different group size, change both numeric values. `contains` matches a whole category, ignoring case.
 
 ## Count available games
 
 **Result:** the number of matching records: six in the supplied data. A counter counts records; it does not add up a numeric field.
+
+In Loom, choose **Counter** and **Games**, then add Available **is** Yes.
 
 ```yaml
 - id: available-total
@@ -91,6 +112,8 @@ Use the same conditions as a filtered list if the count should describe that lis
 ## Choose from a shortlist
 
 **Result:** a button that picks Azul or Root with equal probability, provided the selected game is available.
+
+Add this recipe through the optional YAML route to set its `selectedIds`. Loom can then edit the name, Type, String, conditions and Button text. It preserves the shortlist when switching Type and offers **Clear selection**, but does not yet provide a control for choosing those IDs.
 
 ```yaml
 - id: shortlist-picker
@@ -113,6 +136,8 @@ Use stable record IDs, not titles or page slugs. `selectedIds` and conditions ap
 
 **Result:** a list of records needing notes. All six supplied games initially match.
 
+In Loom, choose **Filtered list** and **Games**, then add Notes **is empty**.
+
 ```yaml
 - id: games-without-notes
   name: Games without notes
@@ -123,11 +148,13 @@ Use stable record IDs, not titles or page slugs. `selectedIds` and conditions ap
       operator: empty
 ```
 
-`empty` needs no `value`. It matches a missing field, `null`, an empty string or an empty list. Zero, `false` and whitespace-only text are not empty. Change it to `filled` to show records that have a value. This is a useful Workbench preview or personal page; publishing it makes the list visible to visitors too.
+`empty` needs no `value`. It matches a missing field, `null`, an empty string or an empty list. Zero, `false` and whitespace-only text are not empty. Change it to `filled` to show records that have a value. This is a useful Loom preview or personal page; publishing it makes the list visible to visitors too.
 
 ## Plays in a month
 
-**Result:** Play history entries in December 2026. The sample data returns one record, displayed by its date. Change `type` to `counter` for a monthly total.
+**Result:** Play history entries in December 2026. The sample data returns one record. Choose **Counter** instead for a monthly total.
+
+In Loom, choose **Filtered list** and **Play history**. Add Date **is at least** 2026-12-01 and Date **is less than** 2027-01-01. Labels use the String's primary field. The optional YAML below sets `display: date` to show dates instead; Loom retains that override when editing the saved weave.
 
 ```yaml
 - id: december-plays

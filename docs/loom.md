@@ -4,19 +4,25 @@ Open `/knott/` and select **Loom** in the header, or open `/knott/?view=loom`. I
 
 For copyable filters, counters, shortlists, visitor controls and a less-played picker, see [Weave recipes](weave-recipes.md). The guide shows which configurations Loom can edit and which interactions use a small custom JavaScript module.
 
-## Make a randomiser
+## Make a weave
 
 1. Choose **New weave**.
-2. Give it a **Name** and select its **String**.
+2. Give it a **Name**, choose a **Type**, and select its **String**.
 3. Add optional **Conditions**. Every condition must match; none means all records.
-4. Set the **Button text**, then try the preview.
+4. For a Randomiser, set the **Button text**. Try the preview.
 5. **Save** the configuration as a browser draft.
 
-For a game picker supporting four players, use Available **is** Yes, Minimum players **is at most** 4, and Maximum players **is at least** 4. The result label inherits the String's primary field. Numeric, date and Boolean conditions keep their types.
+| Type | Output |
+| --- | --- |
+| Randomiser | A button that picks one matching record |
+| Filtered list | All matching records |
+| Counter | The number of matching records |
+
+Type controls the output; Conditions choose which records it uses. New weaves start as Randomisers. For a game picker supporting four players, use Available **is** Yes, Minimum players **is at most** 4, and Maximum players **is at least** 4. The result label inherits the String's primary field. Numeric, date and Boolean conditions keep their types.
 
 The preview is the same component used on the website. It reads saved local data drafts and the current weave form. Save a record in Workbench before testing that record's changes in Loom. Picking a result does not record a play or write data. Preview links open a new tab; eligible clean URLs need a published or locally built site.
 
-New weaves are Randomisers. Existing Filter and Counter configurations remain available with the same source and condition controls. An existing explicit result field or selected-record restriction is retained and shown when it differs from the normal defaults.
+Changing Type preserves the name, String, conditions and saved ID. Button text appears only for Randomisers and is retained when switching away and back. An existing explicit result field or selected-record restriction is also retained. These two options can be set in YAML; Loom shows an existing override and can clear a selected-record restriction, but does not add a record picker or result-field selector. See the recipes for those cases.
 
 ## Place it in HTML
 
@@ -34,7 +40,7 @@ For the supplied homepage, open the source `index.html` in your editor or GitHub
 
 Commit this HTML edit using local Git or GitHub's file editor. It will be a normal repository commit, but it will not appear as a pending change in Knott's review. The current CMS tracks its managed YAML drafts, not files changed by another editor. Copy embed only copies text; it does not change a page or add an HTML draft. Publish the saved weave configuration as well so the embed can find its ID.
 
-Once the section is placed, changes to that weave's conditions, name and button text use the normal Loom Save and Publish workflow. The HTML connection stays in place.
+Once the section is placed, changes to that weave's type, conditions, name and button text use the normal Loom Save and Publish workflow. The HTML connection stays in place.
 
 The section refers to a saved configuration:
 
@@ -44,7 +50,7 @@ The section refers to a saved configuration:
 
 The generated HTML loads `fabric/weaves/embed.js`. That small external module imports `createKnott` and `mountWeaves` from its own stable file location, reads the manifest's weave file and renders the named configuration. The publisher can adjust its `src` along with the stylesheet's `href`, so an embed works in the source theme preview and generated collection page. It does not contain a token or repository credentials. Several sections can share a page; one stylesheet link and one module loader are sufficient.
 
-Renaming a saved weave keeps its ID. Change conditions in Loom, Save and Publish, then reload the website. The existing section reads the new configuration without copying new HTML. Saved configuration and data must both be published to reach visitors. The public loader ignores browser drafts.
+Renaming a saved weave or changing its Type keeps its ID. Save and Publish, then reload the website. The existing section reads the new configuration without copying new HTML. Saved configuration and data must both be published to reach visitors. The public loader ignores browser drafts.
 
 **Copy embed** becomes available when the form is saved and valid. Clipboard access may be unavailable in some local browser contexts; the code is selected for manual copying instead.
 

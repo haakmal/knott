@@ -179,8 +179,19 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   function renderConfig() {
     configPane.replaceChildren();
     if (!current) return;
-    configPane.append(el('h2', types[current.type] || 'Weave'));
-    const name = textControl('name', current.name, value => { current.name = value; }); name.placeholder = 'Game picker';
+    const typeSelect = el('select'); typeSelect.name = 'type';
+    Object.entries(types).forEach(([value, label]) => typeSelect.append(option(value, label)));
+    typeSelect.value = current.type;
+    typeSelect.addEventListener('change', async () => {
+      const next = typeSelect.value;
+      if (!alive || busy || refreshing || sourceLoading || !Object.hasOwn(types, next)) { typeSelect.value = current.type; return; }
+      if (next === current.type) return;
+      current.type = next;
+      // Retain the actual condition inputs, including incomplete native number input.
+      renderButtonText(); await changed();
+    });
+    configPane.append(field('Type', typeSelect, 'Randomiser picks one matching record. Filtered list shows every match. Counter shows how many records match. Changing type keeps this weave’s source and conditions.'));
+    const name = textControl('name', current.name, value => { current.name = value; }); name.placeholder = 'Weave name';
     configPane.append(field('Name', name, 'The name shown above this weave. Renaming keeps its saved ID, so placed embeds continue to work.'));
     const sourceSelect = el('select'); sourceSelect.name = 'source';
     if (!Object.keys(manifest.strings).length) sourceSelect.append(option('', 'No Strings available'));
@@ -195,7 +206,13 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       await readSchema(); renderConfig(); await changed();
     });
     configPane.append(field('String', sourceSelect, 'The collection this weave reads. Conditions use fields from this String.'));
-    if (current.type === 'randomiser') configPane.append(field('Button text', textControl('buttonLabel', current.buttonLabel || '', value => { current.buttonLabel = value; }), 'The action shown on the website. Leave blank to use “Pick a knot”.'));
+    const buttonSlot = el('div');
+    function renderButtonText() {
+      buttonSlot.hidden = current.type !== 'randomiser';
+      buttonSlot.replaceChildren();
+      if (!buttonSlot.hidden) buttonSlot.append(field('Button text', textControl('buttonLabel', current.buttonLabel || '', value => { current.buttonLabel = value; }), 'The action shown on the website. Leave blank to use “Pick a knot”.'));
+    }
+    renderButtonText(); configPane.append(buttonSlot);
     const conditions = el('section', null, 'loom-conditions');
     const conditionsHead = el('div', null, 'field-head loom-section-head');
     conditionsHead.append(el('h3', 'Conditions'), helpHint('Every condition must match. Without conditions, every record in the String is eligible. Numbers, dates and Yes/No values retain their types.', 'Help: Conditions'));
@@ -360,7 +377,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       const next = latest.filter(item => item.id !== selected);
       await knott.stageFile(path, stringify(next));
       if (!alive) return;
-      saved = next; await setCurrent(saved.find(item => item.type === 'randomiser') || saved[0] || null);
+      saved = next; await setCurrent(saved[0] || null);
       notify('Weave removal saved as a draft.', 'success');
     } catch (error) { if (alive) notify(error.message, 'error'); }
     finally { if (alive) await finishWrite(); }
@@ -377,7 +394,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       manifest = nextManifest; saved = latest; loadError = '';
       if (!current) {
         filePath = manifest.weaves || 'fabric/weaves/saved.yaml';
-        await setCurrent(saved.find(item => item.type === 'randomiser') || saved[0] || null);
+        await setCurrent(saved[0] || null);
       } else if (!dirty()) {
         filePath = manifest.weaves || 'fabric/weaves/saved.yaml';
         const item = selected ? saved.find(item => item.id === selected) : null;

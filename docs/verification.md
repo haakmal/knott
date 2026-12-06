@@ -1,4 +1,14 @@
-# 03C.3 verification
+# 03C.4 verification
+
+The full suite has **187 passing tests**, with none skipped. The Loom controller checks create, save and reopen all three types, preserve typed conditions, names, sources, selected records, explicit display fields and saved IDs, and restore Button text when returning to Randomiser. Switching back without any other edit restores a clean form. Save, discard and Copy embed remain consistent with the existing draft workflow.
+
+The Type control and condition inputs stay mounted. Coverage checks raw numeric input, retained keyboard focus and a delayed preview completing after the user has moved to another control; preview completion does not steal focus. Initial selection and deletion fallback respect the saved file's order.
+
+Runtime integration checks keep public saved-ID embeds on their published type while browser drafts change, then show the changed list or randomiser after a simulated publication and reload. Configuration and ID remain intact. The 11 existing recipe code blocks are byte-for-byte unchanged from the executed 03C.3 examples, and all 51 local documentation links resolve.
+
+The project builds eight pages. The update is compared with the delivered 03C.3 source and the full archive, preserving data, schemas, saved configurations, homepage and themes. Runtime and core data APIs are unchanged. These are controller/runtime, generated-output and archive checks; full browser rendering and live authenticated deployment remain unverified here.
+
+## 03C.3 verification
 
 This increment changes documentation and release metadata. The five complete YAML recipes are parsed with the bundled parser, validated against the actual sample schemas and executed with the existing weave runtime. Their results match the guide: two four-player Strategy games, six available games, two shortlisted candidates, six records without notes and one December play.
 
