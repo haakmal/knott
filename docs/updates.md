@@ -1,5 +1,60 @@
 # Updates
 
+## 03B.3.1 → 03C: standalone Loom
+
+Version **0.4.0** adds a standalone Loom view, labelled workspace icons, a compact Randomiser editor, shared preview/runtime and saved-ID website embeds. Apply the **update** TAR to **03B.3.1 / 0.3.8**. The **full** TAR is a fresh starter for an empty folder.
+
+The update contains changed system files, local icons, the weave runtime and optional stylesheet, a new small website example, tests and guides. It contains no replacement collection data, schemas, manifest, saved weaves, homepage or existing theme files. If you customised affected code, merge those files instead of extracting over them.
+
+Save your browser forms, export drafts as a recovery copy if needed, and commit any local file changes first. From the project folder:
+
+```bash
+git status --short
+git pull --ff-only
+git tag before-knott-03C
+tar -xf ~/Downloads/knott-03C-loom-update.tar
+node --test knott/tests/*.test.js
+git diff --stat
+python3 -m http.server 8000
+```
+
+Skip `git pull` if no remote is configured. If it reports divergent branches, reconcile the CMS and local commits before applying the update; do not force-push over them. After installation, hard-refresh `/knott/` once so the shell, Loom script and new styles load together.
+
+### Try the new view
+
+1. Open a record, enter an unfinished note, then select **Loom** in the header.
+2. Open the saved Game picker or choose **New weave**. Edit a name or condition, then switch back to Workbench. The unfinished record and weave forms remain in place.
+3. Save the record before testing its new data in Loom. The preview reads saved local data drafts; the weave form itself previews before Save.
+4. Save the weave, inspect **View code**, and use **Copy embed**. Repository settings and Publish review remain available in either view.
+5. Open `/fabric/examples/weaves/` for a simple example using published files. Browser drafts appear there only after being exported into the local project or published.
+
+New weaves are Randomisers. Existing saved Filter and Counter configurations are preserved and can be edited. No page is automatically modified to insert a widget; paste its generated HTML into the chosen theme or page once. Renaming the weave retains its ID, so future configuration edits need only Save and Publish.
+
+### Test a published build
+
+Browser drafts do not change the local files used by Node. Export them into the project, or commit and pull them, before building. Then run:
+
+```bash
+node knott/publish.mjs --base-url http://localhost:8001/
+python3 -m http.server 8001 --directory dist
+```
+
+Open `/fabric/examples/weaves/` on that server. Its first saved Randomiser appears above the source collection list. Normal results open their clean page URLs; entry-only results remain plain text. If you serve from a GitHub Pages project prefix, use the normal Pages deployment or a matching prefixed local server.
+
+### Commit and rollback
+
+Review the diff, then commit the update:
+
+```bash
+git add knott/index.html knott/workbench knott/tests fabric/weaves/runtime.js fabric/weaves/style.css fabric/weaves/README.md fabric/examples/weaves docs README.md CHANGELOG.md package.json release.json
+git commit -m "Add standalone Loom and saved weave embeds (03C)"
+git tag v0.4.0
+git push
+git push origin v0.4.0
+```
+
+Wait for the Pages deployment and hard-refresh the hosted workbench. Revert this update commit with `git revert` to roll back, then push the revert. A rollback keeps the saved YAML, but the older runtime cannot render new saved-ID embeds; remove those sections or retain the current runtime if needed. Older inline snippets still work in this release.
+
 ## 03B.3 → 03B.3.1: clearer controls
 
 Version **0.3.8** gives the view selector a current Table/List label and matching icon, separates Presentation/Appearance/Publishing symbols, replaces the light-mode symbol with a clear sun, and renames Open fabric to Open website in the app. Apply the **update** TAR to **03B.3 / 0.3.7**. The **full** TAR is a fresh starter for an empty folder.

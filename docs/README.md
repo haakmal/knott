@@ -5,13 +5,17 @@
 | String | A collection | Games, Play history, Recipes |
 | Knot | One record in a string | Azul, one play session, one recipe |
 | Field | A typed value in a knot | Title, player count, date, notes |
+| Weave | A configured use of data | A game picker or count |
 
 Choose a **String**, then use **Knots** for its records or **Fields** for its structure. **Presentation** controls how those fields appear in the lists and pages.
+
+Switch between **Workbench** for data and **Loom** for weaves in the header. Switching keeps your unfinished forms in place.
 
 | Task | Guide |
 | --- | --- |
 | Run the prototype or start a repository | [Getting started](getting-started.md) |
 | Edit records, fields and page settings | [Workbench](workbench.md) |
+| Create, preview and embed a randomiser | [Loom](loom.md) |
 | Publish from the browser or test a build | [Publishing](publishing.md) |
 | Change HTML, CSS and record pages | [Fabric and themes](fabric.md) |
 | Read and write data in JavaScript | [API](api.md) |

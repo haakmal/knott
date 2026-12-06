@@ -1,0 +1,67 @@
+/* Optional weave styles. Override these classes in an ordinary theme stylesheet. */
+.knott-weave[hidden] { display: none; }
+.knott-weave {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  min-width: 0;
+  color: var(--text, inherit);
+  background: var(--bg, var(--background, transparent));
+  border: 1px solid var(--border, var(--line, currentColor));
+  border-radius: var(--radius, 5px);
+  padding: clamp(1.25rem, 3vw, 2rem);
+  font: inherit;
+}
+.knott-weave-title {
+  margin: 0;
+  font-size: .9rem;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.knott-weave-output { min-width: 0; width: 100%; }
+.knott-weave-selection, .knott-weave-count {
+  margin: 0;
+  font-size: clamp(1.5rem, 3vw, 2.5rem);
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.knott-weave a { color: inherit; text-underline-offset: .15em; text-decoration-thickness: 1px; }
+.knott-weave a:hover { text-decoration-thickness: 2px; }
+.knott-weave-list { margin: 0; padding-left: 1.25rem; }
+.knott-weave-list li + li { margin-top: .4rem; }
+.knott-weave-status { margin: 0; color: var(--muted, inherit); font-size: .8rem; overflow-wrap: anywhere; }
+.knott-weave-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 36px;
+  max-width: 100%;
+  margin: 0;
+  border: 1px solid var(--text, currentColor);
+  border-radius: var(--radius, 5px);
+  padding: .5rem .75rem;
+  background: var(--text, #171717);
+  color: var(--bg, var(--background, #fff));
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.knott-weave-action:hover:not(:disabled) { background: var(--muted, #626262); }
+.knott-weave-action:disabled { opacity: .45; cursor: not-allowed; }
+.knott-weave :focus-visible { outline: 2px solid var(--text, currentColor); outline-offset: 3px; }
+.knott-weave-action [data-icon="shuffle"] {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  background: currentColor;
+  mask: url('../../knott/workbench/icons/shuffle.svg') center/contain no-repeat;
+  -webkit-mask: url('../../knott/workbench/icons/shuffle.svg') center/contain no-repeat;
+}

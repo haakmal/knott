@@ -13,6 +13,12 @@ The following additions use the same pinned release and solid icon family:
 | `gear.svg` | Appearance | [6.7.2 / gear.svg](https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/svgs/solid/gear.svg) |
 | `sliders.svg` | Presentation | [6.7.2 / sliders.svg](https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/svgs/solid/sliders.svg) |
 | `cloud-arrow-up.svg` | Publishing | [6.7.2 / cloud-arrow-up.svg](https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/svgs/solid/cloud-arrow-up.svg) |
+| `diagram-project.svg` | Loom workspace | [6.7.2 / diagram-project.svg](https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/svgs/solid/diagram-project.svg) |
+| `shuffle.svg` | Randomiser | [6.7.2 / shuffle.svg](https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/svgs/solid/shuffle.svg) |
+| `filter.svg` | Conditions | [6.7.2 / filter.svg](https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/svgs/solid/filter.svg) |
+| `eye.svg` | Preview | [6.7.2 / eye.svg](https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/svgs/solid/eye.svg) |
+
+Workbench reuses `table-list.svg`; Loom uses the connected-node symbol. Icons accompany visible action labels. Icon-only help and remove controls retain accessible names. The randomiser's shared website stylesheet loads its local shuffle SVG without an icon runtime.
 
 ## Original sun
 

@@ -1,4 +1,19 @@
-# 03B.3.1 verification
+# 03C verification
+
+Tested on Node 24.22.3. The complete suite has **184 passing tests**, with no skipped cases. This includes 35 Workbench controller cases, 12 focused Loom controller cases and 16 weave operation/runtime cases.
+
+- Workspaces: dirty record and schema Source forms, search, list/table choice, selection and focus survive switching. A slow first Loom load respects the latest workspace choice. Ctrl/Cmd+S acts on the visible workspace; Escape in Loom leaves the hidden Workbench editor alone.
+- Project controls: Repository, Appearance, Publishing and commit review use an independent dialog. The single toast moves into its top layer and back afterward. Focus returns to a visible control. A simulated successful Git commit acknowledges saved drafts while preserving both unfinished forms. Resetting saved drafts is blocked while either workspace has unfinished input.
+- Loom: custom manifest paths, stable and collision-safe IDs, typed conditions, editing after Save, changed references, unsaved form retention, concurrent changes, existing Counter/Filter configurations, embed guards and malformed configuration protection are covered. The DOM helper deliberately lacks Array-only NodeList methods.
+- Runtime: saved-ID edits and deletion/recovery, draft-versus-published reads, read-only random selection, primary labels, entry-only links, multiple mounts, subscription cleanup, stale async renders, nested import paths and legacy inline embeds are covered.
+
+The project builds eight real HTML pages, including six knot pages. Local HTML, CSS, new module imports and icon paths resolve with a GitHub Pages-style `/knott-check/` prefix. All 32 SVG assets parse. The five workspace/Loom symbols were rendered at 14, 28 and 48 pixels in light and dark colours and inspected.
+
+Release validation compares the applied overlay against the complete source and checks that the existing homepage, theme files, collection data, schemas, manifest and saved weaves keep their exact bytes. Both archives contain the new runtime, styles, example and guide.
+
+The interaction checks use DOM/controller harnesses and simulated Git responses. No working browser binary is available in this environment, so native dialog rendering, complete layout and touch interaction still need a normal browser check. The icon inspection is an asset check, not a screenshot of the app. No live authenticated GitHub write or deployment was performed here.
+
+## 03B.3.1 verification
 
 Tested on Node 24.22.3. The complete suite has **160 passing tests**, including 32 workbench controller cases. Existing cases now also check the visible view label, selected icon and accessible name after switching views, changing strings and filtering to no matches. Appearance assertions cover current-mode sun/moon icons and the action label; publishing assertions cover cloud versus branch icons.
 

@@ -86,4 +86,12 @@ Markdown supports paragraphs, headings, lists, quotes, emphasis, links and code;
 
 `description` or `summary` supplies record metadata, falling back to `project.description`. A record's `image` can supply a social image. `publishing.siteUrl`, or the workflow's URL, enables canonical links and a sitemap. Local builds can override it with `--base-url`.
 
-Weaves remain optional JavaScript. The board-game example is in `fabric/examples/boardgames/`; the Loom and visual placement controls remain deferred.
+## Weaves
+
+The [Loom](loom.md) configures a randomiser, previews the actual website component and provides **Copy embed**. Paste the generated section where it belongs in your HTML. Its `data-knott-weave` value is a stable saved ID. Later configuration changes follow the normal Save and Publish flow; the placed HTML stays the same.
+
+`fabric/weaves/style.css` provides optional bordered monochrome styles. Override its `.knott-weave-*` classes in the theme. The shared script supplies behavior; ordinary HTML/CSS controls layout. No visual page builder is included.
+
+The simple `fabric/examples/weaves/` page puts the first saved randomiser above its String's list. It reads files without browser drafts. The earlier board-game experiment remains in `fabric/examples/boardgames/`.
+
+Weave results link to eligible clean pages through the shared route helper. Entry-only records and Strings without pages stay plain labels. In a source-only local preview, page links need a generated build before those routes exist. Older inline-configuration snippets keep their copied rules; replace them with a Loom ID embed if future edits should follow the saved weave.

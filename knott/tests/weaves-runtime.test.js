@@ -1,0 +1,169 @@
+// Runtime behaviour in a small DOM harness; this does not test browser layout.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
+import {createKnott} from '../core/knott.js';
+import {parse, stringify} from '../core/yaml.js';
+import {loadWeaves, validateWeave, generateEmbed, mountWeave, mountWeaves} from '../../fabric/weaves/runtime.js';
+
+class Element {
+  constructor(tag, ownerDocument) { this.tagName=tag.toUpperCase(); this.ownerDocument=ownerDocument; this.children=[]; this.dataset={}; this.attributes={}; this.events=new Map(); this._text=''; this.className=''; }
+  set textContent(value) { this._text=String(value); this.children=[]; }
+  get textContent() { return this._text+this.children.map(node=>node.textContent).join(''); }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this._text=''; this.children=[]; this.append(...nodes); }
+  setAttribute(name,value) { this.attributes[name]=String(value); }
+  matches(selector) {
+    if(selector==='[data-knott-weave]')return Object.hasOwn(this.dataset,'knottWeave');
+    if(selector==='script[data-knott-config]')return this.tagName==='SCRIPT'&&Object.hasOwn(this.attributes,'data-knott-config');
+    if(selector.startsWith('.'))return this.className.split(' ').includes(selector.slice(1));
+    return this.tagName===selector.toUpperCase();
+  }
+  querySelectorAll(selector) { return this.children.flatMap(node=>[...(node.matches(selector)?[node]:[]),...node.querySelectorAll(selector)]); }
+  querySelector(selector) { return this.querySelectorAll(selector)[0]||null; }
+  addEventListener(type,listener) { const listeners=this.events.get(type)||new Set();listeners.add(listener);this.events.set(type,listeners); }
+  removeEventListener(type,listener) { this.events.get(type)?.delete(listener); }
+  async fire(type) { for(const listener of this.events.get(type)||[])await listener({target:this}); }
+}
+const doc={createElement(tag){return new Element(tag,doc);}};
+const root=()=>doc.createElement('section');
+const embed=id=>{const node=root();node.dataset.knottWeave=id;return node;};
+const base=new URL('https://example.test/collection/');
+const fixtures=new URL('./fixtures/project/',import.meta.url);
+const paths=['knott.yaml','data/schemas/games.yaml','data/schemas/plays.yaml','data/strings/games.yaml','data/strings/plays.yaml','fabric/weaves/saved.yaml'];
+async function project() {
+  const files=new Map(await Promise.all(paths.map(async path=>[path,await readFile(new URL(path,fixtures),'utf8')])));
+  const storageData=new Map();
+  const storage={getItem:key=>storageData.get(key)??null,setItem:(key,value)=>storageData.set(key,value),removeItem:key=>storageData.delete(key)};
+  const fetcher=async url=>{const path=new URL(url).pathname.slice(base.pathname.length);return {ok:files.has(path),status:files.has(path)?200:404,text:async()=>files.get(path)||''};};
+  const create=(options={})=>createKnott({base,fetcher,storage,...options});
+  return {files,create,store:create(),storage};
+}
+async function until(predicate) {
+  for(let attempt=0;attempt<100;attempt++){if(predicate())return;await new Promise(resolve=>setTimeout(resolve,5));}
+  assert.fail('Weave did not reach the expected state.');
+}
+function observe(store) {
+  let count=0;
+  return {knott:{...store,subscribe(...args){count++;const off=store.subscribe(...args);return ()=>{count--;off();};}},count:()=>count};
+}
+
+test('saved weaves honour the manifest path, missing files are empty, and invalid lists are explicit',async()=>{
+  const {files,create}=await project(),config=parse(files.get('knott.yaml'));
+  config.weaves='data/other-weaves.yaml';files.set('knott.yaml',stringify(config));
+  files.set(config.weaves,stringify([{id:'custom',name:'Custom',type:'counter',source:'games'}]));
+  assert.equal((await loadWeaves(create()))[0].id,'custom');
+  files.delete(config.weaves);assert.deepEqual(await loadWeaves(create()),[]);
+  files.set(config.weaves,'not: a list');await assert.rejects(loadWeaves(create()),/Saved weaves in data\/other-weaves.yaml: Saved weaves must be a list/);
+  files.set(config.weaves,stringify([{id:'same',type:'counter',source:'games'},{id:'same',type:'counter',source:'games'}]));
+  await assert.rejects(loadWeaves(create()),/Duplicate weave ID: same/);
+  files.set(config.weaves,stringify([{type:'counter',source:'games'}]));await assert.rejects(loadWeaves(create()),/Every saved weave needs an ID/);
+  files.set(config.weaves,'- id: [broken');await assert.rejects(loadWeaves(create()),/Saved weaves in data\/other-weaves.yaml/);
+});
+
+test('typed conditions fail clearly instead of silently selecting the wrong records',async()=>{
+  const {store}=await project(),schema=await store.schema('games');
+  const config={name:'Unsaved',source:'games',type:'randomiser',filters:[{field:'available',operator:'eq',value:false}]};
+  assert.equal(validateWeave(config,schema),config);
+  assert.throws(()=>validateWeave({...config,filters:[{field:'available',operator:'eq',value:'false'}]},schema),/choose Yes or No/);
+  assert.throws(()=>validateWeave({...config,filters:[{field:'min_players',operator:'lte',value:'4'}]},schema),/use a number/);
+  assert.throws(()=>validateWeave({...config,filters:[{field:'categories',operator:'eq',value:'Strategy'}]},schema),/use contains/);
+  assert.throws(()=>validateWeave({...config,filters:[{field:'title',operator:'gt',value:'Azul'}]},schema),/ordered comparisons/);
+  assert.throws(()=>validateWeave({...config,filters:[{field:'missing',operator:'empty'}]},schema),/field not found/);
+  assert.throws(()=>validateWeave({...config,filters:[{field:'title',operator:'contains'}]},schema),/Enter a value/);
+  assert.throws(()=>validateWeave({...config,display:'missing'},schema),/Result field not found/);
+  assert.throws(()=>validateWeave({...config,selectedIds:'azul'},schema),/list of IDs/);
+  const slugCondition={...config,filters:[{field:'slug',operator:'gte',value:3}]};
+  assert.equal(validateWeave(slugCondition,{fields:[{name:'slug',type:'number'}]}),slugCondition);
+  assert.throws(()=>validateWeave(slugCondition,schema),/ordered comparisons/);
+});
+
+test('results inherit primary labels, escape text, and link only page-enabled records',async()=>{
+  const {store}=await project();
+  await store.update('games','azul',{title:'<img src=x onerror=alert(1)>',slug:'blue-tiles'});
+  await store.update('games','cascadia',{entryOnly:true});
+  const node=root(),dispose=await mountWeave(node,{knott:store,config:{name:'Games',source:'games',type:'filter'},basePath:'/collection/',linkTarget:'_blank'});
+  const links=node.querySelectorAll('a');
+  assert.equal(links.length,5);assert.equal(links[0].textContent,'<img src=x onerror=alert(1)>');
+  assert.equal(links[0].href,'/collection/games/blue-tiles/');assert.equal(links[0].target,'_blank');assert.equal(links[0].rel,'noopener');
+  assert.equal(node.querySelectorAll('img').length,0);assert.match(node.querySelectorAll('li').at(-1).textContent,/Cascadia/);
+  await store.setStringPublishing('games',{enabled:false});
+  await until(()=>node.querySelectorAll('a').length===0&&node.querySelectorAll('li').length===6);
+  assert.equal(node.querySelectorAll('li')[0].textContent,'<img src=x onerror=alert(1)>');dispose();
+});
+
+test('named embeds follow saved changes and deletions, mount once and release every listener',async()=>{
+  const {store}=await project(),watched=observe(store),scope=root(),first=embed('available-games-count'),second=embed('available-games-count');scope.append(first,second);
+  const dispose=await mountWeaves(scope,{knott:watched.knott,basePath:'/collection/'});
+  assert.equal(first.querySelector('.knott-weave-count').textContent,'6');assert.equal(watched.count(),2);
+  const redundant=await mountWeaves(scope,{knott:watched.knott});assert.equal(watched.count(),2);redundant();assert.equal(watched.count(),2);
+  const saved=await loadWeaves(store),count=saved.find(item=>item.type==='counter');count.filters=[{field:'min_players',operator:'eq',value:1}];
+  await store.stageFile('fabric/weaves/saved.yaml',stringify(saved));
+  await until(()=>first.querySelector('.knott-weave-count')?.textContent==='2'&&second.querySelector('.knott-weave-count')?.textContent==='2');
+  await store.stageFile('fabric/weaves/saved.yaml',stringify(saved.filter(item=>item.id!==count.id)));
+  await until(()=>first.textContent.includes('Weave not found')&&second.textContent.includes('Weave not found'));
+  assert.equal(watched.count(),2);
+  await store.stageFile('fabric/weaves/saved.yaml',stringify(saved));await until(()=>first.querySelector('.knott-weave-count')?.textContent==='2');
+  dispose();dispose();assert.equal(watched.count(),0);assert.equal(first.textContent,'');assert.equal(Object.hasOwn(first.dataset,'knottMounted'),false);
+  const remount=await mountWeaves(scope,{knott:watched.knott,basePath:'/collection/'});assert.equal(first.querySelector('.knott-weave-count').textContent,'2');remount();assert.equal(watched.count(),0);
+});
+
+test('published embeds ignore browser drafts and pick up saved settings after publication',async()=>{
+  const {store,files,create}=await project(),saved=await loadWeaves(store);
+  saved.find(item=>item.type==='counter').filters=[{field:'min_players',operator:'eq',value:1}];
+  await store.stageFile('fabric/weaves/saved.yaml',stringify(saved));
+  const preview=embed('available-games-count'),published=embed('available-games-count');
+  const stopPreview=await mountWeaves(preview,{knott:store,basePath:'/collection/'});
+  const stopPublished=await mountWeaves(published,{knott:create({storage:null}),basePath:'/collection/'});
+  assert.equal(preview.querySelector('.knott-weave-count').textContent,'2');assert.equal(published.querySelector('.knott-weave-count').textContent,'6');
+  files.set('fabric/weaves/saved.yaml',stringify(saved));
+  const afterPublish=embed('available-games-count'),stopAfter=await mountWeaves(afterPublish,{knott:create({storage:null}),basePath:'/collection/'});
+  assert.equal(afterPublish.querySelector('.knott-weave-count').textContent,'2');
+  stopPreview();stopPublished();stopAfter();
+});
+
+test('randomiser shares the renderer, handles no matches, and picking does not write data',async()=>{
+  const {store}=await project(),node=root(),config={type:'randomiser',source:'games',name:'Game picker',selectedIds:['azul'],buttonLabel:'Pick a game'};
+  const dispose=await mountWeave(node,{knott:store,config,basePath:'/collection/'});
+  const action=node.querySelector('button');assert.equal(action.textContent,'Pick a game');assert.equal(action.querySelector('.icon').attributes['aria-hidden'],'true');
+  assert.equal(action.disabled,false);await action.fire('click');assert.equal(node.querySelector('a').textContent,'Azul');assert.equal(node.querySelector('a').href,'/collection/games/azul/');
+  assert.equal(store.changes().length,0);
+  await store.update('games','azul',{entryOnly:true});await until(()=>node.textContent.includes('Ready to pick.'));await action.fire('click');
+  assert.equal(node.querySelector('a'),null);assert.match(node.querySelector('.knott-weave-selection').textContent,/Azul/);dispose();
+  const empty=root(),stopEmpty=await mountWeave(empty,{knott:store,config:{...config,selectedIds:['missing']},basePath:'/collection/'});
+  assert.equal(empty.querySelector('button').disabled,true);assert.match(empty.textContent,/No matching knots/);stopEmpty();
+});
+
+test('legacy inline embeds remain supported and can mount again after cleanup',async()=>{
+  const {store}=await project(),watched=observe(store),node=embed(''),source=doc.createElement('script');
+  source.setAttribute('data-knott-config','');source.textContent=JSON.stringify({name:'Snapshot counter',type:'counter',source:'games',filters:[]});node.append(source);
+  const dispose=await mountWeaves(node,{knott:watched.knott,basePath:'/collection/'});assert.equal(node.querySelector('.knott-weave-count').textContent,'6');assert.equal(watched.count(),1);
+  await store.stageFile('fabric/weaves/saved.yaml','[]');await until(()=>node.querySelector('.knott-weave-count')?.textContent==='6');
+  dispose();assert.equal(watched.count(),0);
+  const remount=await mountWeaves(node,{knott:watched.knott,basePath:'/collection/'});assert.equal(node.querySelector('.knott-weave-count').textContent,'6');remount();assert.equal(watched.count(),0);
+});
+
+test('a slower replaced preview cannot overwrite its successor or report an old result',async()=>{
+  const {store}=await project(),node=root();let release,oldResults=0;
+  const delayed=new Promise(resolve=>{release=resolve;});
+  const first=mountWeave(node,{knott:{...store,get:async()=>delayed},config:{name:'Old',source:'games',type:'counter'},observe:false,onResult:()=>oldResults++});
+  const second=await mountWeave(node,{knott:store,config:{name:'Current',source:'games',type:'counter'},observe:false});
+  release([]);const disposeFirst=await first;
+  assert.equal(oldResults,0);assert.equal(node.querySelector('h3').textContent,'Current');assert.equal(node.querySelector('.knott-weave-count').textContent,'6');
+  disposeFirst();assert.equal(node.querySelector('h3').textContent,'Current');second();assert.equal(node.textContent,'');
+});
+
+test('saved-ID embeds produce readable published-data modules at root and nested paths',()=>{
+  const code=generateEmbed('game-picker',{basePath:'../../'});
+  assert.match(code,/<section class="knott-weave" data-knott-weave="game-picker"><\/section>/);
+  assert.ok(code.includes('from "../../knott/core/knott.js"'));assert.ok(code.includes('from "../../fabric/weaves/runtime.js"'));
+  assert.ok(code.includes('href="../../fabric/weaves/style.css"'));
+  assert.ok(code.includes('createKnott({ storage: null })'));assert.ok(!code.includes('data-knott-config'));
+  const moduleScript=code.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+  const parsed=spawnSync(process.execPath,['--check','--input-type=module'],{input:moduleScript,encoding:'utf8'});assert.equal(parsed.status,0,parsed.stderr);
+  assert.ok(generateEmbed('game-picker').includes('from "./knott/core/knott.js"'));
+  assert.throws(()=>generateEmbed('" onclick="alert(1)'),/valid ID/);assert.throws(()=>generateEmbed(''),/valid ID/);
+  assert.throws(()=>generateEmbed('game-picker',{basePath:'https://example.com/'}),/relative path/);
+  assert.ok(!generateEmbed('game-picker',{basePath:'folder"><img src=x>/'}).includes('<img'));
+});

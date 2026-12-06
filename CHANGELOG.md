@@ -1,5 +1,18 @@
 # Changelog
 
+## 03C — Standalone Loom / 0.4.0 — 2026-12-06
+
+- Added visible Workbench and Loom workspace switches with distinct labelled icons. Each workspace retains its mounted form, selection and working state when switching; Loom is separate from the String selector and record inspector.
+- Replaced the earlier Loom experiment with a short configuration column and larger live preview. New weaves are Randomisers with an optional set of typed field conditions. Existing Filter and Counter configurations, selected-record restrictions and explicit result labels remain supported.
+- Added local icons throughout Loom for source, conditions, preview, random selection, saving, copying, code and deletion. Help remains behind labelled question controls. The layout uses the existing spacing, borders and light/dark tokens, with no shadows or added colour.
+- Moved shared Repository, Appearance, Publishing and commit review into their own project dialog so opening them preserves either workspace's unfinished form.
+- Added saved-ID embeds and a published-only loader. Place a section once; later saved configuration changes reach it after publishing and reloading. Renaming retains the ID. Older inline-configuration snippets keep working with their copied settings.
+- Made Loom and the website use the same renderer and optional component stylesheet. Results use eligible clean page URLs; entry-only records and Strings without pages remain plain labels. Picking a result writes no records or play events.
+- Added weave validation, custom manifest-path support, safe handling of missing or malformed configurations, and checks for a changed saved weave before replacement. Saved YAML remains part of the existing draft, review and Git publishing flow.
+- Added a small optional website example in `fabric/examples/weaves/` and a compact Loom guide. Existing homepage, themes, collection data, schemas, manifest and saved configurations are unchanged by the update.
+
+Validation: 184 automated tests pass. New coverage exercises both actual workspace controllers together, shared project dialogs, successful simulated commits with unfinished forms, typed weave edits, saved-ID rendering, published/draft separation and cleanup. The site builds eight real pages and resolves the added assets under a project prefix. Full browser rendering and authenticated deployment remain unverified here; see `docs/verification.md`.
+
 ## 03B.3.1 — Clearer controls / 0.3.8 — 2026-12-06
 
 - Made the view selector show Table or List beside its matching icon. The visible label, accessible name and selection state stay synchronised after view changes, string changes and empty searches.

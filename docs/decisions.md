@@ -6,7 +6,11 @@ YAML holds records and schemas; Git holds history; browser storage holds drafts.
 
 Editing needs no build. Node produces real HTML pages; GitHub Actions runs it after commits. Commit, repository connection and deployment are distinct states. Green Connected and red Local are the explicit colour exceptions; the rest of the workbench stays monochrome. Notifications allow time to read, pause on hover/focus and can be dismissed.
 
-Schemas select data; editable HTML/CSS themes control layout. Board games are the reference application. Play history is a separate collection of events so counts and last-played dates can be derived. Other applications can use different strings and fields. Weaves use the same API; the Loom and visual composition remain deferred.
+Schemas select data; editable HTML/CSS themes control layout. Board games are the reference application. Play history is a separate collection of events so counts and last-played dates can be derived. Other applications can use different strings and fields.
+
+Workbench and Loom are separate views in one shell. The Workbench selects data; the Loom configures its use. Switching preserves unfinished forms. Shared project settings and publish review have their own dialog, independent of either workspace's editor.
+
+The first Loom creates Randomisers with optional field conditions. Existing Filter and Counter configurations remain supported. Preview and website use the same small runtime. Named embeds resolve the manifest's weave file by stable ID; publishing updates placed components. Legacy inline snippets retain their copied configuration. The public embed ignores browser drafts; the Loom preview uses saved local data drafts and its current weave form. The theme owns placement and appearance. Drag-and-drop composition, cross-string formulas and play-history controls remain deferred.
 
 A knot need not become a page. Optional `entryOnly: true` metadata keeps it available as data while giving it a plain list label, without a page, modal or sitemap entry. Whole strings can use the existing Pages switch. The shared route helper keeps previews, publishing and custom links consistent; the workbench still edits every knot. These settings do not hide the underlying data.
 

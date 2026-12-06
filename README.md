@@ -2,7 +2,7 @@
 
 A small Git-based CMS with an optional static publisher.
 
-**Prototype 03B.3.1 · 0.3.8**
+**Prototype 03C · 0.4.0**
 
 Edit YAML in the browser and publish clean HTML URLs. Ordinary HTML, CSS and JavaScript; no framework, database or package installation.
 
@@ -17,6 +17,8 @@ python3 -m http.server 8000
 Open [the workbench](http://localhost:8000/knott/) or [homepage](http://localhost:8000/). Serve the whole folder rather than opening HTML directly.
 
 Select a **String**, then choose **Knots** for records or **Fields** for structure. **Presentation** controls the selected string's display. String actions includes creation, export and removal. Removing a string keeps its YAML files; see the workbench guide for references and recovery.
+
+The header switches between **Workbench** and **Loom**. Each keeps its working state, including unfinished forms. Loom creates randomisers: choose a String, add optional conditions, try the live preview, then Save and Copy embed. A placed embed follows the saved weave's ID; publishing changes its configuration without replacing the HTML. See the [Loom guide](docs/loom.md).
 
 A knot can be **Entry only**: it stays in lists and data without opening a page or modal. Its slug is retained if you enable a page later. Disable Pages for a whole string to use it as a collection of data points.
 
@@ -33,11 +35,11 @@ Browser drafts do not change files on disk. Export them, or commit and pull, bef
 | `fabric/` | Themes, site code, media and weaves |
 | `docs/` | Guides |
 
-`knott.yaml` connects them; `index.html` is the homepage. Generated `dist/` is ignored by Git. Board games are an example. The Loom UI remains deferred.
+`knott.yaml` connects them; `index.html` is the homepage. Generated `dist/` is ignored by Git. Board games are an example. `fabric/examples/weaves/` demonstrates a saved randomiser above a plain collection list; it reads published files only.
 
 ## Guides
 
-[Start](docs/getting-started.md) · [Workbench](docs/workbench.md) · [Publish](docs/publishing.md) · [Themes](docs/fabric.md) · [API](docs/api.md) · [Update](docs/updates.md) · [Decisions](docs/decisions.md) · [Changelog](CHANGELOG.md)
+[Start](docs/getting-started.md) · [Workbench](docs/workbench.md) · [Loom](docs/loom.md) · [Publish](docs/publishing.md) · [Themes](docs/fabric.md) · [API](docs/api.md) · [Update](docs/updates.md) · [Decisions](docs/decisions.md) · [Changelog](CHANGELOG.md)
 
 Use Node 24 for the publisher and tests:
 

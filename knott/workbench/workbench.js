@@ -15,6 +15,9 @@ let manifest, stringName, schema, knots = [], selected = null, view = 'table', c
 let editor = null, repository = null, repoSettings = {}, request = 0, renderTicket = 0, referenceLabels = {};
 let uiBusy = false, bench = 'knots';
 let publication = null, publicationMonitor = null;
+let activeWorkspace = 'workbench', loom = null, loomMount = null, workspaceRequest = 0;
+let projectEditor = null, projectReturnFocus = null, pendingProjectFocus = null;
+const workspaceFocus = { workbench: null, loom: null };
 const publicationKey = `knott:publication:${new URL('../../', import.meta.url).href}`;
 const publishingEnabled = () => manifest?.publishing?.enabled === true;
 const safe = action => (...args) => Promise.resolve().then(() => action(...args)).catch(showError);
@@ -27,18 +30,22 @@ async function operation(action) {
   if (uiBusy) return;
   uiBusy = true;
   $('workspace').inert = true;
+  $('loom-workspace').inert = true;
+  $('project-detail').inert = true; $('project-actions').inert = true;
   document.querySelector('.top').inert = true;
   document.body.setAttribute('aria-busy','true');
   updateStatus();
   try { return await action(); }
   finally {
-    uiBusy = false; $('workspace').inert = false; document.querySelector('.top').inert = false;
+    uiBusy = false; $('workspace').inert = false; $('loom-workspace').inert = false;
+    $('project-detail').inert = false; $('project-actions').inert = false; document.querySelector('.top').inert = false;
     document.body.removeAttribute('aria-busy'); updateStatus();
+    if(pendingProjectFocus){restoreProjectFocus(pendingProjectFocus);pendingProjectFocus=null;}
   }
 }
 function showError(error) {
   const message = error?.message || String(error);
-  if(error?.status===401){publicationMonitor?.stop();repository?.disconnect();repository=null;updateStatus();if(editor?.kind==='commit')showCommit();}
+  if(error?.status===401){publicationMonitor?.stop();repository?.disconnect();repository=null;updateStatus();if(projectEditor?.kind==='commit')showCommit();}
   notify(message, 'error');
 }
 function updateStatus() {
@@ -51,17 +58,70 @@ function updateStatus() {
   $('connection-button').dataset.connected = String(!!repository);
   $('connection-label').textContent = repository ? 'Connected' : 'Local';
   $('connection-button').title = repository ? `Connected to ${repoSettings.owner}/${repoSettings.repo} · ${repoSettings.branch}` : 'Connect a repository';
-  if(editor?.kind==='repository') {
-    if(editor.connectionNode)editor.connectionNode.textContent=repository?'Connected':'Not connected';
-    if(editor.connectAction)editor.connectAction.textContent=repository?'Reconnect':'Connect repository';
-    if(editor.disconnectAction)editor.disconnectAction.hidden=!repository;
+  if(projectEditor?.kind==='repository') {
+    if(projectEditor.connectionNode)projectEditor.connectionNode.textContent=repository?'Connected':'Not connected';
+    if(projectEditor.connectAction)projectEditor.connectAction.textContent=repository?'Reconnect':'Connect repository';
+    if(projectEditor.disconnectAction)projectEditor.disconnectAction.hidden=!repository;
   }
   $('file-status').textContent = count ? `${count} file${count === 1 ? '' : 's'} pending` : '';
   $('status').textContent = status.storageWarning || '';
   const link = $('publication-status'), matches = publication && publication.repository === `${repoSettings.owner}/${repoSettings.repo}` && publication.branch === repoSettings.branch;
   link.hidden = !matches;
   if (matches) { link.textContent = publication.label; link.href = publication.url; link.title = `Commit ${publication.sha.slice(0,7)}. ${publication.detail || 'Open publishing status in GitHub.'}`; }
-  if(editor?.kind==='publishing'&&editor.statusNode)editor.statusNode.textContent=matches?publication.label:'No publishing status checked.';
+  if(projectEditor?.kind==='publishing'&&projectEditor.statusNode)projectEditor.statusNode.textContent=matches?publication.label:'No publishing status checked.';
+}
+function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty(); }
+async function switchWorkspace(next) {
+  const ticket=++workspaceRequest;
+  if(uiBusy || projectEditor || next===activeWorkspace)return;
+  if(next==='loom'&&!loom) {
+    $('loom-view').disabled=true;
+    try {
+      loomMount ||= import('./loom.js').then(({mountLoom})=>mountLoom({host:$('loom-workspace'),knott,notify,onDirty:updateStatus}));
+      loom=await loomMount;
+    } catch(error) { loomMount=null;throw error; }
+    finally { $('loom-view').disabled=false; }
+  }
+  if(ticket!==workspaceRequest)return;
+  activeWorkspace=next;
+  $('workspace').hidden=next!=='workbench';$('loom-workspace').hidden=next!=='loom';
+  $('workbench-view').setAttribute('aria-pressed',String(next==='workbench'));
+  $('loom-view').setAttribute('aria-pressed',String(next==='loom'));
+  $('skip-workspace').href=next==='loom'?'#loom-workspace':'#browser';
+  document.title=`Knott / ${next==='loom'?'Loom':'Workbench'}`;
+  const remembered=workspaceFocus[next], host=next==='loom'?$('loom-workspace'):$('workspace');
+  if(remembered&&host.contains(remembered)&&!remembered.disabled)remembered.focus();
+  else if(next==='loom')loom.focus();
+  else (!$('inspector').hidden?$('inspector-title'):$('browser')).focus();
+}
+function canLeaveProject() {
+  return !uiBusy && (!projectEditor?.dirty || confirm('Discard the unsaved changes in these project settings? Previously saved drafts will remain.'));
+}
+function projectPanel(title,kind) {
+  if(!canLeaveProject())return null;
+  const dialog=$('project-dialog');
+  if(!dialog.open)projectReturnFocus=document.activeElement;
+  projectEditor={kind,dirty:false};
+  $('project-title').textContent=title;$('project-state').textContent='';
+  $('project-detail').replaceChildren();$('project-actions').replaceChildren();
+  if(!dialog.open){dialog.append($('toast'));dialog.showModal();}
+  $('project-title').focus();
+  return projectEditor;
+}
+function modifiedProject() { if(projectEditor){projectEditor.dirty=true;$('project-state').textContent='Unsaved';} }
+function restoreProjectFocus(preferred) {
+  let target=preferred;
+  const menu=target?.closest('details.menu');
+  if(menu&&!menu.open)target=menu.querySelector('summary');
+  if(!target||target===document.body||!document.body.contains(target)||target.disabled||target.closest('[hidden]'))target=$(activeWorkspace==='loom'?'loom-view':'workbench-view');
+  target.focus();
+}
+function closeProject(force=false) {
+  if(!force&&!canLeaveProject())return;
+  projectEditor=null;$('project-dialog').close();document.body.append($('toast'));
+  const target=projectReturnFocus||$(activeWorkspace==='loom'?'loom-view':'workbench-view');
+  projectReturnFocus=null;
+  if(uiBusy)pendingProjectFocus=target;else restoreProjectFocus(target);
 }
 function modified() {
   if (!editor) return;
@@ -464,11 +524,10 @@ function applyTheme() {
 }
 function setTheme(value) { themePreference=value;savePreference('knott-theme',value);applyTheme(); }
 function appearance() {
-  if(!canLeave())return;
-  bench='knots';selected=null;markNav();editor={kind:'appearance',dirty:false};renderRecords();panel('Appearance','');
+  if(!projectPanel('Appearance','appearance'))return;
   const mode=formField('Mode',themePreference,setTheme,{options:[{value:'auto',label:'Automatic'},{value:'light',label:'Light'},{value:'dark',label:'Dark'}]});mode.input.id='appearance-mode';mode.wrapper.querySelector('label').htmlFor=mode.input.id;
-  $('detail').append(mode.wrapper,formField('Density',document.documentElement.dataset.density || 'comfortable',value=>{document.documentElement.dataset.density=value;savePreference('knott-density',value);},{options:['comfortable','compact']}).wrapper);
-  $('inspector-actions').append(el('span',null,'grow'),button('Done',()=>dismiss(),'primary'));
+  $('project-detail').append(mode.wrapper,formField('Density',document.documentElement.dataset.density || 'comfortable',value=>{document.documentElement.dataset.density=value;savePreference('knott-density',value);},{options:['comfortable','compact']}).wrapper);
+  $('project-actions').append(el('span',null,'grow'),button('Done',()=>closeProject(),'primary'));
 }
 function savePreference(key,value) { try{localStorage.setItem(key,value);}catch{notify('This preference will last for this visit only.');} }
 function rememberPublication(value) {
@@ -493,26 +552,25 @@ function checkPublication() {
   trackPublication(saved?.sha || repository.head,saved?.workflow || manifest.publishing?.workflow || 'knott-publish.yml');
 }
 async function openPublishing() {
-  if(!canLeave())return;
-  bench='knots';selected=null;markNav();editor={kind:'publishing',dirty:false};renderRecords();panel('Publishing','');
-  const current=editor, settings={enabled:publishingEnabled(),branch:manifest.publishing?.branch || 'main',workflow:manifest.publishing?.workflow || 'knott-publish.yml'};
+  const current=projectPanel('Publishing','publishing');if(!current)return;
+  const settings={enabled:publishingEnabled(),branch:manifest.publishing?.branch || 'main',workflow:manifest.publishing?.workflow || 'knott-publish.yml'};
   const fabric={theme:manifest.fabric?.theme || 'index',string:manifest.fabric?.string || Object.keys(manifest.strings)[0] || ''};
   const pages=Object.fromEntries(Object.entries(manifest.strings).map(([name,definition])=>[name,{enabled:definition.publish?.enabled===true,path:definition.publish?.path || name}]));
   const original={settings:structuredClone(settings),fabric:structuredClone(fabric),pages:structuredClone(pages)};
-  const root=$('detail'), heading=el('div',null,'field-head');
-  const publishToggle=toggle('Publish site',settings.enabled,value=>{settings.enabled=value;modified();});publishToggle.querySelector('input').name='publishing-enabled';
+  const root=$('project-detail'), heading=el('div',null,'field-head');
+  const publishToggle=toggle('Publish site',settings.enabled,value=>{settings.enabled=value;modifiedProject();});publishToggle.querySelector('input').name='publishing-enabled';
   heading.append(publishToggle,helpHint('Save keeps drafts in this browser. Publish commits them to GitHub; the included workflow runs Node and deploys the generated pages. In GitHub, choose Settings → Pages → Source → GitHub Actions once.','Help: Publish site'));
   const enabled=el('div',null,'field');enabled.append(heading);root.append(enabled);
-  const branch=formField('Publishing branch',settings.branch,value=>{settings.branch=value.trim();modified();},{hint:'Connect to this same branch before publishing. The workflow reads this setting from knott.yaml.'});branch.input.name='publishing-branch';root.append(branch.wrapper);
+  const branch=formField('Publishing branch',settings.branch,value=>{settings.branch=value.trim();modifiedProject();},{hint:'Connect to this same branch before publishing. The workflow reads this setting from knott.yaml.'});branch.input.name='publishing-branch';root.append(branch.wrapper);
   const themes=[...new Set(['index','editorial','table',fabric.theme])];
-  root.append(formField('Theme',fabric.theme,value=>{fabric.theme=value;modified();},{options:themes,hint:'The homepage and individual pages use this theme. Theme files remain ordinary editable HTML and CSS in fabric/themes/.'}).wrapper);
-  const home=formField('Homepage string',fabric.string,value=>{fabric.string=value;modified();},{options:Object.entries(manifest.strings).map(([value,definition])=>({value,label:definition.label || value})),hint:'The string shown on the homepage. Enable pages below for clickable clean URLs.'});home.input.disabled=!Object.keys(manifest.strings).length;root.append(home.wrapper);
+  root.append(formField('Theme',fabric.theme,value=>{fabric.theme=value;modifiedProject();},{options:themes,hint:'The homepage and individual pages use this theme. Theme files remain ordinary editable HTML and CSS in fabric/themes/.'}).wrapper);
+  const home=formField('Homepage string',fabric.string,value=>{fabric.string=value;modifiedProject();},{options:Object.entries(manifest.strings).map(([value,definition])=>({value,label:definition.label || value})),hint:'The string shown on the homepage. Enable pages below for clickable clean URLs.'});home.input.disabled=!Object.keys(manifest.strings).length;root.append(home.wrapper);
   const pageHeading=el('div',null,'section-heading');pageHeading.append(el('h3','Pages'),helpHint('Enable individual pages for each string that needs them. These switches control generated pages, not data privacy. Source data used by the browser workbench is included in the public site.','Help: Pages'));root.append(pageHeading);
   for(const [name,value] of Object.entries(pages)) {
     const group=el('div',null,'field');
-    const path=formField('URL path',value.path,next=>{value.path=next.trim();modified();},{hint:'Relative to the site root, such as games or notes. Each knot adds its own slug.'});
+    const path=formField('URL path',value.path,next=>{value.path=next.trim();modifiedProject();},{hint:'Relative to the site root, such as games or notes. Each knot adds its own slug.'});
     path.wrapper.hidden=!value.enabled;path.input.name=`publish-path-${name}`;
-    const enable=toggle(manifest.strings[name].label||name,value.enabled,next=>{value.enabled=next;path.wrapper.hidden=!next;modified();});
+    const enable=toggle(manifest.strings[name].label||name,value.enabled,next=>{value.enabled=next;path.wrapper.hidden=!next;modifiedProject();});
     enable.querySelector('input').name=`publish-enabled-${name}`;
     group.append(enable,path.wrapper);root.append(group);
   }
@@ -523,8 +581,8 @@ async function openPublishing() {
     const workflow=el('a','Open workflow','button');workflow.href=`https://github.com/${encodeURIComponent(repoSettings.owner)}/${encodeURIComponent(repoSettings.repo)}/actions/workflows/${encodeURIComponent(settings.workflow)}`;workflow.target='_blank';workflow.rel='noopener';root.append(workflow);
   }
   const help=el('details',null,'local-testing');help.append(el('summary','Test locally'),el('p','From the project folder, build once and serve the result:','hint'),el('pre','node knott/publish.mjs\npython3 -m http.server 8000 --directory dist'),el('p','Open http://localhost:8000/. Rebuild after exporting any browser drafts into the project. The browser preview does not run Node.','hint'));root.append(help);
-  $('inspector-actions').append(el('span',null,'grow'),button('Save',safe(async()=>{
-    if(editor!==current)return;
+  current.save=safe(async()=>{
+    if(projectEditor!==current)return;
     if(!settings.branch)throw new Error('Enter a publishing branch.');
     if(!fabric.string&&Object.keys(manifest.strings).length)throw new Error('Choose a homepage string.');
     await operation(async()=>{
@@ -540,18 +598,18 @@ async function openPublishing() {
         if(saved)throw new Error(`${error.message} Earlier changes in this panel were saved as local drafts. Review them before publishing.`);
         throw error;
       }
-      current.dirty=false;await renderNav();dismiss(true);updateStatus();
+      current.dirty=false;await renderNav();closeProject(true);updateStatus();
     });notify(draftNotice('Publishing settings saved'),'success');
-  }),'primary','floppy-disk'));
+  });
+  $('project-actions').append(el('span',null,'grow'),button('Save',current.save,'primary','floppy-disk'));
 }
 async function openRepository() {
-  if(!canLeave())return;
-  bench='knots';selected=null;markNav();editor={kind:'repository',dirty:false};renderRecords();panel('Repository','');
-  const explanation=el('p',repository?'Connected':'Not connected','info');editor.connectionNode=explanation;$('detail').append(explanation);
+  const current=projectPanel('Repository','repository');if(!current)return;
+  const explanation=el('p',repository?'Connected':'Not connected','info');current.connectionNode=explanation;$('project-detail').append(explanation);
   const repo=formField('GitHub repository',repoSettings.owner?`${repoSettings.owner}/${repoSettings.repo}`:'',()=>{},{hint:'owner/repository'});
   const branch=formField('Branch',repoSettings.branch || 'main',()=>{});
   const token=formField('Access token','',()=>{},{type:'password',hint:'A fine-grained token for this repository with Contents: read and write. Actions: read is optional for publishing status. Kept in memory for this session only.'});token.input.autocomplete='off';token.input.spellcheck=false;
-  $('detail').append(repo.wrapper,branch.wrapper,token.wrapper);
+  $('project-detail').append(repo.wrapper,branch.wrapper,token.wrapper);
   const connect=button(repository?'Reconnect':'Connect repository',safe(async()=>{
     const parts=repo.input.value.trim().replace(/^https:\/\/github.com\//,'').replace(/\/$/,'').split('/');
     if(parts.length!==2||!parts.every(Boolean))throw new Error('Enter a repository as owner/repository.');
@@ -565,36 +623,36 @@ async function openRepository() {
       });await openRepository();notify('Repository connected.','success');
     }finally{connect.disabled=false;connect.textContent='Connect repository';}
   }),'primary');
-  editor.connectAction=connect;$('inspector-actions').append(connect);
-  if(repository){const disconnect=button('Disconnect',()=>{publicationMonitor?.stop();repository?.disconnect();repository=null;updateStatus();openRepository();notify('Disconnected. Local drafts are retained.');});editor.disconnectAction=disconnect;$('inspector-actions').append(disconnect);}
+  current.connectAction=connect;$('project-actions').append(connect);
+  if(repository){const disconnect=button('Disconnect',()=>{publicationMonitor?.stop();repository?.disconnect();repository=null;updateStatus();openRepository();notify('Disconnected. Local drafts are retained.');});current.disconnectAction=disconnect;$('project-actions').append(disconnect);}
   const changes=knott.changes();
-  const heading=el('div',null,'section-heading');heading.append(el('h3','Local drafts'),el('span',String(changes.length),'small muted'));$('detail').append(heading);
+  const heading=el('div',null,'section-heading');heading.append(el('h3','Local drafts'),el('span',String(changes.length),'small muted'));$('project-detail').append(heading);
   const exportButton=button('Export drafts',()=>exportDrafts());exportButton.disabled=!changes.length;
   const reset=button('Discard saved drafts',safe(async()=>{
+    if(workspacesDirty()){notify('Save or discard unfinished Workbench and Loom edits before discarding saved drafts.','error');return;}
     if(!confirm('Discard every saved local draft and return to the published files? Export your drafts first if you want to keep them.'))return;
-    await operation(async()=>{await knott.resetDrafts();editor=null;dismiss(true);await renderNav();});
+    await operation(async()=>{await knott.resetDrafts();editor=null;dismiss(true);await renderNav();closeProject(true);});
     if(!manifest.strings[stringName])stringName=Object.keys(manifest.strings)[0];
     if(stringName)await selectString(stringName);else emptyWorkspace();
     notify('Local drafts discarded. Published files remain unchanged.');
   }),'quiet');reset.disabled=!changes.length;
-  $('detail').append(exportButton,reset);
+  $('project-detail').append(exportButton,reset);
 }
 function exportDrafts() {
   const changes=knott.changes();if(!changes.length){notify('There are no saved drafts to export.');return;}
   download('knott-drafts.tar',tarFiles(changes));notify(`${changes.length} changed file${changes.length===1?'':'s'} exported. Drafts remain here until committed or discarded.`);
 }
 function showCommit() {
-  if(!canLeave())return;
   const publishing=publishingEnabled();
-  bench='knots';selected=null;markNav();editor={kind:'commit',dirty:false};renderRecords();panel(publishing?'Publish changes':'Commit changes','');
+  if(!projectPanel(publishing?'Publish changes':'Commit changes','commit'))return;
   const changes=knott.changes();
-  $('detail').append(el('p',`${changes.length} changed file${changes.length===1?'':'s'}. Review the source below; all files will be saved in one commit.`, 'info'));
+  $('project-detail').append(el('p',`${changes.length} changed file${changes.length===1?'':'s'}. Review the source below; all files will be saved in one commit.`, 'info'));
   const files=el('div',null,'file-list');
-  for(const file of changes){const detail=el('details'),summary=el('summary',file.path);detail.append(summary,el('pre',file.source));files.append(detail);} $('detail').append(files);
-  const message=formField('Commit message','Update Knott data',()=>{},{hint:publishing?'This commit starts the publishing workflow. Deployment is confirmed separately in the status bar.':undefined});$('detail').append(message.wrapper);
-  $('detail').append(el('p',repository?`${repoSettings.owner}/${repoSettings.repo} · ${repoSettings.branch}`:'Connect a repository to commit, or export these drafts for local Git.','hint'));
-  $('inspector-actions').append(button('Export drafts',exportDrafts),el('span',null,'grow'));
-  if(!repository){$('inspector-actions').append(button('Connect repository',safe(openRepository),'primary'));return;}
+  for(const file of changes){const detail=el('details'),summary=el('summary',file.path);detail.append(summary,el('pre',file.source));files.append(detail);} $('project-detail').append(files);
+  const message=formField('Commit message','Update Knott data',()=>{},{hint:publishing?'This commit starts the publishing workflow. Deployment is confirmed separately in the status bar.':undefined});$('project-detail').append(message.wrapper);
+  $('project-detail').append(el('p',repository?`${repoSettings.owner}/${repoSettings.repo} · ${repoSettings.branch}`:'Connect a repository to commit, or export these drafts for local Git.','hint'));
+  $('project-actions').append(button('Export drafts',exportDrafts),el('span',null,'grow'));
+  if(!repository){$('project-actions').append(button('Connect repository',safe(openRepository),'primary'));return;}
   const actionLabel=publishing?'Publish to GitHub':'Commit to GitHub', actionIcon=publishing?'cloud-arrow-up':'code-branch';
   const commit=button(actionLabel,safe(async()=>{
     if(!message.input.value.trim())throw new Error('Add a commit message.');
@@ -603,11 +661,11 @@ function showCommit() {
     if(JSON.stringify(pending)!==JSON.stringify(changes))throw new Error('Drafts changed after this review. Open the review again before publishing or committing.');
     await operation(async()=>{
       commit.disabled=true;commit.replaceChildren(icon(actionIcon),el('span','Committing…'));
-      const result=await repository.commit(pending,message.input.value.trim());await knott.acceptChanges(pending);editor=null;dismiss(true);await reloadCollection();
+      const result=await repository.commit(pending,message.input.value.trim());await knott.acceptChanges(pending);closeProject(true);await reloadCollection();
       notify(`Committed ${pending.length} file${pending.length===1?'':'s'} to ${repoSettings.branch}${result?.sha?` · ${result.sha.slice(0,7)}`:''}.`,'success');
       if(publishing)trackPublication(result.sha);
     }).finally(()=>{commit.disabled=false;commit.replaceChildren(icon(actionIcon),el('span',actionLabel));});
-  }),'primary',actionIcon);$('inspector-actions').append(commit);
+  }),'primary',actionIcon);$('project-actions').append(commit);
 }
 
 $('save-structure').onclick=safe(saveEditor);
@@ -620,13 +678,35 @@ $('close').onclick=closeEditor;$('form-tab').onclick=safe(()=>switchEditorTab('f
 $('appearance').onclick=appearance;$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
 $('connection-button').onclick=safe(openRepository);
 $('publishing-settings').onclick=safe(openPublishing);
+$('workbench-view').onclick=safe(()=>switchWorkspace('workbench'));
+$('loom-view').onclick=safe(()=>switchWorkspace('loom'));
+$('project-close').onclick=()=>closeProject();
+$('project-dialog').addEventListener('cancel',event=>{event.preventDefault();closeProject();});
 $('new-string').onclick=newString;$('remove-string').onclick=safe(removeCurrentString);
 $('export-string').onclick=safe(async()=>{if(stringName)download(`${stringName}.yaml`,await knott.readFile(manifest.strings[stringName].data),'text/yaml');});
 $('theme-toggle').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 systemTheme.addEventListener('change',()=>{if(themePreference==='auto')applyTheme();});
 document.addEventListener('click',event=>{document.querySelectorAll('details.menu[open],details.field-help[open]').forEach(menu=>{if(!menu.contains(event.target)||event.target.closest('.menu-popover button,.menu-popover a'))menu.open=false;});});
-window.addEventListener('beforeunload',event=>{if(editor?.dirty||(!knott.status().storageAvailable && knott.changes().length)){event.preventDefault();event.returnValue='';}});
-document.addEventListener('keydown',event=>{if(event.key==='Escape'){const menus=[...document.querySelectorAll('details[open].menu,details[open].field-help')];if(menus.length){menus.forEach(menu=>menu.open=false);return;}if(!$('inspector').hidden)closeEditor();}if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'&&['record','schema'].includes(editor?.kind)){event.preventDefault();safe(saveEditor)();}});
+document.addEventListener('focusin',event=>{
+  if($('workspace').contains(event.target))workspaceFocus.workbench=event.target;
+  if($('loom-workspace').contains(event.target))workspaceFocus.loom=event.target;
+});
+window.addEventListener('beforeunload',event=>{if(workspacesDirty()||projectEditor?.dirty||(!knott.status().storageAvailable && knott.changes().length)){event.preventDefault();event.returnValue='';}});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){
+    const menus=[...document.querySelectorAll('details[open].menu,details[open].field-help')];
+    if(menus.length){event.preventDefault();menus.forEach(menu=>menu.open=false);return;}
+    if(projectEditor){event.preventDefault();closeProject();return;}
+    if(activeWorkspace==='workbench'&&!$('inspector').hidden)closeEditor();
+  }
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
+    event.preventDefault();
+    if(uiBusy)return;
+    if(projectEditor)return projectEditor.save?.();
+    if(activeWorkspace==='loom')return safe(()=>loom?.save())();
+    if(['record','schema'].includes(editor?.kind))return safe(saveEditor)();
+  }
+});
 try { const saved=localStorage.getItem('knott-theme');themePreference=['light','dark','auto'].includes(saved)?saved:'auto';document.documentElement.dataset.density=localStorage.getItem('knott-density') || 'comfortable';repoSettings=JSON.parse(localStorage.getItem('knott-repository') || '{}'); }catch{}applyTheme();
 try {
   const saved=JSON.parse(localStorage.getItem(publicationKey) || 'null');
@@ -637,4 +717,5 @@ knott.subscribe('*',safe(async()=>{await renderNav();if(context==='string'&&mani
 try{
   await renderNav();const first=Object.keys(manifest.strings)[0];
   if(first)await selectString(first,{initial:true});else emptyWorkspace();
+  if(new URLSearchParams(globalThis.location?.search || '').get('view')==='loom')await switchWorkspace('loom');
 }catch(error){$('heading').textContent='Unable to load';showError(error);}

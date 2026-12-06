@@ -83,4 +83,12 @@ import { randomPick } from './fabric/weaves/runtime.js';
 const choice = randomPick(pool); // null for an empty pool
 ```
 
-See [weaves](../fabric/weaves/README.md) for filter, counter and embedding functions. The Loom UI is deferred.
+See [weaves](../fabric/weaves/README.md) for filtering, counting, validation and mounting. The [Loom](loom.md) provides a small editor for the same runtime.
+
+```js
+import { loadWeaves, generateEmbed } from './fabric/weaves/runtime.js';
+const saved = await loadWeaves(knott); // honours the manifest's weaves path
+const html = generateEmbed(saved[0].id, { basePath: './' });
+```
+
+`generateEmbed()` references a saved ID and uses a published-only client. `generateSnippet()` retains the earlier inline configuration format; changing a saved weave does not update an inline snapshot. `mountWeave(root, {knott, config})` renders an unsaved configuration for preview. Both mounting functions return a cleanup function.

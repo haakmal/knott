@@ -1,8 +1,10 @@
 # Workbench
 
-**Prototype 03B.3.1 · 0.3.8**
+**Prototype 03C · 0.4.0**
 
 Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. The contextual **Presentation** button controls the selected string's display.
+
+**Workbench** and **Loom** are separate views selected in the header, with visible labels and distinct icons. Workbench uses the data-table symbol; Loom uses connected nodes. The String selector stays within Workbench. Switching views preserves search, list/table selection, the open editor and unfinished form values. The Loom has its own configuration and preview; see [Loom](loom.md).
 
 Select a record to open the right editor; close it for the full-width table. The view control shows the current **Table** or **List** label and matching icon; open it to switch. Table keeps its columns on small screens and scrolls horizontally within the data pane; List wraps the same values into labelled rows. You can also focus the table region and scroll with the arrow keys. Presentation uses a separate sliders icon. Question icons open hints.
 
@@ -55,8 +57,8 @@ One notification at the bottom centre stays visible for ten seconds of active co
 
 ## Project menu
 
-**Repository** connects GitHub and exports/discards drafts. **Publishing** selects branch, theme, homepage string and pages. Disabling a string's Pages keeps its list labels as plain text, including in source previews. Save, then review **Publish**; data-only setups use **Commit**.
+**Repository** connects GitHub and exports/discards drafts. **Publishing** selects branch, theme, homepage string and pages. These settings, Appearance and publish review open in a project dialog, leaving the current workspace and its unfinished form intact. Disabling a string's Pages keeps its list labels as plain text, including in source previews. Save, then review **Publish**; data-only setups use **Commit**.
 
 Publishing and Publish use the cloud upload icon; Commit and Repository use the Git branch. **Open website** opens the site homepage using the external-link icon.
 
-**Check publishing** checks the matching commit's deployment and links to GitHub if status is unavailable. See [Publishing](publishing.md). Weave functions remain usable while the Loom UI is deferred.
+**Check publishing** checks the matching commit's deployment and links to GitHub if status is unavailable. See [Publishing](publishing.md).

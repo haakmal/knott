@@ -1,4 +1,7 @@
 /** Small data operations shared by the Loom and ordinary HTML pages. */
+import { parse } from '../../knott/core/yaml.js';
+import { knotHref } from '../../knott/core/routes.js';
+
 const own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined;
 const empty = value => value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
 const folded = value => String(value).toLocaleLowerCase();
@@ -7,6 +10,65 @@ export const operators = Object.freeze({
   eq: 'is', neq: 'is not', gt: 'is greater than', gte: 'is at least',
   lt: 'is less than', lte: 'is at most', contains: 'contains', empty: 'is empty', filled: 'has a value'
 });
+
+const weaveTypes = new Set(['randomiser', 'filter', 'counter']);
+const weaveId = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** Validate editable configuration without requiring an ID before its first save. */
+export function validateWeave(config, schema) {
+  if (!object(config)) throw new Error('A weave must be a configuration object.');
+  if (config.id !== undefined && (typeof config.id !== 'string' || !weaveId.test(config.id))) throw new Error('Use letters, numbers, hyphens or underscores for a weave ID.');
+  if (!weaveTypes.has(config.type)) throw new Error(`Unknown weave type: ${config.type}.`);
+  if (typeof config.source !== 'string' || !config.source.trim()) throw new Error('Choose a source String.');
+  for (const key of ['name', 'display', 'buttonLabel']) {
+    if (config[key] !== undefined && typeof config[key] !== 'string') throw new Error(`${key} must be text.`);
+  }
+  if (config.selectedIds !== undefined && (!Array.isArray(config.selectedIds) || config.selectedIds.some(id => typeof id !== 'string' || !id))) throw new Error('Selected knots must be a list of IDs.');
+  if (config.filters !== undefined && !Array.isArray(config.filters)) throw new Error('Conditions must be a list.');
+  const fields = schema ? new Map((schema.fields || []).map(field => [field.name, field])) : null;
+  fields?.set('id', {name: 'id', label: 'ID', type: 'text'});
+  if (fields && !fields.has('slug')) fields.set('slug', {name: 'slug', label: 'Slug', type: 'text'});
+  if (fields && config.display && !fields.has(config.display)) throw new Error(`Result field not found: ${config.display}.`);
+  for (const rule of config.filters || []) {
+    if (!object(rule) || typeof rule.field !== 'string' || !rule.field || !Object.hasOwn(operators, rule.operator)) throw new Error('A filter condition is incomplete.');
+    if (fields && !fields.has(rule.field)) throw new Error(`Condition field not found: ${rule.field}.`);
+    if (rule.operator === 'empty' || rule.operator === 'filled') continue;
+    if (!Object.hasOwn(rule, 'value') || !['string', 'number', 'boolean'].includes(typeof rule.value) || (typeof rule.value === 'number' && !Number.isFinite(rule.value))) throw new Error(`Enter a value for ${rule.field}.`);
+    const field = fields?.get(rule.field), type = field?.type, label = field?.label || rule.field;
+    const ordered = ['gt', 'gte', 'lt', 'lte'].includes(rule.operator);
+    if (type === 'number' && (typeof rule.value !== 'number' || !Number.isFinite(rule.value))) throw new Error(`${label}: use a number.`);
+    if (type === 'boolean' && typeof rule.value !== 'boolean') throw new Error(`${label}: choose Yes or No.`);
+    if (type === 'boolean' && !['eq', 'neq'].includes(rule.operator)) throw new Error(`${label}: use is, is not, is empty or has a value.`);
+    if (type === 'list' && rule.operator !== 'contains') throw new Error(`${label}: use contains, is empty or has a value.`);
+    if (type === 'number' && rule.operator === 'contains') throw new Error(`${label}: choose a numeric comparison.`);
+    if (ordered && type && !['number', 'date'].includes(type)) throw new Error(`${label}: ordered comparisons need a number or date.`);
+    if (type && !['number', 'boolean'].includes(type) && typeof rule.value !== 'string') throw new Error(`${label}: use text.`);
+    if (type === 'date' && (!/^\d{4}-\d{2}-\d{2}$/.test(rule.value) || Number.isNaN(Date.parse(`${rule.value}T00:00:00Z`)) || new Date(`${rule.value}T00:00:00Z`).toISOString().slice(0, 10) !== rule.value)) throw new Error(`${label}: use a valid date.`);
+  }
+  return config;
+}
+
+/** Missing saved YAML is an empty Loom; malformed data is never replaced silently. */
+export async function loadWeaves(knott) {
+  const manifest = await knott.config(), path = manifest.weaves || 'fabric/weaves/saved.yaml';
+  try {
+    const source = await knott.readFile(path, {optional: true});
+    if (source === null || source === undefined) return [];
+    const saved = parse(source);
+    if (!Array.isArray(saved)) throw new Error('Saved weaves must be a list.');
+    const ids = new Set();
+    for (const config of saved) {
+      validateWeave(config);
+      if (!config.id) throw new Error('Every saved weave needs an ID.');
+      if (ids.has(config.id)) throw new Error(`Duplicate weave ID: ${config.id}.`);
+      ids.add(config.id);
+    }
+    return saved;
+  } catch (error) {
+    throw new Error(`Saved weaves in ${path}: ${error.message}`);
+  }
+}
 
 export function filterKnots(knots, filters = []) {
   if (!Array.isArray(knots) || !Array.isArray(filters)) throw new TypeError('Knots and conditions must be lists.');
@@ -69,32 +131,57 @@ function textValue(value) {
   if (value === null || value === undefined || value === '') return 'Untitled knot';
   return Array.isArray(value) ? value.join(', ') : typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
-function element(tag, text, className) {
-  const node = document.createElement(tag);
+function element(doc, tag, text, className) {
+  const node = doc.createElement(tag);
   if (text !== undefined) node.textContent = text;
   if (className) node.className = className;
   return node;
 }
 
+const renderOwners = new WeakMap();
+const mountedRoots = new WeakMap();
+const inlineConfigs = new WeakMap();
+const siteBasePath = new URL('../../', import.meta.url).pathname;
+
 /** Mount a read-only weave. Returns an unsubscribe/cleanup function. */
-export async function mountWeave(root, {knott, config, onResult = () => {}}) {
+export async function mountWeave(root, {knott, config, onResult = () => {}, basePath = siteBasePath, linkTarget, observe = true}) {
   let alive = true, ticket = 0;
-  const title = element('h3', config.name || 'Untitled weave', 'knott-weave-title');
-  const output = element('div', undefined, 'knott-weave-output');
+  const doc = root.ownerDocument || globalThis.document, make = (...args) => element(doc, ...args);
+  const owner = {}; renderOwners.set(root, owner);
+  const title = make('h3', config?.name || 'Untitled weave', 'knott-weave-title');
+  const output = make('div', undefined, 'knott-weave-output');
   output.setAttribute('aria-live', 'polite');
-  const status = element('p', 'Loading knots…', 'knott-weave-status');
-  const action = element('button', config.buttonLabel || 'Pick a knot', 'knott-weave-action');
+  const status = make('p', 'Loading…', 'knott-weave-status');
+  const action = make('button', undefined, 'knott-weave-action');
+  const actionIcon = make('span', undefined, 'icon');
+  actionIcon.dataset.icon = 'shuffle'; actionIcon.setAttribute('aria-hidden', 'true');
+  action.append(actionIcon, make('span', config?.buttonLabel || 'Pick a knot'));
   action.type = 'button';
   action.disabled = true;
   root.replaceChildren(title, output, status);
-  if (config.type === 'randomiser') root.append(action);
+  if (config?.type === 'randomiser') root.append(action);
+
+  function labelFor(record, manifest, display) {
+    const value = own(record, display), label = textValue(empty(value) ? record.id : value);
+    const href = knotHref(manifest, config.source, record, {basePath});
+    const node = make(href ? 'a' : 'span', label);
+    if (href) {
+      node.href = href;
+      if (linkTarget) node.target = linkTarget;
+      if (linkTarget === '_blank') node.rel = 'noopener';
+    }
+    return node;
+  }
 
   async function render(pick = false) {
     const current = ++ticket;
     action.disabled = true;
     try {
-      const knots = await knott.get(config.source);
-      if (!alive || current !== ticket) return;
+      validateWeave(config);
+      const [knots, manifest, schema] = await Promise.all([knott.get(config.source), knott.config(), knott.schema(config.source)]);
+      if (!alive || current !== ticket || renderOwners.get(root) !== owner) return;
+      validateWeave(config, schema);
+      const display = config.display || schema.presentation?.primary || schema.fields?.[0]?.name || 'id';
       const matches = select(knots, config);
       output.replaceChildren();
       const result = config.type === 'randomiser' && !pick
@@ -102,57 +189,105 @@ export async function mountWeave(root, {knott, config, onResult = () => {}}) {
         : runWeave(config, knots);
       status.textContent = `${matches.length} matching ${matches.length === 1 ? 'knot' : 'knots'} of ${knots.length}`;
       if (config.type === 'randomiser') {
-        output.append(element('p', matches.length ? (result.result ? textValue(own(result.result, config.display)) : 'Ready when you are.') : 'No matching knots.', 'knott-weave-selection'));
+        const selection = make('p', undefined, 'knott-weave-selection');
+        if (result.result) selection.append(labelFor(result.result, manifest, display));
+        else selection.textContent = matches.length ? 'Ready to pick.' : 'No matching knots.';
+        output.append(selection);
       } else if (config.type === 'counter') {
-        output.append(element('p', String(result.result), 'knott-weave-count'));
+        output.append(make('p', String(result.result), 'knott-weave-count'));
       } else if (config.type === 'filter') {
-        if (!matches.length) output.append(element('p', 'No matching knots.'));
+        if (!matches.length) output.append(make('p', 'No matching knots.'));
         else {
-          const list = element('ul', undefined, 'knott-weave-list');
-          for (const knot of matches) list.append(element('li', textValue(own(knot, config.display))));
+          const list = make('ul', undefined, 'knott-weave-list');
+          for (const knot of matches) { const item = make('li'); item.append(labelFor(knot, manifest, display)); list.append(item); }
           output.append(list);
         }
       }
       action.disabled = !matches.length;
       onResult(result);
     } catch (error) {
-      if (!alive || current !== ticket) return;
-      output.replaceChildren(element('p', 'Unable to load this weave.'));
+      if (!alive || current !== ticket || renderOwners.get(root) !== owner) return;
+      output.replaceChildren(make('p', 'Unable to load this weave.'));
       status.textContent = error.message;
       action.disabled = true;
     }
   }
-  action.addEventListener('click', () => render(true));
-  const unsubscribe = knott.subscribe?.(config.source, () => render(false));
+  const pick = () => render(true);
+  action.addEventListener('click', pick);
+  const unsubscribe = observe ? knott.subscribe?.('*', () => render(false)) : null;
   await render(false);
-  return () => {alive = false; ticket++; unsubscribe?.(); root.replaceChildren();};
+  return () => {
+    if (!alive) return;
+    alive = false; ticket++; unsubscribe?.(); action.removeEventListener?.('click', pick);
+    if (renderOwners.get(root) === owner) { renderOwners.delete(root); root.replaceChildren(); }
+  };
 }
 
-/** Every wrapper is mounted once, so several copied snippets can share a page. */
-export async function mountWeaves(scope = document, {knott}) {
+/** Saved-ID embeds follow their YAML; older inline configuration remains supported. */
+export async function mountWeaves(scope = document, {knott, basePath = siteBasePath, linkTarget}) {
   const disposers = [];
-  const roots = [...scope.querySelectorAll('[data-knott-weave]:not([data-knott-mounted])')];
-  roots.forEach(root => {root.dataset.knottMounted = 'true';});
+  const roots = [...scope.querySelectorAll('[data-knott-weave]')];
+  if (scope.matches?.('[data-knott-weave]')) roots.unshift(scope);
   for (const root of roots) {
-    try {
-      const source = root.querySelector('script[data-knott-config]');
-      if (!source) throw new Error('This weave is missing its configuration.');
-      const config = JSON.parse(source.textContent);
-      disposers.push(await mountWeave(root, {knott, config}));
-    } catch (error) {root.replaceChildren(element('p', error.message));}
+    if (mountedRoots.has(root)) continue;
+    const state = {alive: true, ticket: 0, dispose: null};
+    mountedRoots.set(root, state); root.dataset.knottMounted = 'true';
+    const id = (root.dataset.knottWeave || '').trim();
+    const doc = root.ownerDocument || globalThis.document;
+    const inlineSource = root.querySelector('script[data-knott-config]');
+    if (inlineSource) inlineConfigs.set(root, inlineSource.textContent);
+    async function refresh() {
+      const ticket = ++state.ticket;
+      try {
+        const config = id ? (await loadWeaves(knott)).find(weave => weave.id === id)
+          : JSON.parse(inlineConfigs.get(root) || 'null');
+        if (!state.alive || ticket !== state.ticket) return;
+        if (!config) throw new Error(id ? `Weave not found: ${id}. Check its saved ID in Loom.` : 'This weave is missing its configuration.');
+        state.dispose?.(); state.dispose = null;
+        const dispose = await mountWeave(root, {knott, config, basePath, linkTarget, observe: !id});
+        if (!state.alive || ticket !== state.ticket) { dispose(); return; }
+        state.dispose = dispose;
+      } catch (error) {
+        if (!state.alive || ticket !== state.ticket) return;
+        state.dispose?.(); state.dispose = null; renderOwners.delete(root);
+        const message = element(doc, 'p', error.message, 'knott-weave-status');
+        message.setAttribute('role', 'status'); root.replaceChildren(message);
+      }
+    }
+    const unsubscribe = id ? knott.subscribe?.('*', refresh) : null;
+    disposers.push(() => {
+      if (!state.alive) return;
+      state.alive = false; state.ticket++; unsubscribe?.(); state.dispose?.();
+      if (mountedRoots.get(root) === state) { mountedRoots.delete(root); delete root.dataset.knottMounted; renderOwners.delete(root); root.replaceChildren(); }
+    });
+    await refresh();
   }
-  return () => disposers.forEach(dispose => dispose());
+  return () => { disposers.splice(0).forEach(dispose => dispose()); };
 }
 
 // JSON is inert inside its HTML script; < is escaped to prevent a closing tag.
 const codeJSON = value => JSON.stringify(value, null, 2).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-export function generateSnippet(config, {basePath = './'} = {}) {
+const attribute = value => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function embedPrefix(basePath) {
   if (typeof basePath !== 'string') throw new Error('Use a relative path to your Knott folder, such as ./ or ../.');
   let path = basePath.trim();
   if (!path || path.startsWith('/') || /[\\\x00-\x1f?#]/.test(path) || /^[a-z][a-z0-9+.-]*:/i.test(path)) throw new Error('Use a relative path to your Knott folder, such as ./ or ../.');
   if (path === '.' || path === '..') path += '/';
   if (!path.startsWith('./') && !path.startsWith('../')) path = `./${path}`;
-  const prefix = path.endsWith('/') ? path : `${path}/`;
+  return path.endsWith('/') ? path : `${path}/`;
+}
+
+/** Place once, then change the saved configuration and publish. */
+export function generateEmbed(id, {basePath = './'} = {}) {
+  if (typeof id !== 'string' || !weaveId.test(id)) throw new Error('Save the weave with a valid ID before copying its embed.');
+  const prefix = embedPrefix(basePath);
+  const core = codeJSON(`${prefix}knott/core/knott.js`), runtime = codeJSON(`${prefix}fabric/weaves/runtime.js`);
+  return `<link rel="stylesheet" href="${attribute(`${prefix}fabric/weaves/style.css`)}">\n<section class="knott-weave" data-knott-weave="${id}"></section>\n<script type="module">\n  import { createKnott } from ${core};\n  import { mountWeaves } from ${runtime};\n\n  // Load the published configuration and data, without browser drafts.\n  const knott = createKnott({ storage: null });\n  await mountWeaves(document, { knott });\n</script>`;
+}
+
+/** Standalone snapshot configuration for existing hand-written integrations. */
+export function generateSnippet(config, {basePath = './'} = {}) {
+  const prefix = embedPrefix(basePath);
   const core = codeJSON(`${prefix}knott/core/knott.js`);
   const runtime = codeJSON(`${prefix}fabric/weaves/runtime.js`);
   return `<!-- Paste into an HTML page served beside Knott, or adjust the import paths. -->\n<section class="knott-weave" data-knott-weave>\n  <script type="application/json" data-knott-config>\n${codeJSON(config)}\n  </script>\n</section>\n<script type="module">\n  import { knott } from ${core};\n  import { mountWeaves } from ${runtime};\n\n  // Each copied section is mounted once. Style .knott-weave in your own CSS.\n  await mountWeaves(document, { knott });\n</script>`;
