@@ -13,10 +13,6 @@ strings:
     label: Play history
     schema: data/schemas/plays.yaml
     data: data/strings/plays.yaml
-  recipes:
-    label: Recipes
-    schema: data/schemas/recipes.yaml
-    data: data/strings/recipes.yaml
 weaves: fabric/weaves/saved.yaml
 fabric:
   theme: index

@@ -7,6 +7,7 @@
     - Strategy
   available: true
   notes: Some notes on Azul
+  entryOnly: true
 - id: carcassonne
   title: Carcassonne
   min_players: 2
