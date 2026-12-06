@@ -87,7 +87,7 @@ import { randomPick } from './fabric/weaves/runtime.js';
 const choice = randomPick(pool); // null for an empty pool
 ```
 
-See [weaves](../fabric/weaves/README.md) for filtering, counting, validation and mounting. The [Loom](loom.md) creates Randomisers, Filtered lists and Counters with the same source and condition controls. Their YAML `type` values are `randomiser`, `filter` and `counter`. [Weave recipes](weave-recipes.md) give complete configurations and custom page examples using these APIs.
+See [weaves](../fabric/weaves/README.md) for filtering, counting, validation and mounting. The [Loom](loom.md) creates Randomisers, Filtered lists and Counters with the same source and condition controls. Their YAML `type` values are `randomiser`, `filter` and `counter`. Optional **Selection and labels** controls edit `selectedIds` and `display`; neither the file format nor the runtime API changes. [Weave recipes](weave-recipes.md) give complete configurations and custom page examples using these APIs.
 
 ```js
 import { loadWeaves, generateEmbed } from './fabric/weaves/runtime.js';

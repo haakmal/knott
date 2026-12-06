@@ -16,7 +16,7 @@ class NodeList {
 class Element {
   constructor(tag = 'div') {
     this.tagName = tag.toUpperCase(); this.children = []; this.dataset = {}; this.attributes = {}; this.events = {};
-    this.value = ''; this.hidden = false; this.disabled = false; this.className = ''; this._text = ''; this.ownerDocument = globalThis.document;
+    this.value = ''; this.checked = false; this.hidden = false; this.disabled = false; this.className = ''; this._text = ''; this.ownerDocument = globalThis.document;
   }
   get textContent() { return this._text + this.children.map(node => node.textContent).join(''); }
   set textContent(value) { this._text = String(value ?? ''); this.children = []; }
@@ -49,6 +49,14 @@ const initial = [
 ];
 const fixtures = new Map(await Promise.all(['knott.yaml', 'data/strings/games.yaml', 'data/strings/plays.yaml', 'data/schemas/games.yaml', 'data/schemas/plays.yaml'].map(async path => [path, await readFile(new URL(`./fixtures/project/${path}`, import.meta.url), 'utf8')])));
 async function settle() { for (let count = 0; count < 8; count++) await new Promise(resolve => setImmediate(resolve)); }
+const hidden = node => !node || node.hidden || !!(node.parent && hidden(node.parent));
+const knotCheckboxes = view => [...view.host.querySelectorAll('input')].filter(node => node.name === 'selected-knot');
+const knotCheckbox = (view, id) => knotCheckboxes(view).find(node => node.value === id);
+async function chooseKnot(view, id, checked = true) {
+  const node = knotCheckbox(view, id); assert.ok(node, `Missing knot choice ${id}`);
+  node.checked = checked; await node.fire('change'); await settle();
+  return node;
+}
 async function setup({ items = initial, path = 'data/weaves.yaml', raw } = {}) {
   confirmation = true;
   const files = new Map(fixtures), manifest = parse(files.get('knott.yaml'));
@@ -172,7 +180,7 @@ await test('type changes preserve the same configuration, input state and ID thr
     assert.equal(view.controller.isDirty(), type !== 'counter');
     assert.equal(view.byId('loom-copy').disabled, type !== 'counter');
     assert.equal(!!view.input('buttonLabel'), type === 'randomiser');
-    if (type === 'filter') assert.deepEqual([...view.host.querySelectorAll('li')].map(node => node.textContent), ['azul', 'cascadia']);
+    if (type === 'filter') assert.deepEqual([...view.byId('loom-preview').querySelectorAll('li')].map(node => node.textContent), ['azul', 'cascadia']);
     if (type === 'randomiser') assert.equal(view.input('buttonLabel').value, 'Pick tonight');
     if (type === 'counter') assert.equal(view.host.querySelector('.knott-weave-count').textContent, '2');
   }
@@ -334,4 +342,220 @@ await test('discarding after a changed weave-file location adopts the new path f
   assert.equal(parse(sources.get('new.yaml'))[0].name, 'New location');
   assert.equal(parse(sources.get('old.yaml'))[0].name, 'Game picker');
   controller.destroy();
+});
+
+await test('optional selection controls stay quiet and existing empty ID lists still mean all matches', async () => {
+  for (const selection of [{}, { selectedIds: [] }]) {
+    const configured = { ...initial[0], type: 'filter', ...selection };
+    const view = await setup({ items: [configured] });
+    const toggle = view.byId('loom-selection-toggle'), panel = view.byId('loom-selection-options');
+    assert.ok(toggle); assert.ok(panel); assert.equal(panel.hidden, true);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(toggle.getAttribute('aria-controls'), panel.id);
+    assert.equal(view.input('selectionMode').value, 'all');
+    assert.equal(view.input('display').value, '');
+    assert.equal(view.host.querySelectorAll('.knott-weave-list')[0].children.length, 6);
+    await view.click('Selection and labels');
+    assert.equal(panel.hidden, false); assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(view.controller.isDirty(), false); assert.equal(view.byId('loom-save').disabled, true);
+    await view.edit('selectionMode', 'selected', 'change');
+    assert.equal(view.controller.isDirty(), true);
+    await view.edit('selectionMode', 'all', 'change');
+    assert.equal(view.controller.isDirty(), false); assert.equal(view.byId('loom-save').disabled, true);
+    await view.click('Selection and labels');
+    assert.equal(panel.hidden, true); assert.deepEqual((await view.saved())[0], configured);
+    assert.equal(view.knott.changes().length, 0);
+    view.controller.destroy();
+  }
+});
+
+await test('shortlists and result labels save and reopen through the configured file and retain condition intersections', async () => {
+  const view = await setup({ path: 'data/custom-weaves.yaml' });
+  await view.edit('type', 'filter', 'change');
+  await view.click('Add condition');
+  await view.edit('rule-1-field', 'min_players', 'change');
+  await view.edit('rule-1-operator', 'lte', 'change');
+  await view.edit('rule-1-value', '1');
+  await view.click('Selection and labels');
+  await view.edit('selectionMode', 'selected', 'change');
+  await chooseKnot(view, 'azul'); await chooseKnot(view, 'cascadia');
+  await view.edit('display', 'id', 'change');
+  assert.deepEqual([...view.host.querySelector('.knott-weave-list').children].map(node => node.textContent), ['cascadia']);
+  assert.deepEqual((await view.saved())[0], initial[0]);
+  await view.click('Save');
+  const saved = await view.saved();
+  assert.equal(saved[0].id, 'game-picker'); assert.equal(saved[0].type, 'filter');
+  assert.deepEqual(saved[0].selectedIds, ['azul', 'cascadia']); assert.equal(saved[0].display, 'id');
+  assert.deepEqual(saved[0].filters, [{ field: 'available', operator: 'eq', value: true }, { field: 'min_players', operator: 'lte', value: 1 }]);
+  assert.deepEqual(saved[1], initial[1]);
+  assert.deepEqual(view.knott.changes().map(item => item.path), ['data/custom-weaves.yaml']);
+  await view.click('Copy embed'); assert.match(copied.at(-1), /data-knott-weave="game-picker"/);
+  await view.edit('weave', 'game-count', 'change');
+  await view.edit('weave', 'game-picker', 'change');
+  assert.equal(view.input('selectionMode').value, 'selected'); assert.equal(view.input('display').value, 'id');
+  assert.equal(view.byId('loom-selection-options').hidden, false);
+  assert.equal(knotCheckbox(view, 'azul').checked, true); assert.equal(knotCheckbox(view, 'cascadia').checked, true);
+  assert.equal(knotCheckbox(view, 'root').checked, false);
+  assert.equal(view.controller.isDirty(), false);
+  assert.deepEqual([...view.host.querySelector('.knott-weave-list').children].map(node => node.textContent), ['cascadia']);
+  view.controller.destroy();
+});
+
+await test('an unfinished empty shortlist cannot silently become unrestricted or be lost on navigation', async () => {
+  const configured = { ...initial[0], type: 'counter', filters: [], selectedIds: [] };
+  const view = await setup({ items: [configured, initial[1]] });
+  await view.click('Selection and labels'); await view.edit('selectionMode', 'selected', 'change');
+  assert.equal(view.controller.isDirty(), true); assert.equal(view.byId('loom-discard').hidden, false);
+  assert.equal(view.byId('loom-save').disabled, true); assert.equal(view.byId('loom-copy').disabled, true);
+  assert.equal(view.host.querySelector('.knott-weave-count'), null);
+  assert.match(view.byId('loom-preview').textContent, /(?:choose|select).*(?:knot|record)/i);
+  assert.equal(await view.controller.save(), false); assert.equal(view.knott.changes().length, 0);
+  const mode = view.input('selectionMode');
+  await view.controller.refresh(); assert.equal(view.input('selectionMode'), mode);
+  confirmation = false; await view.edit('weave', 'game-count', 'change');
+  assert.equal(view.byId('loom-weave').value, configured.id); assert.equal(view.input('selectionMode').value, 'selected');
+  await view.click('New weave'); assert.equal(view.byId('loom-weave').value, configured.id);
+  await view.click('Discard'); assert.equal(view.input('selectionMode').value, 'selected');
+  confirmation = true; await view.click('Discard');
+  assert.equal(view.input('selectionMode').value, 'all'); assert.equal(view.controller.isDirty(), false);
+  assert.equal(view.host.querySelector('.knott-weave-count').textContent, '6');
+  await view.click('Selection and labels'); await view.edit('selectionMode', 'selected', 'change');
+  await chooseKnot(view, 'azul'); await view.click('Save');
+  assert.equal(view.host.querySelector('.knott-weave-count').textContent, '1');
+  await chooseKnot(view, 'azul', false);
+  assert.equal(view.byId('loom-save').disabled, true); assert.equal(view.host.querySelector('.knott-weave-count'), null);
+  await view.click('Clear selection');
+  assert.equal(view.input('selectionMode').value, 'all'); assert.equal(view.host.querySelector('.knott-weave-count').textContent, '6');
+  await view.click('Save');
+  assert.equal((await view.saved())[0].selectedIds?.length || 0, 0);
+  view.controller.destroy();
+});
+
+await test('search, checkboxes, result labels and type changes preserve focused inputs and unfinished numeric text', async () => {
+  const configured = { ...initial[0], type: 'filter', filters: [{ field: 'min_players', operator: 'lte', value: 2 }], selectedIds: ['azul'], display: 'id' };
+  const view = await setup({ items: [configured] });
+  await view.edit('rule-0-value', '2.0');
+  const number = view.input('rule-0-value'), search = view.input('knotSearch'), label = view.input('display');
+  search.focus(); await view.edit('knotSearch', 'ROOT');
+  assert.equal(view.input('knotSearch'), search); assert.equal(document.activeElement, search);
+  assert.equal(view.input('rule-0-value'), number); assert.equal(number.value, '2.0');
+  assert.equal(view.controller.isDirty(), false);
+  assert.deepEqual(knotCheckboxes(view).filter(node => !hidden(node)).map(node => node.value), ['root']);
+  const rootChoice = knotCheckbox(view, 'root'); rootChoice.focus();
+  await chooseKnot(view, 'root');
+  assert.equal(knotCheckbox(view, 'root'), rootChoice); assert.equal(document.activeElement, rootChoice);
+  assert.equal(view.input('rule-0-value'), number); assert.equal(number.value, '2.0');
+  for (const type of ['counter', 'randomiser', 'filter']) {
+    await view.edit('type', type, 'change');
+    assert.equal(view.input('knotSearch'), search); assert.equal(search.value, 'ROOT');
+    assert.equal(view.input('display'), label); assert.equal(label.value, 'id');
+    assert.equal(hidden(label), type === 'counter');
+    assert.equal(knotCheckbox(view, 'root'), rootChoice); assert.equal(rootChoice.checked, true);
+    assert.equal(view.input('rule-0-value'), number); assert.equal(number.value, '2.0');
+  }
+  label.focus(); await view.edit('display', 'title', 'change');
+  assert.equal(view.input('display'), label); assert.equal(document.activeElement, label);
+  await view.click('Selection and labels'); await view.click('Selection and labels');
+  assert.equal(view.input('knotSearch'), search); assert.equal(search.value, 'ROOT');
+  await view.edit('knotSearch', 'no record has this title');
+  assert.equal(knotCheckboxes(view).filter(node => !hidden(node)).length, 0);
+  await view.click('Save');
+  const saved = (await view.saved())[0];
+  assert.deepEqual(saved.selectedIds, ['azul', 'root']); assert.equal(saved.display, 'title');
+  assert.equal(saved.filters[0].value, 2);
+  assert.deepEqual([...view.host.querySelector('.knott-weave-list').children].map(node => node.textContent), ['Azul', 'Root']);
+  view.controller.destroy();
+});
+
+await test('missing selected IDs remain explicit and a missing result label can be repaired even for a Counter', async () => {
+  const configured = { ...initial[0], type: 'counter', selectedIds: ['azul', 'removed-record'], display: 'removed-field' };
+  const view = await setup({ items: [configured] });
+  assert.equal(view.byId('loom-selection-options').hidden, false);
+  const missing = knotCheckbox(view, 'removed-record');
+  assert.ok(missing); assert.equal(missing.checked, true);
+  assert.match(missing.parent.textContent, /removed-record/); assert.match(missing.parent.textContent, /missing/i);
+  assert.equal(view.input('display').value, 'removed-field'); assert.equal(hidden(view.input('display')), false);
+  assert.equal(view.byId('loom-save').disabled, true); assert.match(view.byId('loom-preview').textContent, /Result field not found/);
+  view.input('display').focus();
+  await view.edit('display', '', 'change');
+  assert.equal(hidden(view.input('display')), true);
+  assert.equal(document.activeElement, view.input('selectionMode')); assert.equal(hidden(document.activeElement), false);
+  assert.equal(view.host.querySelector('.knott-weave-count').textContent, '1');
+  await view.click('Save');
+  assert.deepEqual((await view.saved())[0].selectedIds, ['azul', 'removed-record']);
+  assert.equal((await view.saved())[0].display, undefined);
+  const retainedChoice = knotCheckbox(view, 'azul');
+  knotCheckbox(view, 'removed-record').focus();
+  await chooseKnot(view, 'removed-record', false);
+  assert.equal(knotCheckbox(view, 'removed-record'), undefined);
+  assert.equal(knotCheckbox(view, 'azul'), retainedChoice);
+  assert.equal(document.activeElement, view.input('knotSearch')); assert.equal(hidden(document.activeElement), false);
+  await view.click('Save');
+  assert.deepEqual((await view.saved())[0].selectedIds, ['azul']);
+  view.controller.destroy();
+});
+
+await test('changing String confirms and clears the shortlist and result field while keeping the weave identity', async () => {
+  const configured = { ...initial[0], filters: [], selectedIds: ['azul'], display: 'id' };
+  const view = await setup({ items: [configured] });
+  await view.edit('knotSearch', 'azul');
+  confirmation = false; await view.edit('source', 'plays', 'change');
+  assert.equal(view.input('source').value, 'games'); assert.equal(view.input('selectionMode').value, 'selected');
+  assert.equal(view.input('display').value, 'id'); assert.equal(view.input('knotSearch').value, 'azul');
+  assert.equal(view.controller.isDirty(), false);
+  confirmation = true; await view.edit('source', 'plays', 'change');
+  assert.equal(view.input('source').value, 'plays'); assert.equal(view.input('selectionMode').value, 'all');
+  assert.equal(view.input('display').value, '');
+  await view.click('Save');
+  const saved = (await view.saved())[0];
+  assert.equal(saved.id, configured.id); assert.equal(saved.source, 'plays');
+  assert.equal(saved.selectedIds, undefined); assert.equal(saved.display, undefined); assert.deepEqual(saved.filters, []);
+  view.controller.destroy();
+});
+
+await test('a slower shortlist request cannot replace a newer String or its controls', async () => {
+  const view = await setup(); view.controller.destroy();
+  let block = false, blockedOnce = false, release, started;
+  const pause = new Promise(resolve => { release = resolve; });
+  const loading = new Promise(resolve => { started = resolve; });
+  const delayed = { ...view.knott, subscribe: undefined, get: async (...args) => {
+    if (block && !blockedOnce && args[0] === 'games') { blockedOnce = true; started(); await pause; }
+    return view.knott.get(...args);
+  } };
+  const current = await mountLoom({ host: view.host, knott: delayed });
+  await view.click('Selection and labels');
+  block = true;
+  const mode = view.input('selectionMode'); mode.value = 'selected';
+  const changing = mode.fire('change'); await loading;
+  assert.equal(view.input('source').disabled, false);
+  await view.edit('source', 'plays', 'change');
+  await view.edit('selectionMode', 'selected', 'change');
+  const source = view.input('source'), currentMode = view.input('selectionMode'), choices = knotCheckboxes(view).map(node => node.value);
+  assert.equal(source.value, 'plays'); assert.ok(choices.length); assert.ok(!choices.includes('azul'));
+  release(); await changing; await settle();
+  assert.equal(view.input('source'), source); assert.equal(view.input('selectionMode'), currentMode);
+  assert.equal(view.input('source').value, 'plays');
+  assert.deepEqual(knotCheckboxes(view).map(node => node.value), choices);
+  current.destroy();
+});
+
+await test('returning to Choose knots reloads records edited while All matching knots was active', async () => {
+  const view = await setup();
+  await view.click('Selection and labels'); await view.edit('selectionMode', 'selected', 'change');
+  assert.ok(knotCheckbox(view, 'codenames'));
+  assert.match(knotCheckbox(view, 'azul').parent.textContent, /Azul/);
+  await view.edit('selectionMode', 'all', 'change');
+  assert.equal(view.controller.isDirty(), false);
+  await view.knott.update('games', 'azul', { title: 'Renamed tiles' });
+  await view.knott.add('games', { id: 'new-record', title: 'New catalogue entry', available: true });
+  await view.knott.remove('games', 'codenames');
+  await settle(); await view.controller.refresh();
+  assert.equal(view.input('selectionMode').value, 'all'); assert.equal(view.controller.isDirty(), false);
+  await view.edit('selectionMode', 'selected', 'change');
+  assert.match(knotCheckbox(view, 'azul').parent.textContent, /Renamed tiles/);
+  assert.ok(knotCheckbox(view, 'new-record')); assert.equal(knotCheckbox(view, 'codenames'), undefined);
+  assert.equal(knotCheckboxes(view).length, 6);
+  await chooseKnot(view, 'new-record'); await view.click('Save');
+  assert.deepEqual((await view.saved())[0].selectedIds, ['new-record']);
+  view.controller.destroy();
 });

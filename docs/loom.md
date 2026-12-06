@@ -22,7 +22,21 @@ Type controls the output; Conditions choose which records it uses. New weaves st
 
 The preview is the same component used on the website. It reads saved local data drafts and the current weave form. Save a record in Workbench before testing that record's changes in Loom. Picking a result does not record a play or write data. Preview links open a new tab; eligible clean URLs need a published or locally built site.
 
-Changing Type preserves the name, String, conditions and saved ID. Button text appears only for Randomisers and is retained when switching away and back. An existing explicit result field or selected-record restriction is also retained. These two options can be set in YAML; Loom shows an existing override and can clear a selected-record restriction, but does not add a record picker or result-field selector. See the recipes for those cases.
+Changing Type preserves the name, String, conditions, selected knots, result label and saved ID. Button text appears only for Randomisers and is retained when switching away and back.
+
+## Choose knots and labels
+
+Open **Selection and labels** when the weave needs a shortlist or a different result label. Ordinary weaves use **All matching knots** and the String's default label; the optional panel stays out of the way until needed.
+
+For a shortlist, set **Knots → Choose knots** and check the records to include. Search narrows the checklist by label or ID; it does not change the selection or add a search control to the website. Conditions still apply to the selected knots. For example, choosing Azul and Root with Available **is** Yes picks or lists only the available games from that pair.
+
+Choose at least one knot before saving, or return to **All matching knots**. **Clear selection** also returns to all matches. An unfinished empty selection blocks Save and preview rather than quietly widening the results. Existing YAML with absent or empty `selectedIds` continues to mean all matches.
+
+A selected ID whose record is missing stays visible and selected until you remove it. Missing records produce no results; they are not silently replaced by other knots. Saved selections use stable IDs, so renaming a record keeps it selected.
+
+For Randomisers and Filtered lists, **Result label** chooses the field shown for each result. **String default** follows the String's primary field, while an explicit field remains fixed. Counter hides a valid label control and retains its value for a later type change. An invalid saved field is shown so it can be corrected. Changing the displayed label does not change the result's page URL or Entry only behavior.
+
+Try the preview, **Save**, then **Publish**. The placed saved-ID embed follows the selection and label without new HTML. Selection and labels use the existing `selectedIds` and `display` YAML keys; manual configuration remains supported.
 
 ## Place it in HTML
 

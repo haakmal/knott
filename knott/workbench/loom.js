@@ -54,6 +54,8 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   let manifest = { strings: {} }, saved = [], current = null, selected = '', clean = '', baselineRecord = null;
   let schema = { fields: [] }, references = new Map(), filePath = '', sourceError = '', loadError = '';
   let previewTicket = 0, sourceTicket = 0, previewDispose, previewFingerprint = '', embedPath = './';
+  let selectionMode = 'all', cleanSelectionMode = 'all', cleanEmptySelection = false, selectionOpen = false, selectionQuery = '';
+  let records = [], recordsSource = '', recordsReady = false, recordsLoading = false, recordsError = '', recordsTicket = 0, selectionUI;
   let unsubscribe;
 
   const root = el('div', null, 'loom');
@@ -95,15 +97,33 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   root.append(toolbar, columns);
   host.replaceChildren(root);
 
-  const dirty = () => current !== null && serialise(current) !== clean;
+  const dirty = () => current !== null && (serialise(current) !== clean || selectionMode !== cleanSelectionMode);
   const normalFields = () => [{ name: 'id', label: 'ID', type: 'text' }, ...(schema.fields || []).filter(item => item.name !== 'id')];
+  const primaryField = () => schema.presentation?.primary || schema.fields?.[0]?.name || 'id';
+  const labelFields = () => [...normalFields(), ...((schema.fields || []).some(item => item.name === 'slug') ? [] : [{name: 'slug', label: 'Slug', type: 'text'}])];
+  const missingDisplay = () => !!current?.display && !labelFields().some(item => item.name === current.display);
   const defaultConfig = () => ({ name: '', type: 'randomiser', source: Object.keys(manifest.strings)[0] || '', filters: [], buttonLabel: 'Pick a knot' });
+
+  function markClean() {
+    clean = serialise(current); cleanSelectionMode = selectionMode;
+    cleanEmptySelection = Array.isArray(current?.selectedIds) && current.selectedIds.length === 0;
+  }
+  function useAllKnots() {
+    selectionMode = 'all';
+    if (cleanEmptySelection) current.selectedIds = [];
+    else delete current.selectedIds;
+  }
+  function resetRecords() {
+    recordsTicket++; records = []; recordsSource = ''; recordsReady = false; recordsLoading = false; recordsError = '';
+  }
 
   function problem() {
     if (loadError || sourceError) return loadError || sourceError;
     if (!current?.source) return 'Create a String in Workbench before making a weave.';
     if (!Object.hasOwn(manifest.strings, current.source)) return 'Choose an existing String for this weave.';
     if (!current.name?.trim()) return 'Give this weave a name.';
+    if (selectionMode === 'selected' && recordsError) return `Unable to load knots: ${recordsError}`;
+    if (selectionMode === 'selected' && !current.selectedIds?.length) return 'Choose at least one knot, or use All matching knots.';
     try { validateWeave(current, schema); return ''; }
     catch (error) { return error.message; }
   }
@@ -116,14 +136,14 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   }
   function updateControls() {
     if (!alive) return;
-    root.setAttribute('aria-busy', String(busy || refreshing || sourceLoading));
-    saveButton.disabled = busy || refreshing || sourceLoading || !!problem() || (!!selected && !dirty());
+    root.setAttribute('aria-busy', String(busy || refreshing || sourceLoading || (selectionMode === 'selected' && recordsLoading)));
+    saveButton.disabled = busy || refreshing || sourceLoading || (selectionMode === 'selected' && recordsLoading) || !!problem() || (!!selected && !dirty());
     create.disabled = busy || refreshing || sourceLoading || !!loadError;
     selector.disabled = busy || refreshing || sourceLoading || !!loadError;
     remove.disabled = busy || refreshing || sourceLoading || !selected || !!loadError;
     discard.hidden = !dirty(); discard.disabled = busy || refreshing || sourceLoading;
     dirtyState.textContent = busy ? 'Saving…' : dirty() ? 'Unsaved' : selected ? 'Saved' : '';
-    configPane.querySelectorAll('input,select,button').forEach(node => { node.disabled = busy || refreshing || sourceLoading || node.dataset.unavailable === 'true'; });
+    configPane.querySelectorAll('input,select,button').forEach(node => { node.disabled = busy || refreshing || sourceLoading || node.dataset.unavailable === 'true' || (node.name === 'selected-knot' && (recordsLoading || !!recordsError)); });
     updateEmbed();
     onDirty();
   }
@@ -133,7 +153,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     try { if (!blocked) text = generateEmbed(selected, { basePath: embedPath }); }
     catch (error) { embedHint.textContent = error.message; source.value = ''; copyButton.disabled = true; return; }
     source.value = text;
-    copyButton.disabled = busy || refreshing || sourceLoading || !!blocked;
+    copyButton.disabled = busy || refreshing || sourceLoading || (selectionMode === 'selected' && recordsLoading) || !!blocked;
     embedHint.textContent = blocked || '';
   }
   function toggleCode() {
@@ -153,7 +173,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     }
   }
   async function updatePreview() {
-    const fingerprint = serialise({ current, schema, loadError, sourceError, routes: manifest.strings });
+    const fingerprint = serialise({ current, selectionMode, recordsError, schema, loadError, sourceError, routes: manifest.strings });
     if (fingerprint === previewFingerprint) return;
     previewFingerprint = fingerprint;
     const ticket = ++previewTicket;
@@ -176,7 +196,133 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     input.addEventListener('input', async () => { action(input.value); await changed(); });
     return input;
   }
+  async function readRecords({ reload = false } = {}) {
+    if (selectionMode !== 'selected') {
+      if (reload) { resetRecords(); selectionUI?.update(true); }
+      return;
+    }
+    if (!current?.source || sourceError || !Object.hasOwn(manifest.strings, current.source)) return;
+    const source = current.source, form = current;
+    if (!reload && recordsSource === source && (recordsReady || recordsLoading)) return;
+    const ticket = ++recordsTicket;
+    recordsSource = source; recordsLoading = true; recordsError = '';
+    selectionUI?.update(); updateControls();
+    try {
+      const next = await knott.get(source);
+      if (!alive || ticket !== recordsTicket || current !== form || current.source !== source) return;
+      records = next; recordsReady = true;
+    } catch (error) {
+      if (alive && ticket === recordsTicket && current === form && current.source === source) {
+        recordsError = error.message; recordsReady = false;
+      }
+    } finally {
+      if (alive && ticket === recordsTicket && current === form && current.source === source) {
+        recordsLoading = false; selectionUI?.update(true); updateControls();
+      }
+    }
+  }
+  function renderSelection() {
+    const section = el('section', null, 'loom-selection');
+    const panel = el('div', null, 'loom-selection-options'); panel.id = 'loom-selection-options';
+    const toggle = button('Selection and labels', async () => {
+      selectionOpen = !selectionOpen; update();
+      if (selectionOpen) { await readRecords(); await changed(); }
+    }, 'quiet', 'sliders');
+    toggle.id = 'loom-selection-toggle'; toggle.setAttribute('aria-controls', panel.id);
+    const mode = el('select'); mode.name = 'selectionMode';
+    mode.append(option('all', 'All matching knots'), option('selected', 'Choose knots'));
+    mode.addEventListener('change', async () => {
+      if (!['all', 'selected'].includes(mode.value)) { mode.value = selectionMode; return; }
+      if (mode.value === 'all') useAllKnots(); else selectionMode = 'selected';
+      update(); await changed(); await readRecords(); await changed();
+    });
+    panel.append(field('Knots', mode, 'Choose a shortlist, or use all matching knots. Conditions still apply to every chosen knot. An empty saved selection means all knots; choose at least one before saving a shortlist.'));
+    const chooser = el('div', null, 'loom-knot-chooser');
+    const search = el('input'); search.name = 'knotSearch'; search.type = 'search'; search.value = selectionQuery; search.placeholder = 'Search knots';
+    search.addEventListener('input', () => { selectionQuery = search.value; filterRows(); });
+    const list = el('div', null, 'loom-knot-list checkbox-grid'); list.setAttribute('role', 'group'); list.setAttribute('aria-label', 'Choose knots');
+    const status = el('p', '', 'loom-muted'); status.setAttribute('role', 'status');
+    const clear = button('Clear selection', async () => {
+      useAllKnots(); update(); mode.focus(); await changed();
+    }, 'quiet', 'xmark');
+    const retry = button('Reload knots', async () => { await readRecords({reload: true}); await changed(); }, 'quiet', 'arrow-down');
+    const actions = el('div', null, 'loom-selection-actions'); actions.append(clear, retry);
+    chooser.append(field('Search knots', search), list, status, actions); panel.append(chooser);
+    const display = el('select'); display.name = 'display';
+    const choices = labelFields(), primary = primaryField();
+    const primaryLabel = choices.find(item => item.name === primary)?.label || primary;
+    display.append(option('', `String default (${primaryLabel})`));
+    if (missingDisplay()) display.append(option(current.display, `${current.display} — missing`));
+    choices.forEach(item => display.append(option(item.name, item.label || item.name)));
+    display.value = current.display || '';
+    display.addEventListener('change', async () => {
+      if (display.value) current.display = display.value; else delete current.display;
+      update(); if (displayGroup.hidden) mode.focus(); await changed();
+    });
+    const displayGroup = el('div', null, 'loom-result-label');
+    const primaryButton = button('Use primary field', async () => {
+      delete current.display; display.value = ''; update();
+      (displayGroup.hidden ? mode : display).focus(); await changed();
+    }, 'quiet', 'eye');
+    displayGroup.append(field('Result label', display, 'Use the String’s primary field, or choose another value to label Randomiser and Filtered list results. Changing this label does not change the knot or its page link.'), primaryButton);
+    panel.append(displayGroup); section.append(toggle, panel); configPane.append(section);
+    let rows = [], listFingerprint = '';
+    function rebuildRows() {
+      const available = new Map(records.map(record => [record.id, record]));
+      const values = records.map(record => {
+        const value = record[primary];
+        const label = value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length)
+          ? record.id : Array.isArray(value) ? value.join(', ') : typeof value === 'object' ? JSON.stringify(value) : String(value);
+        return {id: record.id, label, missing: false};
+      });
+      for (const id of new Set(current.selectedIds || [])) if (!available.has(id)) values.push({id, label: `${id} — missing`, missing: true});
+      const fingerprint = serialise(values);
+      if (fingerprint === listFingerprint) return;
+      listFingerprint = fingerprint; list.replaceChildren(); rows = [];
+      const labels = new Map();
+      values.forEach(item => labels.set(item.label, (labels.get(item.label) || 0) + 1));
+      for (const item of values) {
+        const row = el('label', null, 'checkbox-label loom-knot-option');
+        const check = el('input'); check.type = 'checkbox'; check.name = 'selected-knot'; check.value = item.id;
+        const label = el('span', item.label); label.className = 'loom-knot-label';
+        if (!item.missing && labels.get(item.label) > 1) label.append(el('small', item.id, 'loom-muted'));
+        row.append(check, label); list.append(row);
+        check.addEventListener('change', async () => {
+          const ids = current.selectedIds || [];
+          current.selectedIds = check.checked ? ids.includes(item.id) ? ids : [...ids, item.id] : ids.filter(id => id !== item.id);
+          if (item.missing && !check.checked) {
+            if ((host.ownerDocument || globalThis.document).activeElement === check) search.focus();
+            rows = rows.filter(entry => entry.check !== check);
+            list.replaceChildren(...rows.map(entry => entry.row)); listFingerprint = '';
+          }
+          update(); await changed();
+        });
+        rows.push({row, check, searchable: `${item.label} ${item.id}`.toLocaleLowerCase()});
+      }
+    }
+    function filterRows() {
+      const query = selectionQuery.trim().toLocaleLowerCase();
+      let visible = 0;
+      for (const item of rows) { item.row.hidden = !!query && !item.searchable.includes(query); if (!item.row.hidden) visible++; }
+      const count = new Set(current.selectedIds || []).size;
+      status.textContent = recordsLoading ? 'Loading knots…' : recordsError ? 'Unable to load knots.'
+        : !visible ? (query ? 'No knots match this search.' : 'No knots available.')
+        : `${count} ${count === 1 ? 'knot' : 'knots'} selected`;
+    }
+    function update(rebuild = false) {
+      panel.hidden = !selectionOpen; toggle.setAttribute('aria-expanded', String(selectionOpen));
+      mode.value = selectionMode; chooser.hidden = selectionMode !== 'selected';
+      displayGroup.hidden = current.type === 'counter' && !missingDisplay();
+      primaryButton.hidden = !current.display;
+      retry.hidden = !recordsError;
+      if (rebuild) rebuildRows();
+      for (const item of rows) item.check.checked = !!current.selectedIds?.includes(item.check.value);
+      filterRows();
+    }
+    selectionUI = {update}; update(true);
+  }
   function renderConfig() {
+    selectionUI = null;
     configPane.replaceChildren();
     if (!current) return;
     const typeSelect = el('select'); typeSelect.name = 'type';
@@ -188,7 +334,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       if (next === current.type) return;
       current.type = next;
       // Retain the actual condition inputs, including incomplete native number input.
-      renderButtonText(); await changed();
+      renderButtonText(); selectionUI?.update(); await changed();
     });
     configPane.append(field('Type', typeSelect, 'Randomiser picks one matching record. Filtered list shows every match. Counter shows how many records match. Changing type keeps this weave’s source and conditions.'));
     const name = textControl('name', current.name, value => { current.name = value; }); name.placeholder = 'Weave name';
@@ -200,10 +346,14 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     sourceSelect.value = current.source;
     sourceSelect.addEventListener('change', async () => {
       const next = sourceSelect.value;
-      if (next === current.source) return;
-      if ((current.filters?.length || current.selectedIds?.length) && !globalThis.confirm('Changing the String clears this weave’s conditions and selected records. Continue?')) { sourceSelect.value = current.source; return; }
+      if (!alive || busy || refreshing || sourceLoading || next === current.source) { sourceSelect.value = current.source; return; }
+      if ((current.filters?.length || selectionMode === 'selected' || current.display) && !globalThis.confirm('Changing the String clears this weave’s conditions, selected knots and result label. Continue?')) { sourceSelect.value = current.source; return; }
+      const form = current, ticket = sourceTicket + 1;
       current.source = next; current.filters = []; delete current.selectedIds; delete current.display;
-      await readSchema(); renderConfig(); await changed();
+      selectionMode = 'all'; selectionQuery = ''; resetRecords();
+      await readSchema();
+      if (!alive || ticket !== sourceTicket || current !== form || current.source !== next) return;
+      renderConfig(); await changed();
     });
     configPane.append(field('String', sourceSelect, 'The collection this weave reads. Conditions use fields from this String.'));
     const buttonSlot = el('div');
@@ -215,7 +365,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     renderButtonText(); configPane.append(buttonSlot);
     const conditions = el('section', null, 'loom-conditions');
     const conditionsHead = el('div', null, 'field-head loom-section-head');
-    conditionsHead.append(el('h3', 'Conditions'), helpHint('Every condition must match. Without conditions, every record in the String is eligible. Numbers, dates and Yes/No values retain their types.', 'Help: Conditions'));
+    conditionsHead.append(el('h3', 'Conditions'), helpHint('Every condition must match, including when you choose specific knots. Without conditions, all chosen knots are eligible. Numbers, dates and Yes/No values retain their types.', 'Help: Conditions'));
     const rules = el('div', null, 'loom-rules');
     conditions.append(conditionsHead, rules);
     const add = button('Add condition', async () => {
@@ -227,7 +377,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     conditions.append(add); configPane.append(conditions);
     function renderRules() {
       rules.replaceChildren();
-      if (!current.filters?.length) rules.append(el('p', 'All records', 'loom-muted'));
+      if (!current.filters?.length) rules.append(el('p', 'No conditions', 'loom-muted'));
       (current.filters || []).forEach((rule, index) => {
         const row = el('div', null, 'loom-rule');
         const fieldSelect = el('select'); fieldSelect.name = `rule-${index}-field`;
@@ -277,18 +427,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       });
     }
     renderRules();
-    if (current.selectedIds?.length) {
-      const selection = el('div', null, 'loom-legacy-selection');
-      selection.append(el('p', `${current.selectedIds.length} selected records`, 'loom-muted'), helpHint('This saved weave also limits results to a list of record IDs. Its selection is retained until you clear it.', 'Help: Selected records'), button('Clear selection', async () => { delete current.selectedIds; renderConfig(); await changed(); }, 'quiet', 'xmark'));
-      configPane.append(selection);
-    }
-    const primary = schema.presentation?.primary || schema.fields?.[0]?.name || 'id';
-    if (current.display && current.display !== primary) {
-      const label = normalFields().find(item => item.name === current.display)?.label || current.display;
-      const display = el('div', null, 'loom-legacy-selection');
-      display.append(el('p', `Result label: ${label}`, 'loom-muted'), button('Use primary field', async () => { delete current.display; renderConfig(); await changed(); }, 'quiet', 'eye'));
-      configPane.append(display);
-    }
+    renderSelection();
   }
   async function readSchema() {
     const ticket = ++sourceTicket;
@@ -312,10 +451,15 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   function canLeave() { return !dirty() || globalThis.confirm('Discard unsaved changes to this weave?'); }
   async function setCurrent(value) {
     current = copy(value || defaultConfig()); selected = value?.id || '';
+    const form = current;
     baselineRecord = value ? serialise(value) : null;
-    clean = serialise(current); updateOptions();
-    await readSchema(); if (!alive) return;
-    renderConfig(); updateControls(); await updatePreview();
+    selectionMode = current.selectedIds?.length ? 'selected' : 'all'; selectionQuery = ''; resetRecords();
+    markClean(); updateOptions();
+    await readSchema(); if (!alive || current !== form) return;
+    selectionOpen = selectionMode === 'selected' || missingDisplay() || (current.type !== 'counter' && !!current.display && current.display !== primaryField());
+    renderConfig(); await readRecords();
+    if (!alive || current !== form) return;
+    updateControls(); await updatePreview();
   }
   async function chooseNew() {
     if (busy || refreshing || sourceLoading || !canLeave()) return;
@@ -347,7 +491,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     if (pendingRefresh) { pendingRefresh = false; await refresh(); }
   }
   async function save() {
-    if (busy || refreshing || sourceLoading || !current) return false;
+    if (busy || refreshing || sourceLoading || (selectionMode === 'selected' && recordsLoading) || !current) return false;
     const message = problem();
     if (message) { notify(message, 'error'); return false; }
     if (selected && !dirty()) return true;
@@ -362,7 +506,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       await knott.stageFile(path, stringify(latest));
       if (!alive) return false;
       saved = latest; current.id = snapshot.id; current.name = snapshot.name; selected = snapshot.id;
-      baselineRecord = serialise(snapshot); clean = serialise(current); updateOptions();
+      baselineRecord = serialise(snapshot); markClean(); updateOptions();
       const name = [...configPane.querySelectorAll('input')].find(item => item.name === 'name'); if (name) name.value = current.name;
       notify(knott.status?.().storageAvailable === false ? 'Weave kept for this visit. Export drafts or publish before closing.' : 'Weave draft saved.', 'success');
       return true;
@@ -403,18 +547,20 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
           const before = serialise(schema), previousReferences = serialise([...references]), previousSource = sourceError;
           await readSchema();
           if (stringsChanged || serialise(schema) !== before || previousReferences !== serialise([...references]) || previousSource !== sourceError) renderConfig();
+          await readRecords({reload: true});
           updateOptions(); await updatePreview();
         }
       } else {
         const before = serialise(schema), previousReferences = serialise([...references]);
         await readSchema();
         if (stringsChanged || serialise(schema) !== before || previousReferences !== serialise([...references])) renderConfig();
+        await readRecords({reload: true});
         updateOptions(); await updatePreview();
       }
     } catch (error) {
       if (!alive) return;
       loadError = error.message;
-      if (!current) { current = defaultConfig(); clean = serialise(current); renderConfig(); }
+      if (!current) { current = defaultConfig(); selectionMode = 'all'; markClean(); renderConfig(); }
       await updatePreview();
     } finally {
       if (alive) { refreshing = false; updateControls(); }
@@ -430,7 +576,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     isDirty: () => busy || dirty(),
     focus() { selector.focus(); },
     destroy() {
-      alive = false; previewTicket++; sourceTicket++;
+      alive = false; previewTicket++; sourceTicket++; recordsTicket++; selectionUI = null;
       unsubscribe?.(); previewDispose?.(); host.replaceChildren();
     }
   };

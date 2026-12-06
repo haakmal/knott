@@ -1,6 +1,6 @@
 # Workbench
 
-**Prototype 03C.5 · 0.4.5**
+**Prototype 03C.6 · 0.4.6**
 
 Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. The contextual **Presentation** button controls the selected string's display.
 

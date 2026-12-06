@@ -1,12 +1,12 @@
 {
   "name": "knott",
-  "version": "0.4.5",
-  "increment": "03C.5",
-  "baseVersion": "0.4.4",
+  "version": "0.4.6",
+  "increment": "03C.6",
+  "baseVersion": "0.4.5",
   "date": "2026-12-06",
   "status": "prototype",
-  "fullArchive": "knott-03C.5-repository-recovery-full.tar",
-  "updateArchive": "knott-03C.5-repository-recovery-update.tar",
+  "fullArchive": "knott-03C.6-loom-selections-full.tar",
+  "updateArchive": "knott-03C.6-loom-selections-update.tar",
   "changelog": "CHANGELOG.md",
   "updateGuide": "docs/updates.md"
 }

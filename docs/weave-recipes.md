@@ -28,8 +28,10 @@ The first five recipes are saved configurations. Their conditions are fixed unti
 | `source` | String |
 | `filters` | Conditions: field, comparison and value |
 | `buttonLabel` | Button text, shown for Randomisers |
+| `selectedIds` | Selection and labels → Knots → Choose knots |
+| `display` | Selection and labels → Result label |
 
-Type selects the output; Conditions select the records. Switching Type retains the other settings and saved ID. Save and Publish the change to update an existing embed without replacing its HTML. Specific record IDs and a custom result field still use the optional YAML route below.
+Type selects the output; Conditions select the records. **Selection and labels** optionally narrows those records to a shortlist and changes their displayed field. Switching Type retains the other settings and saved ID. Save and Publish the change to update an existing embed without replacing its HTML. YAML remains an optional way to edit the same configuration.
 
 ### Optional YAML
 
@@ -113,7 +115,7 @@ Use the same conditions as a filtered list if the count should describe that lis
 
 **Result:** a button that picks Azul or Root with equal probability, provided the selected game is available.
 
-Add this recipe through the optional YAML route to set its `selectedIds`. Loom can then edit the name, Type, String, conditions and Button text. It preserves the shortlist when switching Type and offers **Clear selection**, but does not yet provide a control for choosing those IDs.
+In Loom, choose **Randomiser** and **Games**, then add Available **is** Yes. Open **Selection and labels**, set **Knots → Choose knots**, and check Azul and Root. Search can help find them without changing the checklist's existing selections. Set the Button text to **Pick a game**, try the preview and Save.
 
 ```yaml
 - id: shortlist-picker
@@ -130,7 +132,7 @@ Add this recipe through the optional YAML route to set its `selectedIds`. Loom c
   buttonLabel: Pick a game
 ```
 
-Use stable record IDs, not titles or page slugs. `selectedIds` and conditions apply together. Missing or empty `selectedIds` permits every matching record; an empty list does not mean “show none”. Each click is an independent pick, so repeats are possible. Picking does not record a play.
+The YAML stores stable record IDs, not titles or page slugs. `selectedIds` and conditions apply together. Missing or empty `selectedIds` permits every matching record; an empty list does not mean “show none”. Loom requires at least one choice in **Choose knots** mode. **Clear selection** or **All matching knots** removes the shortlist while retaining conditions. Each click is an independent pick, so repeats are possible. Picking does not record a play.
 
 ## Games without notes
 
@@ -154,7 +156,7 @@ In Loom, choose **Filtered list** and **Games**, then add Notes **is empty**.
 
 **Result:** Play history entries in December 2026. The sample data returns one record. Choose **Counter** instead for a monthly total.
 
-In Loom, choose **Filtered list** and **Play history**. Add Date **is at least** 2026-12-01 and Date **is less than** 2027-01-01. Labels use the String's primary field. The optional YAML below sets `display: date` to show dates instead; Loom retains that override when editing the saved weave.
+In Loom, choose **Filtered list** and **Play history**. Add Date **is at least** 2026-12-01 and Date **is less than** 2027-01-01. Open **Selection and labels** and choose **Date** as the Result label. The YAML below expresses the same override as `display: date`. Choose **String default** to follow the String's primary field instead.
 
 ```yaml
 - id: december-plays

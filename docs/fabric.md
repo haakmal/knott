@@ -90,7 +90,7 @@ Markdown supports paragraphs, headings, lists, quotes, emphasis, links and code;
 
 ## Weaves
 
-The [Loom](loom.md) configures a randomiser, previews the actual website component and provides **Copy embed**. Paste the generated section where it belongs in your HTML. Its `data-knott-weave` value is a stable saved ID. Later configuration changes follow the normal Save and Publish flow; the placed HTML stays the same.
+The [Loom](loom.md) configures Randomisers, Filtered lists and Counters, previews the actual website component and provides **Copy embed**. Conditions and optional knot selections choose the data; a result-label field controls its displayed text. Paste the generated section where it belongs in your HTML. Its `data-knott-weave` value is a stable saved ID. Later configuration changes follow the normal Save and Publish flow; the placed HTML stays the same.
 
 Place the first embed by editing the source HTML and committing it with Git or GitHub's file editor. On the supplied homepage, put the complete generated code before `<!--knott:content-->`, after the heading. The publisher replaces that marked content region; custom HTML outside it is retained. External HTML edits do not appear in Knott's YAML draft review. Copying an embed does not itself alter the page.
 

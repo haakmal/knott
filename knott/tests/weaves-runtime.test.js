@@ -108,31 +108,34 @@ test('named embeds follow saved changes and deletions, mount once and release ev
   const remount=await mountWeaves(scope,{knott:watched.knott,basePath:'/collection/'});assert.equal(first.querySelector('.knott-weave-count').textContent,'2');remount();assert.equal(watched.count(),0);
 });
 
-test('published saved-ID embeds keep their current type until the changed configuration is published',async()=>{
+test('published saved-ID embeds keep their current type, shortlist and label until the changed configuration is published',async()=>{
   const {store,files,create}=await project(),saved=await loadWeaves(store);
   const configuration=saved.find(item=>item.type==='counter');
   configuration.type='filter';configuration.filters=[{field:'min_players',operator:'eq',value:1}];
+  configuration.selectedIds=['azul','wingspan'];configuration.display='id';
   await store.stageFile('fabric/weaves/saved.yaml',stringify(saved));
   const preview=embed('available-games-count'),published=embed('available-games-count');
   const stopPreview=await mountWeaves(preview,{knott:store,basePath:'/collection/'});
   const stopPublished=await mountWeaves(published,{knott:create({storage:null}),basePath:'/collection/'});
-  assert.deepEqual(preview.querySelectorAll('li').map(node=>node.textContent),['Wingspan','Cascadia']);
+  assert.deepEqual(preview.querySelectorAll('li').map(node=>node.textContent),['wingspan']);
   assert.equal(published.querySelector('.knott-weave-count').textContent,'6');
   files.set('fabric/weaves/saved.yaml',stringify(saved));
   const afterPublish=embed('available-games-count'),stopAfter=await mountWeaves(afterPublish,{knott:create({storage:null}),basePath:'/collection/'});
-  assert.deepEqual(afterPublish.querySelectorAll('li').map(node=>node.textContent),['Wingspan','Cascadia']);
+  assert.deepEqual(afterPublish.querySelectorAll('li').map(node=>node.textContent),['wingspan']);
   assert.equal(afterPublish.querySelector('.knott-weave-count'),null);
   configuration.type='randomiser';configuration.buttonLabel='Pick tonight';
   await store.stageFile('fabric/weaves/saved.yaml',stringify(saved));
   await until(()=>preview.querySelector('button')?.textContent==='Pick tonight');
   const beforeSecondPublish=embed('available-games-count'),stopBeforeSecond=await mountWeaves(beforeSecondPublish,{knott:create({storage:null}),basePath:'/collection/'});
-  assert.equal(beforeSecondPublish.querySelector('button'),null);assert.equal(beforeSecondPublish.querySelectorAll('li').length,2);
+  assert.equal(beforeSecondPublish.querySelector('button'),null);assert.deepEqual(beforeSecondPublish.querySelectorAll('li').map(node=>node.textContent),['wingspan']);
   files.set('fabric/weaves/saved.yaml',stringify(saved));
   const final=embed('available-games-count'),stopFinal=await mountWeaves(final,{knott:create({storage:null}),basePath:'/collection/'});
   assert.equal(final.querySelector('button').textContent,'Pick tonight');
   await final.querySelector('button').fire('click');
-  assert.ok(['Wingspan','Cascadia'].includes(final.querySelector('a').textContent));
+  assert.equal(final.querySelector('a').textContent,'wingspan');
+  assert.equal(final.querySelector('a').href,'/collection/games/wingspan/');
   assert.deepEqual(configuration.filters,[{field:'min_players',operator:'eq',value:1}]);
+  assert.deepEqual(configuration.selectedIds,['azul','wingspan']);assert.equal(configuration.display,'id');
   assert.equal(configuration.id,'available-games-count');
   stopPreview();stopPublished();stopAfter();stopBeforeSecond();stopFinal();
 });

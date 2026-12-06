@@ -1,6 +1,6 @@
 # Weaves
 
-The [Loom](../../docs/loom.md) configures Randomisers, Filtered lists and Counters, and renders the same components as the website. Type chooses the output; Conditions choose its records. These operations are also ordinary JavaScript.
+The [Loom](../../docs/loom.md) configures Randomisers, Filtered lists and Counters, and renders the same components as the website. Type chooses the output; Conditions choose its records. Optional **Selection and labels** controls edit `selectedIds` and `display`. These operations are also ordinary JavaScript.
 
 Start with [Weave recipes](../../docs/weave-recipes.md) for copyable configurations, a visitor-controlled player filter and a picker that favours fewer recorded plays. The examples use the current runtime and explain where each file belongs.
 
@@ -38,7 +38,7 @@ const disposePage = await mountWeaves(document, { knott });
 
 Both return cleanup functions. Pass a draft-aware client for previews or `createKnott({storage:null})` for public pages. The mount functions accept `basePath` for clean route links and `linkTarget: '_blank'` for previews. The default base path comes from the runtime module's site-root location, including a GitHub Pages project prefix. `mountWeave` also accepts `onResult` and `observe: false` for manual subscription management.
 
-Display defaults to the source schema's primary field. Eligible results use the shared clean-URL helper; entry-only records and Strings without pages remain plain text. Multiple sections mount once and can be cleaned up and remounted. `style.css` is optional; ordinary theme CSS can override its component classes.
+Display defaults to the source schema's primary field. An explicit `display` key selects another field for Randomiser and Filtered list labels; Counter retains it without displaying a record label. A non-empty `selectedIds` list restricts the source records before conditions are applied. In Loom, choosing specific knots requires at least one ID before Save; saved empty lists retain the existing unrestricted behavior. Eligible results use the shared clean-URL helper; entry-only records and Strings without pages remain plain text. Multiple sections mount once and can be cleaned up and remounted. `style.css` is optional; ordinary theme CSS can override its component classes.
 
 ## Earlier inline snippets
 

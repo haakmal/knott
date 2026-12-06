@@ -1,4 +1,14 @@
-# 03C.5 verification
+# 03C.6 verification
+
+Tested on Node 24.22.3. The complete suite has **225 passing tests**, with none skipped, including 21 Loom controller cases. Eight new cases cover optional controls, absent versus empty saved selections, shortlist/condition intersections, custom result labels, empty-selection guards, missing records and fields, source changes and stale asynchronous reads.
+
+Selection and label changes retain the configured file path, other saved weaves and stable IDs. Checks exercise save/reopen, discard and navigation guards, raw numeric input, focused controls, search text and type changes. Invalid Counter label repairs and removal of a focused missing-record checkbox return focus to a visible control. A same-controller regression edits, adds and removes records while All matching knots is active, then verifies that Choose knots loads the current data.
+
+The public saved-ID embed check retains its published shortlist and result label while local drafts change, then follows those settings after simulated publication. The eleven recipe code blocks remain byte-for-byte unchanged from 03C.5; the guide now explains their new interface controls. All 55 local documentation links resolve across 14 checked Markdown files.
+
+The project builds eight pages under a project URL prefix. The update overlay is compared with the delivered 03C.5 source and the full release. Collection data, schemas, saved weaves, homepage, themes, core, public weave runtime and repository interface remain unchanged. These are controller/runtime and archive checks; full browser rendering and live authenticated deployment remain unverified here.
+
+## 03C.5 verification
 
 Tested on Node 24.22.3. The complete suite has **217 passing tests**, with none skipped, including 42 Workbench controller cases and ten repository-session cases. Credential checks cover refresh restoration, explicit device persistence, Disconnect, denied storage, invalid saved credentials, temporary network failures and newer manual actions taking precedence over a pending reconnect.
 

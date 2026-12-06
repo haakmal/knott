@@ -1,5 +1,15 @@
 # Changelog
 
+## 03C.6 — Loom selections / 0.4.6 — 2026-12-06
+
+- Added optional **Selection and labels** controls to Loom using the existing `selectedIds` and `display` configuration. Default weaves retain all matching knots and their String's primary label.
+- Added a searchable knot checklist with stable-ID selections, visible missing records and explicit return to all matching knots. An unfinished empty selection blocks Save and preview; saved empty YAML selections keep their existing unrestricted meaning.
+- Added a Result label selector for Randomisers and Filtered lists. Counter retains the choice while hiding valid label controls; missing field overrides remain available for correction.
+- Retained conditions, input state and selected knots through type changes. Search and panel visibility are interface state, while Save and Publish update the same saved weave ID and placed embed.
+- Updated Loom, theme and recipe guides with interface steps for shortlists and alternative result labels. No collection, schema, runtime format, repository workflow or theme migration.
+
+Validation: all 225 tests pass, including 21 Loom controller cases. Coverage includes empty-selection guards, missing records, input/focus preservation, current data after Workbench edits and published-only embeds following saved shortlist/label changes. The project builds eight pages; the overlay is checked against 03C.5. Full browser rendering remains unverified; see `docs/verification.md`.
+
 ## 03C.5 — Repository continuity and recovery / 0.4.5 — 2026-12-06
 
 - Retained a verified repository connection across refreshes using project-scoped tab storage. Added explicit **Remember on this device**, one guarded automatic reconnect, and Disconnect that forgets saved credentials while keeping content drafts. Credentials remain outside managed files, exports and Git commits.

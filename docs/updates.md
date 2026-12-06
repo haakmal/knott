@@ -1,5 +1,36 @@
 # Updates
 
+## 03C.5 → 03C.6: choose knots and result labels
+
+Version **0.4.6** adds optional **Selection and labels** controls in Loom. They edit existing `selectedIds` and `display` settings through a searchable checklist and field selector. No data migration or new embedding code is required.
+
+Apply the **update** TAR over **03C.5 / 0.4.5**. Use the full TAR for a fresh folder. Save open browser forms before refreshing and keep saved drafts in place. Commit existing local file edits, then pull any CMS commits before extracting:
+
+```bash
+git status --short
+git pull --ff-only
+tar -xf ~/Downloads/knott-03C.6-loom-selections-update.tar
+git diff --stat
+```
+
+Skip `git pull` if there is no remote. Merge changed application or guide files if you customised them. This overlay preserves collection data, schemas, saved configurations, homepage, themes and the repository continuity fixes from 03C.5.
+
+For a local check, use the normal static server and hard-refresh `/knott/?view=loom`. Open an existing Randomiser, expand **Selection and labels**, set **Knots → Choose knots**, and select two records. Existing conditions still apply. Change **Result label**, try the preview, then switch Type to Filtered list or Counter. The shortlist remains in place, and returning from Counter restores the label choice. Save and reopen to check persistence.
+
+```bash
+node --test knott/tests/*.test.js
+git add knott/workbench/loom.js knott/workbench/styles/loom.css \
+  knott/tests/loom.test.js knott/tests/weaves-runtime.test.js \
+  knott/publish.mjs docs fabric/weaves/README.md \
+  README.md CHANGELOG.md package.json release.json
+git commit -m "Choose knots and result labels in Loom (03C.6)"
+git push
+```
+
+After deployment, hard-refresh the hosted Workbench. Existing connections and saved drafts remain available. **Save → Publish** updates a placed saved-ID embed; no HTML recopy is needed. New weave IDs still need their first embed placed as described in [Loom](loom.md#place-it-in-html).
+
+To roll back the interface, revert the update commit and push. The previous runtime already supports the saved selections and labels, so they remain readable. Reverting the code does not undo browser drafts or later content commits.
+
 ## 03C.4 → 03C.5: repository continuity and recovery
 
 Version **0.4.5** keeps verified connections across refreshes, adds an optional remembered device, lets publish review include selected files, and provides a browser review for files changed in GitHub. It also corrects stale publication receipts and recognises already-applied drafts.
