@@ -1,5 +1,56 @@
 # Updates
 
+## 03C or 03C.1 → 03C.2: working theme embeds
+
+Version **0.4.2** fixes the generated embed's relative imports when theme templates publish at different URL depths. This is a cumulative **update** for either **03C / 0.4.0** or **03C.1 / 0.4.1**, including the 03C.1 label/help refinements. It contains no replacement homepage, theme templates, collection data, schemas, manifest or saved weaves. The **full** TAR is a fresh starter for an empty folder.
+
+Save browser forms and commit local changes first. From the project folder:
+
+```bash
+git status --short
+git pull --ff-only
+git tag before-knott-03C.2
+tar -xf ~/Downloads/knott-03C.2-theme-embeds-update.tar
+node --test knott/tests/*.test.js
+git diff --stat
+```
+
+Skip `git pull` if there is no remote. Merge changed application files if you customised them. Start the local server and hard-refresh `/knott/` so Copy embed uses the updated generator.
+
+### Replace the old embed in your HTML
+
+The update cannot rewrite a block you pasted into a customised theme file. In Loom, select the existing weave, open **View code**, and set the path for the HTML **source file**:
+
+| Source file | Path | Result |
+| --- | --- | --- |
+| Root `index.html` | `./` | Main homepage |
+| `fabric/themes/index/index.html` | `../../../` | Index preview and published collection pages |
+| `fabric/themes/index/knot.html` | `../../../` | Individual record pages |
+
+Use **Copy embed** and replace the complete old block, including its stylesheet and inline module script. The new block points to `fabric/weaves/embed.js`. Keep the weave's existing ID. In an index template, place it before `<!--knott:content-->`, outside that generated region. In a knot template, place it outside `{{content}}`.
+
+Commit your edited HTML with the update, using the file you actually changed:
+
+```bash
+git add knott fabric/weaves/runtime.js fabric/weaves/embed.js fabric/weaves/README.md docs README.md CHANGELOG.md package.json release.json
+git add fabric/themes/index/index.html
+git commit -m "Fix weave embeds in theme templates (03C.2)"
+git tag v0.4.2
+git push
+git push origin v0.4.2
+```
+
+If the embed belongs on the homepage, stage root `index.html` instead of the theme file. The root homepage does not use the theme's index HTML. Once the updated workbench is available, save and publish the weave configuration if it is still only a browser draft. After deployment, hard-refresh the page you changed. To test generated pages locally, export drafts into the project first, then build and serve:
+
+```bash
+node knott/publish.mjs --base-url http://localhost:8001/
+python3 -m http.server 8001 --directory dist
+```
+
+The Index template appears at `/fabric/themes/index/` for preview and `/games/` for the sample collection, while the homepage stays at `/`. Configured collection paths may differ.
+
+For rollback, revert the update commit and push the revert. New blocks need the external loader included in this update; restore the corresponding old HTML when reverting. Existing ordinary-page inline embeds remain supported in the new release.
+
 ## 03C → 03C.1: Loom labels and help
 
 Version **0.4.1** aligns the Weave selector with the Workbench String selector, keeps icons on actions and help controls, and makes Preview/Conditions help open underneath a stable heading row. The guides now explain first-time HTML placement and which changes appear in the CMS review.

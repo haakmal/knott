@@ -21,7 +21,9 @@ const saved = await loadWeaves(knott);
 const html = generateEmbed(saved[0].id, { basePath: './' });
 ```
 
-`generateEmbed()` supplies a `data-knott-weave="saved-id"` section, optional `style.css` and module loader. It uses `createKnott({storage:null})` so public widgets read published files only. Configuration changes reach the placed widget after Save, Publish and a page reload. Changing its name keeps the ID. Deleted IDs report a missing configuration.
+`generateEmbed()` supplies a `data-knott-weave="saved-id"` section, optional `style.css` and external `embed.js` module. The loader uses `createKnott({storage:null})` so public widgets read published files only. Configuration changes reach the placed widget after Save, Publish and a page reload. Changing its name keeps the ID. Deleted IDs report a missing configuration.
+
+Its `basePath` starts at the HTML **source file**: `./` for root `index.html`, or `../../../` for `fabric/themes/index/index.html`. The publisher rebases the script `src` and stylesheet `href`. The loader's own imports resolve from its stable module location, so template previews and generated pages use the same snippet even at different URL depths.
 
 ## Rendering
 
@@ -38,4 +40,6 @@ Display defaults to the source schema's primary field. Eligible results use the 
 
 ## Earlier inline snippets
 
-`generateSnippet(config, {basePath:'./'})` keeps the original copied-configuration format. Its `data-knott-config` JSON is a snapshot: later saved configuration edits do not update it. Named and inline sections may share a page. Use `../` for either generator when the served HTML page is one URL directory below the site root.
+`generateSnippet(config, {basePath:'./'})` keeps the original copied-configuration format. Its `data-knott-config` JSON is a snapshot: later saved configuration edits do not update it. Named and inline sections may share a page. That legacy generator's inline imports resolve from the served page; use the external `generateEmbed()` loader for generated templates instead.
+
+Saved-ID snippets copied before 03C.2 also contained inline imports. Working snippets on ordinary pages can remain. Replace the complete old block with newly generated code when using a template that publishes at a different URL depth.

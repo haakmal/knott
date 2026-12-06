@@ -2,7 +2,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {spawnSync} from 'node:child_process';
 import {createKnott} from '../core/knott.js';
 import {parse, stringify} from '../core/yaml.js';
 import {loadWeaves, validateWeave, generateEmbed, mountWeave, mountWeaves} from '../../fabric/weaves/runtime.js';
@@ -154,16 +153,45 @@ test('a slower replaced preview cannot overwrite its successor or report an old 
   disposeFirst();assert.equal(node.querySelector('h3').textContent,'Current');second();assert.equal(node.textContent,'');
 });
 
-test('saved-ID embeds produce readable published-data modules at root and nested paths',()=>{
+test('saved-ID embeds resolve both assets from the HTML source at root and nested paths',()=>{
   const code=generateEmbed('game-picker',{basePath:'../../'});
   assert.match(code,/<section class="knott-weave" data-knott-weave="game-picker"><\/section>/);
-  assert.ok(code.includes('from "../../knott/core/knott.js"'));assert.ok(code.includes('from "../../fabric/weaves/runtime.js"'));
+  assert.ok(code.includes('<script type="module" src="../../fabric/weaves/embed.js"></script>'));
   assert.ok(code.includes('href="../../fabric/weaves/style.css"'));
-  assert.ok(code.includes('createKnott({ storage: null })'));assert.ok(!code.includes('data-knott-config'));
-  const moduleScript=code.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
-  const parsed=spawnSync(process.execPath,['--check','--input-type=module'],{input:moduleScript,encoding:'utf8'});assert.equal(parsed.status,0,parsed.stderr);
-  assert.ok(generateEmbed('game-picker').includes('from "./knott/core/knott.js"'));
+  assert.ok(!code.includes('data-knott-config'));assert.ok(!code.includes('import '));
+  for(const [prefix,sourceURL] of [['./','https://example.test/project/index.html'],['../../../','https://example.test/project/fabric/themes/index/index.html']]){
+    const embedCode=generateEmbed('game-picker',{basePath:prefix});
+    const [css,module]=[...embedCode.matchAll(/(?:href|src)="([^"]+)"/g)].map(match=>new URL(match[1],sourceURL).pathname);
+    assert.equal(css,'/project/fabric/weaves/style.css');assert.equal(module,'/project/fabric/weaves/embed.js');
+  }
   assert.throws(()=>generateEmbed('" onclick="alert(1)'),/valid ID/);assert.throws(()=>generateEmbed(''),/valid ID/);
   assert.throws(()=>generateEmbed('game-picker',{basePath:'https://example.com/'}),/relative path/);
   assert.ok(!generateEmbed('game-picker',{basePath:'folder"><img src=x>/'}).includes('<img'));
+});
+
+test('the external loader mounts saved IDs using published data even when matching browser drafts exist',async()=>{
+  const {files}=await project(),repositoryBase=new URL('../../',import.meta.url);
+  const values=new Map();let writes=0,reads=0;
+  const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>{writes++;values.set(key,value);}};
+  const fetcher=async url=>{reads++;const path=new URL(url).href.slice(repositoryBase.href.length);return {ok:files.has(path),status:files.has(path)?200:404,text:async()=>files.get(path)||''};};
+  const draftClient=createKnott({base:repositoryBase,fetcher,storage}),saved=await loadWeaves(draftClient);
+  saved.find(item=>item.id==='available-games-count').filters=[{field:'min_players',operator:'eq',value:1}];
+  await draftClient.stageFile('fabric/weaves/saved.yaml',stringify(saved));
+  const writeCount=writes,body=root(),first=embed('available-games-count'),second=embed('available-games-count');body.append(first,second);
+  const globals=new Map(['document','fetch','localStorage'].map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{...doc,querySelectorAll:selector=>body.querySelectorAll(selector)}});
+  Object.defineProperty(globalThis,'fetch',{configurable:true,value:fetcher});
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:storage});
+  try{
+    const moduleURL=new URL('../../fabric/weaves/embed.js',import.meta.url);
+    await import(moduleURL);
+    assert.equal(first.querySelector('.knott-weave-count').textContent,'6');
+    assert.equal(second.querySelector('.knott-weave-count').textContent,'6');
+    assert.equal(writes,writeCount);
+    const afterFirstImport=reads;await import(moduleURL);
+    assert.equal(reads,afterFirstImport);
+    assert.equal(first.querySelectorAll('.knott-weave-count').length,1);
+  }finally{
+    for(const [name,descriptor] of globals){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];}
+  }
 });

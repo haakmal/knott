@@ -92,3 +92,5 @@ const html = generateEmbed(saved[0].id, { basePath: './' });
 ```
 
 `generateEmbed()` references a saved ID and uses a published-only client. `generateSnippet()` retains the earlier inline configuration format; changing a saved weave does not update an inline snapshot. `mountWeave(root, {knott, config})` renders an unsaved configuration for preview. Both mounting functions return a cleanup function.
+
+For `generateEmbed()`, `basePath` is relative to the HTML source file. It supplies an external `fabric/weaves/embed.js` script whose asset URL can be rebased during publishing. Use `../../../` when placing the embed in `fabric/themes/index/index.html`; the same markup then works in that theme preview and a generated collection page.

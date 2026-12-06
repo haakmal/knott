@@ -1,5 +1,15 @@
 # Changelog
 
+## 03C.2 — Theme embed paths / 0.4.2 — 2026-12-06
+
+- Fixed a real embed/template integration bug: inline relative module imports retained the theme source depth after the publisher moved a collection page to its public URL. Choosing a different single prefix could not make both imports and rebased styles work in both locations.
+- Changed newly generated embeds to load a small external `fabric/weaves/embed.js` module. Its script `src` and stylesheet `href` use the existing publisher rebasing, while the module's own imports remain stable. Public widgets still ignore browser drafts.
+- Clarified the path control as relative to the HTML source file. Root homepage uses `./`; files inside `fabric/themes/index/` use `../../../`. Documented that the root homepage and theme collection template are separate files.
+- Preserved saved weave IDs, configuration data, runtime mounting APIs and existing inline snippet support. Older inline blocks placed in generated templates must be replaced with newly copied code; working standalone-page embeds can stay.
+- Added regression coverage for source previews, the homepage, collection templates and individual-page templates under a project prefix, plus execution of the published-only external loader. Updated publisher release metadata.
+
+Validation: all 186 tests pass. The update is cumulative for 03C / 0.4.0 and 03C.1 / 0.4.1; both installed overlays are compared with the complete release. Source data, configurations and customised placement files are not replaced by the archive.
+
 ## 03C.1 — Loom consistency / 0.4.1 — 2026-12-06
 
 - Matched the Loom Weave selector to the Workbench String selector: plain context label and the same spacing, sizing and muted styling.

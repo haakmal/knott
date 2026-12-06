@@ -277,12 +277,11 @@ function embedPrefix(basePath) {
   return path.endsWith('/') ? path : `${path}/`;
 }
 
-/** Place once, then change the saved configuration and publish. */
+/** Paths are relative to the HTML source; publishing rebases href and src. */
 export function generateEmbed(id, {basePath = './'} = {}) {
   if (typeof id !== 'string' || !weaveId.test(id)) throw new Error('Save the weave with a valid ID before copying its embed.');
   const prefix = embedPrefix(basePath);
-  const core = codeJSON(`${prefix}knott/core/knott.js`), runtime = codeJSON(`${prefix}fabric/weaves/runtime.js`);
-  return `<link rel="stylesheet" href="${attribute(`${prefix}fabric/weaves/style.css`)}">\n<section class="knott-weave" data-knott-weave="${id}"></section>\n<script type="module">\n  import { createKnott } from ${core};\n  import { mountWeaves } from ${runtime};\n\n  // Load the published configuration and data, without browser drafts.\n  const knott = createKnott({ storage: null });\n  await mountWeaves(document, { knott });\n</script>`;
+  return `<link rel="stylesheet" href="${attribute(`${prefix}fabric/weaves/style.css`)}">\n<section class="knott-weave" data-knott-weave="${id}"></section>\n<script type="module" src="${attribute(`${prefix}fabric/weaves/embed.js`)}"></script>`;
 }
 
 /** Standalone snapshot configuration for existing hand-written integrations. */

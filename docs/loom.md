@@ -18,7 +18,15 @@ New weaves are Randomisers. Existing Filter and Counter configurations remain av
 
 ## Place it in HTML
 
-After saving, choose **Copy embed**. **View code** reveals the generated HTML and a path setting. Use `./` at the site root, `../` one URL directory below it, or `../../` two below it. Use the depth of the final served page. Paste the section where the component should appear; keep the stylesheet and module loader from the generated code.
+After saving, choose **Copy embed**. **View code** reveals the generated HTML and a path setting. The path is relative to the **source HTML file you are editing**. The publisher adjusts the external stylesheet and script paths for generated pages.
+
+| Source file | Controls | Path to site root |
+| --- | --- | --- |
+| `index.html` at the project root | Main homepage | `./` |
+| `fabric/themes/index/index.html` | Index theme preview and published collection pages such as `/games/` | `../../../` |
+| `fabric/themes/index/knot.html` | Individual record pages using the Index theme | `../../../` |
+
+The same theme-depth setting applies to Editorial and Table. Changing a theme's HTML does not change the root homepage HTML. Paste the complete generated embed, including its stylesheet and script, where the component should appear.
 
 For the supplied homepage, open the source `index.html` in your editor or GitHub's file editor. Paste the **complete generated embed** after the page heading and immediately before `<!--knott:content-->`. This places it above the collection. The publisher replaces everything between `<!--knott:content-->` and `<!--/knott:content-->`, so custom HTML belongs outside that region. Edit source files; `dist/` is regenerated at each build.
 
@@ -32,7 +40,7 @@ The section refers to a saved configuration:
 <section class="knott-weave" data-knott-weave="available-game-picker"></section>
 ```
 
-The complete generated embed imports `createKnott` and `mountWeaves`, reads the manifest's weave file and renders the named configuration. It does not contain a token or repository credentials. Several sections can share a page; one stylesheet link and one module loader are sufficient.
+The generated HTML loads `fabric/weaves/embed.js`. That small external module imports `createKnott` and `mountWeaves` from its own stable file location, reads the manifest's weave file and renders the named configuration. The publisher can adjust its `src` along with the stylesheet's `href`, so an embed works in the source theme preview and generated collection page. It does not contain a token or repository credentials. Several sections can share a page; one stylesheet link and one module loader are sufficient.
 
 Renaming a saved weave keeps its ID. Change conditions in Loom, Save and Publish, then reload the website. The existing section reads the new configuration without copying new HTML. Saved configuration and data must both be published to reach visitors. The public loader ignores browser drafts.
 
@@ -57,3 +65,5 @@ Changing to a different saved weave or choosing New asks before discarding an un
 If the same weave changed elsewhere, Save leaves your form intact and asks you to reload its saved version. Malformed saved YAML is reported without replacing the file.
 
 Older embeds containing a `data-knott-config` JSON block keep their copied settings. They remain supported; use Copy embed from this Loom to replace one with a saved-ID connection.
+
+Named embeds copied before 03C.2 used an inline script containing relative imports. Those imports could break when a theme template moved to a generated URL. Apply 03C.2, set the source-file path in View code and replace the complete old block with newly copied code. Working embeds in ordinary HTML can remain as they are.

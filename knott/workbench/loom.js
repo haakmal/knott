@@ -89,7 +89,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   const pathInput = el('input'); pathInput.name = 'embedPath'; pathInput.value = embedPath; pathInput.spellcheck = false;
   pathInput.addEventListener('input', () => { embedPath = pathInput.value; updateEmbed(); });
   const source = el('textarea'); source.readOnly = true; source.rows = 11; source.setAttribute('aria-label', 'Embed code'); source.spellcheck = false;
-  codePanel.append(field('Path to site root', pathInput, 'Use ./ for the homepage, ../ one folder below it, or ../../ two folders below. The generated imports are relative to the HTML page that contains the embed.'), source);
+  codePanel.append(field('Path to site root', pathInput, 'Set this relative to the source HTML file where you paste the embed. Use ./ for root index.html or ../../../ for fabric/themes/index/index.html. Publishing adjusts the paths for generated pages.'), source);
   testPane.append(previewHead, preview, embedActions, codePanel);
   columns.append(configPane, testPane);
   root.append(toolbar, columns);

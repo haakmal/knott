@@ -2,7 +2,7 @@
 
 A small Git-based CMS with an optional static publisher.
 
-**Prototype 03C.1 · 0.4.1**
+**Prototype 03C.2 · 0.4.2**
 
 Edit YAML in the browser and publish clean HTML URLs. Ordinary HTML, CSS and JavaScript; no framework, database or package installation.
 
@@ -21,6 +21,8 @@ Select a **String**, then choose **Knots** for records or **Fields** for structu
 The header switches between **Workbench** and **Loom**. Each keeps its working state, including unfinished forms. Loom creates randomisers: choose a String, add optional conditions, try the live preview, then Save and Copy embed. A placed embed follows the saved weave's ID; publishing changes its configuration without replacing the HTML. See the [Loom guide](docs/loom.md).
 
 The initial embed is placed in a source HTML file using a local editor or GitHub's file editor, then committed through Git. Knott currently stages managed YAML drafts, not external HTML edits. For the homepage, insert the complete embed before the `knott:content` opening comment; the publisher replaces the contents of that marked region.
+
+The root `index.html` controls the homepage. A theme's `index.html` controls collection pages and its theme preview. The embed path is relative to the **source HTML file**: `./` for the root homepage and `../../../` for `fabric/themes/index/index.html`. The external embed loader keeps its imports valid when a template is published at a different URL. Replace older inline embed blocks in templates with newly copied code; see [Loom](docs/loom.md).
 
 A knot can be **Entry only**: it stays in lists and data without opening a page or modal. Its slug is retained if you enable a page later. Disable Pages for a whole string to use it as a collection of data points.
 

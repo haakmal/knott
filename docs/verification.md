@@ -1,4 +1,14 @@
-# 03C.1 verification
+# 03C.2 verification
+
+The full suite has **186 passing tests**, with none skipped. New regression coverage places generated embeds in root `index.html`, `fabric/themes/index/index.html` and the individual-record template, then publishes under `/shelf/`. Each source embed resolves its assets correctly; published pages retain the correct embed, stylesheet, loader and loader imports at their new URLs. The homepage and theme templates remain distinct, and publishing leaves source files untouched.
+
+The external loader is executed in a DOM/data harness against saved browser drafts. It reads the published files, mounts multiple weaves and avoids duplicate mounting on repeated imports. Existing inline configurations and runtime APIs remain covered. Existing Loom tests confirm Copy embed uses the new external loader and source-relative path.
+
+The cumulative overlay is checked against both delivered 03C and 03C.1 sources and compared with the complete release. Project data, schemas, configuration, saved weaves, homepage and existing theme files retain their bytes. The source project still builds eight pages.
+
+This verifies path resolution, generated output and controller/runtime behavior. There is no working browser binary here; complete browser layout remains unverified. No live authenticated GitHub write or deployment was performed.
+
+## 03C.1 verification
 
 All **47 existing Loom and Workbench controller tests pass**. This presentation-only update adjusts one existing assertion to check an action icon and plain heading/field labels; no new test cases or runtime behavior were added.
 

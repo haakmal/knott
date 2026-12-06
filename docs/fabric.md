@@ -80,6 +80,8 @@ Keep `knott:head` in `<head>` for metadata. The source renderer also needs `main
 
 Knot templates support `{{title}}`, `{{content}}`, `{{head}}`, `{{base}}`, `{{string}}` and `{{backHref}}`. The base includes leading/trailing slashes. Content and metadata are HTML; text values are escaped. Relative `href` and `src` attributes are rebased for generated pages. Templates are trusted code, not a general template language.
 
+The Index theme source at `fabric/themes/index/index.html` can be previewed at `/fabric/themes/index/`; it also supplies generated collection pages such as `/games/`. It is separate from the root homepage. Relative asset paths in a template must start from the template's source location. Inline JavaScript import specifiers are not rewritten by the publisher.
+
 ## Content
 
 Markdown supports paragraphs, headings, lists, quotes, emphasis, links and code; raw HTML is escaped. Plain text retains line breaks. Images accept paths such as `fabric/media/azul.jpg` or HTTP(S) URLs. Relative links/images start at the project root; no media uploader is included.
@@ -91,6 +93,8 @@ Markdown supports paragraphs, headings, lists, quotes, emphasis, links and code;
 The [Loom](loom.md) configures a randomiser, previews the actual website component and provides **Copy embed**. Paste the generated section where it belongs in your HTML. Its `data-knott-weave` value is a stable saved ID. Later configuration changes follow the normal Save and Publish flow; the placed HTML stays the same.
 
 Place the first embed by editing the source HTML and committing it with Git or GitHub's file editor. On the supplied homepage, put the complete generated code before `<!--knott:content-->`, after the heading. The publisher replaces that marked content region; custom HTML outside it is retained. External HTML edits do not appear in Knott's YAML draft review. Copying an embed does not itself alter the page.
+
+Use `./` in Loom's path field for the root homepage, or `../../../` for a file in `fabric/themes/index/`. From 03C.2, the generated embed uses an external `embed.js` loader so both its stylesheet and script follow the publisher's path adjustments. For a knot template, place the embed outside the `{{content}}` token. Replace an older inline embed when placing it in a generated template.
 
 `fabric/weaves/style.css` provides optional bordered monochrome styles. Override its `.knott-weave-*` classes in the theme. The shared script supplies behavior; ordinary HTML/CSS controls layout. No visual page builder is included.
 

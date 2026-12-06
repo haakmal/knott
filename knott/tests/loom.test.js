@@ -115,12 +115,13 @@ await test('new Randomiser IDs are unique and stable after renaming; code follow
   assert.equal((await view.saved()).at(-1).id, 'game-picker-2');
   await view.click('Copy embed');
   assert.match(copied.at(-1), /data-knott-weave="game-picker-2"/);
-  assert.match(copied.at(-1), /storage: null/);
+  assert.match(copied.at(-1), /src="\.\/fabric\/weaves\/embed\.js"/);
+  assert.ok(!copied.at(-1).includes('data-knott-config'));
   assert.ok(!copied.at(-1).includes('Tonight'));
   await view.click('View code');
   await view.edit('embedPath', '../../');
   await view.click('Copy embed');
-  assert.match(copied.at(-1), /\.\.\/\.\.\/knott\/core\/knott.js/);
+  assert.match(copied.at(-1), /src="\.\.\/\.\.\/fabric\/weaves\/embed\.js"/);
   view.controller.destroy();
 });
 

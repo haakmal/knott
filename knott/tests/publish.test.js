@@ -6,6 +6,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { publish, renderTemplate } from '../publish.mjs';
 import { stringify } from '../core/yaml.js';
+import { generateEmbed } from '../../fabric/weaves/runtime.js';
 
 const sourceRoot = fileURLToPath(new URL('../../', import.meta.url));
 const read = (root, file) => fs.readFile(path.join(root, file), 'utf8');
@@ -77,6 +78,53 @@ test('publisher writes complete clean pages and project-relative assets without 
   await absent(root, 'dist/knott/tests');
   await absent(root, 'dist/knott/publish.mjs');
   await absent(root, 'dist/data/unlisted.txt');
+});
+
+test('saved embeds in homepage and theme sources keep working asset paths after publication', async t => {
+  const { root } = await fixture(t);
+  const site = new URL('https://example.github.io/shelf/');
+  const placements = [
+    { source: 'index.html', output: 'index.html', id: 'home-picker', prefix: './', slot: '<!--knott:content-->' },
+    { source: 'fabric/themes/index/index.html', output: 'games/index.html', id: 'collection-picker', prefix: '../../../', slot: '<!--knott:content-->' },
+    { source: 'fabric/themes/index/knot.html', output: 'games/azul/index.html', id: 'record-picker', prefix: '../../../', slot: '{{content}}' }
+  ];
+  const assets = html => [...html.matchAll(/\b(?:href|src)="([^"]*fabric\/weaves\/(?:style\.css|embed\.js))"/g)].map(match => match[1]);
+  for (const placement of placements) {
+    const original = await read(root, placement.source);
+    const embed = generateEmbed(placement.id, { basePath: placement.prefix });
+    assert.equal(assets(embed).length, 2);
+    for (const ref of assets(embed)) {
+      const resolved = new URL(ref, new URL(placement.source, site));
+      assert.ok(['fabric/weaves/style.css', 'fabric/weaves/embed.js'].some(file => resolved.href === new URL(file, site).href));
+    }
+    const edited = original.replace(placement.slot, `${embed}\n${placement.slot}`);
+    await write(root, placement.source, edited);
+    placement.edited = edited;
+  }
+  await write(root, 'fabric/weaves/saved.yaml', placements.map(({id}) => ({ id, name: id, type: 'randomiser', source: 'games' })));
+  await publish({ root, baseURL: site.href });
+  for (const placement of placements) {
+    const built = await read(root, `dist/${placement.output}`);
+    assert.ok(built.includes(`data-knott-weave="${placement.id}"`));
+    for (const other of placements.filter(item => item.id !== placement.id)) assert.ok(!built.includes(`data-knott-weave="${other.id}"`));
+    assert.equal(assets(built).length, 2);
+    for (const ref of assets(built)) {
+      const resolved = new URL(ref, new URL(placement.output, site));
+      assert.ok(resolved.pathname.startsWith(site.pathname), `${placement.output}: lost project prefix`);
+      const relative = resolved.pathname.slice(site.pathname.length);
+      assert.ok(['fabric/weaves/style.css', 'fabric/weaves/embed.js'].includes(relative));
+      await fs.access(path.join(root, 'dist', relative));
+    }
+    assert.equal(await read(root, placement.source), placement.edited);
+  }
+  const loader = await read(root, 'dist/fabric/weaves/embed.js');
+  const imports = [...loader.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.equal(imports.length, 2);
+  for (const ref of imports) {
+    const resolved = new URL(ref, new URL('fabric/weaves/embed.js', site));
+    assert.ok(resolved.pathname.startsWith(site.pathname));
+    await fs.access(path.join(root, 'dist', resolved.pathname.slice(site.pathname.length)));
+  }
 });
 
 test('entry-only records remain in published lists and data without detail routes or reference links', async t => {
