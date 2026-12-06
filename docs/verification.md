@@ -1,4 +1,18 @@
-# 03C.9 verification
+# 03D verification
+
+Tested on Node **24.22.3**. The complete suite has **253 passing tests**, none skipped. The 28 added cases cover core expected-field guards, Input form rendering and writes, Loom configuration, and the actual external embed loader.
+
+The form tests exercise all existing field types, required false booleans, schema defaults, valid references and dates, create/update preview isolation, duplicate-submit prevention, storage failures and recovery, preserved hidden fields, stale-field rejection, fixed/filtered targets, and controls retained across unrelated data events. A cross-form case adds a game and refreshes another form's choices while preserving typed input. A native-select regression checks that a newer reference value has a matching option before it becomes the displayed value.
+
+The external loader test mounts two Input forms and a Counter together. Both forms write through the shared browser draft store; a fresh Workbench client sees both entries, while the Counter and a separate published reader retain published records. No repository adapter or credential is used in these writes. Loom tests check field selection, required-field repair, fixed-target eligibility, source/type changes, inactive condition retention and a preview that makes no data writes.
+
+Seven recipe configurations validate against the supplied schemas. All **63 local documentation links** resolve across 14 checked Markdown files. The publisher builds **eight pages from six knots** under a project URL prefix; the 12 module dependencies reached from the embed loader and Loom, and all six weave icon references, resolve within the published output.
+
+The update is compared with the delivered **03C.9 / 0.4.9** source. Applying it to that baseline reproduces the full release exactly. Data, schemas, manifest, saved weave configurations, homepage, public themes and media, Workbench wordmark placement, and brand assets are byte-unchanged. No content migration or new dependency is introduced.
+
+These are core, DOM/controller, source and publisher checks. Real-browser layout, native keyboard/focus behavior and live authenticated GitHub deployment remain unverified here. Public visitor-to-owner submissions are outside this release; the tested write boundary is the current browser's draft store.
+
+## 03C.9 verification
 
 Source checks confirm that the knot mask has no vertical centring, upward offset or vertical translation. An inline grid shares the normal o’s baseline with a zero-size anchor; the mask’s bottom is attached to that anchor. The approved SVG geometry, mark dimensions, base typography and favicon files are byte-unchanged from 03C.8. Fallback and forced-colour rules explicitly restore the normal o.
 

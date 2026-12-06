@@ -1,6 +1,6 @@
 # Weaves with inputs and navigation
 
-Loom configures Randomisers, Filtered lists and Counters. Its conditions and selections are saved settings; it does not currently generate visitor input forms or a navigation component. Ordinary HTML and JavaScript can use the same data API for those interactions.
+Loom configures Randomisers, Filtered lists, Counters and Input forms. Use an [Input form](loom.md#input-forms) for adding or updating browser drafts without writing JavaScript. This guide covers custom controls and a navigation component using ordinary HTML and the same data API.
 
 ## What is already possible
 
@@ -12,12 +12,12 @@ Loom configures Randomisers, Filtered lists and Counters. Its conditions and sel
 | Favour fewer recorded plays | Use the [less-played recipe](weave-recipes.md#favour-less-played-games), which passes a weight function to `randomPick`. |
 | Favour games not played recently | The earlier board-game example weights candidates by time since their last recorded play. |
 | Player-count/category inputs | The board-game example already has these controls. The [player-count recipe](weave-recipes.md#choose-the-player-count) shows a smaller published-only component. |
-| Record a play | The board-game example's **Record a play** action stages a local draft through `knott.add()`. Publish it from Workbench. |
+| Record a play | Create an **Input form → Add knot** on Play history, or use the earlier board-game example. Both stage a local draft. Publish it from Workbench. |
 | Navbar | Store link records in a String and render their explicit URLs with a small module, as below. |
 
 Open `/fabric/examples/boardgames/` to inspect the earlier application. It retains its earlier visual design. The current CMS can supply the same data and operations to a different theme.
 
-Two input behaviours matter: a filter changes what the page shows; a write action stages data. Public saved-ID embeds read published files and do not write records. A custom form can stage drafts for its current browser, as the editing example below demonstrates. Arbitrary public submissions to a shared repository are not provided by this setup.
+Two input behaviours matter: a filter changes what the page shows; a write action stages data. Randomisers, Filtered lists and Counters read published files. Input forms and the custom editing example below stage drafts for their current browser. Arbitrary public submissions to a shared repository are not provided by this setup.
 
 ## A navbar from a String
 

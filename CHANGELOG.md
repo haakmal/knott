@@ -1,5 +1,16 @@
 # Changelog
 
+## 03D — Input weaves / 0.5.0 — 2026-12-06
+
+- Added **Input form** to Loom with **Add knot** and **Update knot** actions, a schema field checklist and an optional fixed update target. Update choices can use the existing conditions and selected knots.
+- Added labelled controls for existing field types, schema defaults and validation, reference choices and two-column checkbox groups. Required create fields stay included unless a usable schema default supplies them.
+- Added browser-draft saves from embedded forms. The public loader shares a draft writer across forms while keeping saved configurations and read-only weave results published-only. No token, Git write or submission server is added to a form.
+- Made **Check input** in Loom validate without saving records. Live forms retain entered values on errors, prevent duplicate create submissions and provide explicit reload/restart actions. **Refresh choices** brings in newly added reference/target records without clearing input.
+- Added optional expected-field checks to `update()` inside the existing write queue. Update forms patch only changed visible fields, preserve other data and stop when a changed field has a newer edit.
+- Added play logging and notes/availability recipes, API guidance, and installation notes. Existing data, schemas, saved weaves, homepage, themes and brand assets are retained.
+
+Validation: automated core, form, embed and Loom checks; publisher build and release-overlay comparison are recorded in `docs/verification.md`. Browser rendering and live authenticated deployment are not verified here.
+
 ## 03C.9 — Wordmark baseline / 0.4.9 — 2026-12-06
 
 - Replaced font-box centring and the upward offset with a baseline-aligned anchor for the knot. The bottom of the mark now follows the live lettering’s baseline.

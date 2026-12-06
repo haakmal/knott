@@ -2,7 +2,7 @@
 
 A small Git-based CMS with an optional static publisher.
 
-**Prototype 03C.9 · 0.4.9**
+**Prototype 03D · 0.5.0**
 
 Edit YAML in the browser and publish clean HTML URLs. Ordinary HTML, CSS and JavaScript; no framework, database or package installation.
 
@@ -18,7 +18,9 @@ Open [the workbench](http://localhost:8000/knott/) or [homepage](http://localhos
 
 Select a **String**, then choose **Knots** for records or **Fields** for structure. **Presentation** controls the selected string's display. String actions includes creation, export and removal. Removing a string keeps its YAML files; see the workbench guide for references and recovery.
 
-The header switches between **Workbench** and **Loom**. Each keeps its working state, including unfinished forms. Loom creates Randomisers, Filtered lists and Counters: choose a Type and String, add optional conditions, try the live preview, then Save and Copy embed. **Selection and labels** optionally limits the weave to specific knots and chooses the field shown in its results. Changing Type keeps the conditions, selection and saved ID. A placed embed follows that ID; publishing changes its output without replacing the HTML. See the [Loom guide](docs/loom.md). [Weave recipes](docs/weave-recipes.md) provide filtered lists, counts, shortlists, date ranges, visitor controls and a picker informed by recorded plays.
+The header switches between **Workbench** and **Loom**. Each keeps its working state, including unfinished forms. Loom creates Randomisers, Filtered lists, Counters and Input forms. Choose a Type and String, configure it, try the preview, then Save and Copy embed. **Selection and labels** optionally limits matching knots and chooses their displayed field. A placed embed follows its saved ID; publishing changes its output without replacing the HTML. See the [Loom guide](docs/loom.md) and [Weave recipes](docs/weave-recipes.md).
+
+An **Input form** adds a knot or updates a chosen knot using fields from its String. **Check input** in the Loom preview validates without saving. **Save draft** on the website saves in the current browser; open Workbench at the same project URL to review and Publish. Forms do not send visitors' submissions to your repository. Existing read-only weaves continue to show published data until publication and reload.
 
 The initial embed is placed in a source HTML file using a local editor or GitHub's file editor, then committed through Git. Knott currently stages managed YAML drafts, not external HTML edits. For the homepage, insert the complete embed before the `knott:content` opening comment; the publisher replaces the contents of that marked region.
 
@@ -32,7 +34,7 @@ Repository connections survive refresh in the same tab. Select **Remember on thi
 
 Browser drafts do not change files on disk. Export them, or commit and pull, before building locally.
 
-For input-driven filters, play logging and a navigation bar made from data, see [Weave patterns](docs/weave-patterns.md). These use the current API with small custom HTML/JavaScript; Loom's built-in components remain Randomisers, Filtered lists and Counters. The earlier board-game example already demonstrates play history, counts, last-played dates and local draft logging.
+Use an Input form on **Play history** to log a play, or one on **Games** to edit notes and availability. [Weave recipes](docs/weave-recipes.md#record-a-play) gives both configurations. For custom filters, a navigation bar and more specialised interactions, see [Weave patterns](docs/weave-patterns.md). The earlier board-game example demonstrates play history, counts, last-played dates and local draft logging.
 
 **Report an issue** opens the support repository configured in `knott/project.js`. It is separate from the repository connected for editing content. A fork can retain the upstream destination, replace it or hide the link. See [Workbench](docs/workbench.md#issue-destination).
 

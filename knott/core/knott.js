@@ -1,5 +1,5 @@
 // Knott 0.2. Ordinary arrays, readable YAML, explicit drafts and commits.
-import { parse, stringify } from './yaml.js';
+import { parse, stringify, validateData } from './yaml.js';
 import { assertSchema, assertRecords, isObject, validKey } from './validation.js';
 import { isEntryOnly, knotSlug, slugify, stringPath } from './routes.js';
 import { relocatePath, relocateManifest, sameData } from './layout.js';
@@ -249,12 +249,35 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       await stageMany([{ path: (await definition(name)).data, source: stringify(records) }], name); return copy(record);
     });
   }
-  async function update(name, id, patch) {
+  async function update(name, id, patch, options = {}) {
     return locked(async () => {
       if (!isObject(patch)) throw new Error('An update must be an object.');
       if (Object.hasOwn(patch, 'id') && patch.id !== id) throw new Error('A knot id is stable and cannot be changed.');
+      const plainObject = value => isObject(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value));
+      if (!plainObject(options) || Reflect.ownKeys(options).some(key => key !== 'expected')) throw new Error('Update options must be an object containing only expected.');
+      const option = Object.getOwnPropertyDescriptor(options, 'expected');
+      if (option && !Object.hasOwn(option, 'value')) throw new Error('Expected fields must be supplied as a plain object.');
+      const expected = option?.value, expectations = [];
+      if (expected !== undefined) {
+        if (!plainObject(expected)) throw new Error('Expected fields must be supplied as a plain object.');
+        for (const field of Reflect.ownKeys(expected)) {
+          const property = Object.getOwnPropertyDescriptor(expected, field);
+          if (typeof field !== 'string' || !Object.hasOwn(property, 'value')) throw new Error('Expected fields must use text keys and ordinary values.');
+          // Undefined represents an absent field; all present values follow the
+          // same data rules as stored records, including reserved-key checks.
+          validateData({ [field]: property.value === undefined ? null : property.value });
+          expectations.push([field, copy(property.value)]);
+        }
+      }
       const records = await get(name), index = records.findIndex(record => record.id === id);
       if (index === -1) throw new Error(`Knot not found: ${id}.`);
+      for (const [field, value] of expectations) {
+        const current = Object.hasOwn(records[index], field) ? records[index][field] : undefined;
+        if (!sameData(current, value)) {
+          const error = new Error('This knot changed after the form opened. Your input is kept. Reload the entry before saving again.');
+          error.code = 'STALE_KNOT'; throw error;
+        }
+      }
       const updated = { ...records[index], ...copy(patch), id };
       if (sameData(updated, records[index])) return copy(records[index]);
       records[index] = updated;

@@ -15,13 +15,24 @@ Adjust nested-page imports. A string is a collection, a knot is one record, and 
 | `config()` / `schema(name)` | Manifest / structure |
 | `get(name, id?)` | All records, or one record / `null` |
 | `add(name, data)` | Validated record with stable ID |
-| `update(name, id, patch)` | Updated record |
+| `update(name, id, patch, {expected}?)` | Updated record, with an optional stale-field check |
 | `remove(name, id)` | Remove an unreferenced record |
 | `removeString(name)` | Unregister a collection; return removal summary |
 | `refresh(name)` | Refresh published files, retaining drafts |
 | `subscribe(name, fn)` | Subscription; returns unsubscribe function |
 
 These are async except `subscribe`. Use `'*'` for all changes. Writes stage drafts, not commits.
+
+For a form that stays open while other edits happen, include the original values of fields you are changing:
+
+```js
+const original = await knott.get('games', 'azul');
+await knott.update('games', original.id, { notes: 'Played with four people.' }, {
+  expected: { notes: original.notes }
+});
+```
+
+The expected values are checked inside the write queue before merging. A mismatch rejects with `error.code === 'STALE_KNOT'`; keep the typed input and let the person review the newer record. An own expected key with `undefined` expects an absent field. Fields outside the patch are preserved. Existing three-argument calls retain their behavior.
 
 ```js
 await knott.createString({ id: 'notes', label: 'Notes',
@@ -80,6 +91,8 @@ import { createKnott } from './knott/core/knott.js';
 const published = createKnott({ storage: null });
 ```
 
+This client ignores saved browser drafts. Its write methods are still in-memory methods; `storage: null` is not a read-only permission. A form that must reach Workbench needs a draft-aware client with `status().storageAvailable`, and must handle a rejected write when storage fails. The standard input-weave loader manages that separate client for you.
+
 ## Weaves
 
 ```js
@@ -87,7 +100,7 @@ import { randomPick } from './fabric/weaves/runtime.js';
 const choice = randomPick(pool); // null for an empty pool
 ```
 
-See [weaves](../fabric/weaves/README.md) for filtering, counting, validation and mounting. The [Loom](loom.md) creates Randomisers, Filtered lists and Counters with the same source and condition controls. Their YAML `type` values are `randomiser`, `filter` and `counter`. Optional **Selection and labels** controls edit `selectedIds` and `display`; neither the file format nor the runtime API changes. [Weave recipes](weave-recipes.md) give complete configurations and custom page examples using these APIs.
+See [weaves](../fabric/weaves/README.md) for filtering, counting, validation and mounting. The [Loom](loom.md) creates Randomisers, Filtered lists, Counters and Input forms. Their YAML `type` values are `randomiser`, `filter`, `counter` and `form`. Optional **Selection and labels** controls edit `selectedIds` and `display`. Input forms add `mode`, `fields` and an optional `targetId`. [Weave recipes](weave-recipes.md) give complete configurations and custom page examples using these APIs.
 
 ```js
 import { loadWeaves, generateEmbed } from './fabric/weaves/runtime.js';
@@ -95,6 +108,22 @@ const saved = await loadWeaves(knott); // honours the manifest's weaves path
 const html = generateEmbed(saved[0].id, { basePath: './' });
 ```
 
-`generateEmbed()` references a saved ID and uses a published-only client. Changing a saved weave's type in Loom retains that ID; Save and Publish updates the placed component without new HTML. `generateSnippet()` retains the earlier inline configuration format; changing a saved weave does not update an inline snapshot. `mountWeave(root, {knott, config})` renders an unsaved configuration for preview. Both mounting functions return a cleanup function.
+`generateEmbed()` references a saved ID. Its external loader reads published configuration and keeps ordinary read-only results published-only. Input forms share a separate draft-aware client. Changing a saved weave's type in Loom retains that ID; Save and Publish updates the placed component without new HTML. `generateSnippet()` retains the earlier inline configuration format; changing a saved weave does not update an inline snapshot. Both mounting functions return a cleanup function.
+
+For a manual input component, explicitly supply the writer, or set `preview: true` to validate without writing:
+
+```js
+import { mountWeave } from './fabric/weaves/runtime.js';
+const config = {
+  type: 'form', source: 'plays', mode: 'create',
+  name: 'Log a play', fields: ['game_id', 'date', 'players']
+};
+const dispose = await mountWeave(element, {
+  knott: published, writer: knott, config
+});
+// In a preview instead: { knott, config, preview: true }
+```
+
+`writer` can also be a function returning a shared client, created only if an Input form needs it. Share one writer per page. The standard loader uses the same default project root and storage key as Workbench. A form saves local drafts, not Git commits or submissions to somebody else's browser. See the [input contract](../fabric/weaves/README.md#input-forms) for configuration and lifecycle details.
 
 For `generateEmbed()`, `basePath` is relative to the HTML source file. It supplies an external `fabric/weaves/embed.js` script whose asset URL can be rebased during publishing. Use `../../../` when placing the embed in `fabric/themes/index/index.html`; the same markup then works in that theme preview and a generated collection page.

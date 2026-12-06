@@ -78,7 +78,7 @@ await test('Loom is a compact labelled editor and uses the runtime component for
   assert.equal(view.byId('loom-save').disabled, true);
   assert.equal(view.controller.isDirty(), false);
   assert.equal(view.input('type').value, 'randomiser');
-  assert.deepEqual(view.input('type').children.map(node => [node.value, node.textContent]), [['randomiser', 'Randomiser'], ['filter', 'Filtered list'], ['counter', 'Counter']]);
+  assert.deepEqual(view.input('type').children.map(node => [node.value, node.textContent]), [['randomiser', 'Randomiser'], ['filter', 'Filtered list'], ['counter', 'Counter'], ['form', 'Input form']]);
   assert.ok([...view.host.querySelectorAll('label')].some(node => node.textContent === 'Type' && node.htmlFor === view.input('type').id));
   assert.ok(view.host.querySelector('.knott-weave-action'));
   assert.equal(view.byId('loom-code-toggle').textContent, 'View code');
@@ -562,5 +562,174 @@ await test('returning to Choose knots reloads records edited while All matching 
   assert.equal(knotCheckboxes(view).length, 6);
   await chooseKnot(view, 'new-record'); await view.click('Save');
   assert.deepEqual((await view.saved())[0].selectedIds, ['new-record']);
+  view.controller.destroy();
+});
+
+const inputFieldChoices = view => [...view.host.querySelectorAll('input')].filter(node => node.name === 'input-field');
+const inputFieldChoice = (view, name) => inputFieldChoices(view).find(node => node.value === name);
+async function chooseInputField(view, name, checked) {
+  const node = inputFieldChoice(view, name); assert.ok(node, `Missing input field choice ${name}`);
+  node.checked = checked; await node.fire('change'); await settle();
+}
+
+await test('Input form can be configured, saved and reopened without changing content data', async () => {
+  const view = await setup();
+  const before = await view.knott.get('games');
+  await view.click('New weave'); await view.edit('name', 'Add a game'); await view.edit('type', 'form', 'change');
+  assert.equal(view.input('mode').value, 'create');
+  assert.equal(hidden(view.host.querySelector('.loom-conditions')), true);
+  assert.equal(hidden(view.host.querySelector('.loom-selection')), true);
+  assert.equal(hidden(view.input('targetId')), true);
+  assert.equal(hidden(view.input('mode')), false);
+  assert.equal(inputFieldChoice(view, 'title').checked, true);
+  assert.equal(inputFieldChoice(view, 'title').disabled, true);
+  assert.ok(inputFieldChoices(view).every(node => node.checked));
+  await chooseInputField(view, 'notes', false);
+  assert.equal(inputFieldChoice(view, 'notes').checked, false);
+  await view.click('Save');
+  const saved = (await view.saved()).at(-1);
+  assert.equal(saved.type, 'form'); assert.equal(saved.mode, 'create'); assert.equal(saved.id, 'add-a-game');
+  assert.deepEqual(saved.fields, ['title', 'min_players', 'max_players', 'categories', 'available']);
+  await view.click('Copy embed'); assert.match(copied.at(-1), /data-knott-weave="add-a-game"/);
+  assert.deepEqual(await view.knott.get('games'), before);
+  assert.deepEqual(view.knott.changes().map(item => item.path), ['data/weaves.yaml']);
+  view.controller.destroy();
+  view.controller = await mountLoom({host: view.host, knott: view.knott});
+  await view.edit('weave', 'add-a-game', 'change');
+  assert.equal(view.input('type').value, 'form'); assert.equal(view.input('mode').value, 'create');
+  assert.equal(inputFieldChoice(view, 'notes').checked, false);
+  assert.equal(view.controller.isDirty(), false);
+  view.controller.destroy();
+});
+
+await test('Input form update action loads fixed targets and preserves its choices through type changes', async () => {
+  const view = await setup({items: [{id: 'edit-notes', name: 'Edit notes', type: 'form', mode: 'update', source: 'games', fields: ['notes'], targetId: 'azul'}]});
+  assert.equal(view.input('targetId').value, 'azul');
+  assert.equal(view.input('targetId').children[0].textContent, 'Choose in form');
+  assert.ok(view.input('targetId').children.some(node => node.value === 'cascadia'));
+  assert.equal(hidden(view.input('targetId')), false);
+  assert.equal(hidden(view.host.querySelector('.loom-conditions')), false);
+  assert.equal(hidden(view.host.querySelector('.loom-selection')), false);
+  assert.equal(inputFieldChoice(view, 'title').checked, false);
+  assert.equal(inputFieldChoice(view, 'title').disabled, false);
+  const type = view.input('type'), name = view.input('name'), target = view.input('targetId');
+  await view.edit('type', 'counter', 'change');
+  assert.equal(hidden(view.input('mode')), true);
+  await view.edit('type', 'form', 'change');
+  assert.equal(view.input('type'), type); assert.equal(view.input('name'), name); assert.equal(view.input('targetId'), target);
+  assert.equal(view.input('mode').value, 'update'); assert.equal(view.input('targetId').value, 'azul');
+  assert.equal(inputFieldChoice(view, 'notes').checked, true); assert.equal(inputFieldChoice(view, 'title').checked, false);
+  assert.equal(view.controller.isDirty(), false);
+  await view.edit('targetId', 'cascadia', 'change'); await view.click('Save');
+  assert.equal((await view.saved())[0].targetId, 'cascadia');
+  await view.edit('mode', 'create', 'change');
+  assert.equal(inputFieldChoice(view, 'title').checked, true); assert.equal(inputFieldChoice(view, 'title').disabled, true);
+  assert.equal(hidden(view.host.querySelector('.loom-conditions')), true);
+  await view.click('Save');
+  assert.deepEqual((await view.saved())[0].fields, ['notes', 'title']);
+  assert.equal((await view.saved())[0].targetId, 'cascadia');
+  view.controller.destroy();
+});
+
+await test('changing Input form String resets field and target choices to the new structure', async () => {
+  const view = await setup({items: [{id: 'edit-notes', name: 'Edit notes', type: 'form', mode: 'update', source: 'games', fields: ['notes'], targetId: 'azul'}]});
+  confirmation = false; await view.edit('source', 'plays', 'change');
+  assert.equal(view.input('source').value, 'games'); assert.equal(view.input('targetId').value, 'azul');
+  confirmation = true; await view.edit('source', 'plays', 'change');
+  assert.equal(view.input('source').value, 'plays'); assert.equal(view.input('targetId').value, '');
+  assert.deepEqual(inputFieldChoices(view).map(node => node.value), ['game_id', 'date', 'players']);
+  assert.ok(inputFieldChoices(view).every(node => node.checked));
+  assert.ok(!view.input('targetId').children.some(node => node.value === 'azul'));
+  await view.click('Save');
+  const saved = (await view.saved())[0]; assert.equal(saved.source, 'plays'); assert.equal(saved.fields, undefined); assert.equal(saved.targetId, undefined);
+  view.controller.destroy();
+});
+
+await test('Input form preview validates without saving and keeps entered text across unrelated refreshes', async () => {
+  const view = await setup({items: [{id: 'add-game', name: 'Add game', type: 'form', source: 'games', fields: ['title']}]});
+  const preview = view.byId('loom-preview');
+  const form = preview.querySelector('form'); assert.ok(form, preview.textContent);
+  const title = [...preview.querySelectorAll('input')].find(node => node.name === 'title'); assert.ok(title);
+  assert.ok([...preview.querySelectorAll('button')].some(node => node.textContent === 'Check input'));
+  const before = view.knott.changes();
+  title.value = 'Preview only'; await title.fire('input'); await form.fire('submit'); await settle();
+  assert.deepEqual(view.knott.changes(), before);
+  assert.ok(!(await view.knott.get('games')).some(record => record.title === 'Preview only'));
+  await view.controller.refresh();
+  assert.equal([...preview.querySelectorAll('input')].find(node => node.name === 'title'), title);
+  assert.equal(title.value, 'Preview only');
+  assert.ok([...view.host.querySelectorAll('p')].some(node => node.textContent.includes('without saving')));
+  view.controller.destroy();
+});
+
+await test('a required field missing from a saved Input form can be restored in Loom', async () => {
+  const view = await setup({items: [{id: 'add-game', name: 'Add game', type: 'form', source: 'games', fields: ['notes']}]});
+  assert.equal(view.byId('loom-save').disabled, true);
+  assert.equal(inputFieldChoice(view, 'title').checked, false);
+  assert.equal(inputFieldChoice(view, 'title').disabled, false);
+  await chooseInputField(view, 'title', true);
+  assert.equal(inputFieldChoice(view, 'title').checked, true);
+  assert.equal(inputFieldChoice(view, 'title').disabled, true);
+  assert.equal(view.byId('loom-save').disabled, false);
+  await view.click('Save');
+  assert.deepEqual((await view.saved())[0].fields, ['notes', 'title']);
+  view.controller.destroy();
+});
+
+await test('fixed Input form targets must remain inside conditions and the selected shortlist', async () => {
+  const view = await setup({items: [{id: 'edit-notes', name: 'Edit notes', type: 'form', mode: 'update', source: 'games', fields: ['notes'], targetId: 'azul', filters: [{field: 'min_players', operator: 'gt', value: 10}]}]});
+  await view.edit('name', 'Edit game notes');
+  assert.deepEqual(view.input('targetId').children.map(node => [node.value, node.textContent]), [['', 'Choose in form'], ['azul', 'azul — unavailable']]);
+  assert.equal(view.input('targetId').value, 'azul');
+  assert.equal(view.byId('loom-save').disabled, true);
+  assert.match(view.byId('loom-preview').textContent, /chosen entry is unavailable/);
+  await view.edit('rule-0-value', 1);
+  assert.equal(view.input('targetId').value, 'azul');
+  assert.equal(view.input('targetId').children.find(node => node.value === 'azul').textContent, 'Azul');
+  assert.equal(view.byId('loom-save').disabled, false);
+  await view.edit('rule-0-value', 0);
+  await view.click('Selection and labels'); await view.edit('selectionMode', 'selected', 'change');
+  await chooseKnot(view, 'cascadia');
+  assert.deepEqual(view.input('targetId').children.map(node => node.value), ['', 'azul', 'cascadia']);
+  assert.equal(view.input('targetId').children.find(node => node.value === 'azul').textContent, 'azul — unavailable');
+  assert.equal(view.byId('loom-save').disabled, true);
+  await chooseKnot(view, 'azul');
+  assert.equal(view.input('targetId').value, 'azul');
+  assert.equal(view.input('targetId').children.find(node => node.value === 'azul').textContent, 'Azul');
+  assert.equal(view.byId('loom-save').disabled, false);
+  await view.click('Save');
+  assert.equal((await view.saved())[0].targetId, 'azul');
+  assert.deepEqual((await view.saved())[0].selectedIds, ['cascadia', 'azul']);
+  view.controller.destroy();
+});
+
+await test('create Input forms retain inactive invalid conditions and labels without blocking the form', async () => {
+  const configured = {id: 'new-games', name: 'New games', type: 'counter', source: 'games', display: 'removed_field', filters: [{field: 'min_players', operator: 'gte', value: 2}]};
+  const view = await setup({items: [configured]});
+  await view.edit('rule-0-value', '');
+  const number = view.input('rule-0-value');
+  assert.equal(view.byId('loom-save').disabled, true);
+  await view.edit('type', 'form', 'change');
+  assert.equal(view.input('mode').value, 'create');
+  assert.equal(view.input('rule-0-value'), number); assert.equal(number.value, '');
+  assert.equal(view.input('display').value, 'removed_field');
+  assert.equal(hidden(view.host.querySelector('.loom-conditions')), true);
+  assert.equal(hidden(view.host.querySelector('.loom-selection')), true);
+  assert.ok(view.byId('loom-preview').querySelector('form'));
+  assert.equal(view.byId('loom-save').disabled, false);
+  await view.click('Save');
+  const saved = (await view.saved())[0];
+  assert.equal(saved.type, 'form'); assert.equal(saved.display, 'removed_field');
+  assert.deepEqual(saved.filters, [{field: 'min_players', operator: 'gte', value: null}]);
+  view.controller.destroy();
+  view.controller = await mountLoom({host: view.host, knott: view.knott});
+  assert.ok(view.byId('loom-preview').querySelector('form'));
+  await view.edit('mode', 'update', 'change');
+  assert.equal(view.byId('loom-save').disabled, true);
+  assert.equal(hidden(view.host.querySelector('.loom-conditions')), false);
+  assert.match(view.byId('loom-preview').textContent, /Result field not found/);
+  await view.edit('display', '', 'change');
+  assert.match(view.byId('loom-preview').textContent, /Enter a value for min_players/);
+  assert.equal(view.input('rule-0-value').value, '');
   view.controller.destroy();
 });

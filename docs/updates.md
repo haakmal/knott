@@ -1,5 +1,40 @@
 # Updates
 
+## 03C.9 → 03D: Input weaves
+
+Version **0.5.0** adds Input forms to Loom. Forms create or update browser drafts using existing String fields. They do not send visitors' submissions to the site owner. Workbench still reviews and publishes the drafts.
+
+Apply the **update** TAR over **03C.9 / 0.4.9**. The full TAR is for a new, empty folder. Save open forms, commit local source edits and pull any commits made through the CMS before extracting. Keep your saved browser drafts; this update needs no content migration.
+
+From the project root:
+
+```bash
+git status --short
+git pull --ff-only
+tar -xf ~/Downloads/knott-03D-input-weaves-update.tar
+git diff --stat
+git status --short
+git add knott/core/knott.js knott/workbench/loom.js \
+  knott/workbench/styles/loom.css knott/publish.mjs \
+  knott/tests/input-core.test.js knott/tests/input-weaves.test.js \
+  knott/tests/loom.test.js knott/tests/weaves-runtime.test.js \
+  fabric/weaves/input.js fabric/weaves/runtime.js fabric/weaves/embed.js \
+  fabric/weaves/style.css fabric/weaves/README.md \
+  docs/api.md docs/loom.md docs/weave-recipes.md docs/weave-patterns.md \
+  docs/decisions.md docs/updates.md docs/verification.md docs/workbench.md \
+  README.md CHANGELOG.md package.json release.json
+git commit -m "Add input weaves (03D)"
+git push
+```
+
+Skip pull/push if no remote is configured. Review any local customisations to the listed system files before committing. The update archive does not include `knott.yaml`, data, schemas, saved weave configurations, homepage, public themes or brand assets.
+
+After deployment, hard-refresh Workbench and the page containing your embeds. Existing saved-ID embed HTML continues to work. Create an **Input form** in Loom, choose **Play history → Add knot**, and keep Game, Date and Players. **Check input** in Preview should validate without adding a record. Save and publish the configuration, place its copied embed in your source HTML and commit that HTML edit. A website **Save draft** should then appear in Workbench on the same browser and project URL. See [the recipe](weave-recipes.md#record-a-play).
+
+For local source testing, serve the complete project with `python3 -m http.server 8000`; open `http://localhost:8000/knott/`. Browser saves do not rewrite disk files. Export or publish and pull YAML changes before testing the public embed against local files. To test the generated clean URLs, use Node 24 and run `node knott/publish.mjs --base-url http://localhost:8000/`, then serve `dist/` instead. Keep the same origin and project prefix when moving between a form and Workbench.
+
+Rollback: first export or remove any saved `type: form` configurations, since 0.4.9 does not recognise that type. Revert the update commit and its matching HTML embed changes. Ordinary created/updated records use the existing YAML format and do not need conversion.
+
 ## 03C.8 → 03C.9: wordmark baseline
 
 Version **0.4.9** fixes the knot sitting above the text baseline in the Workbench. It retains the approved E drawing and size, standalone wordmarks and favicons. No content migration is needed.

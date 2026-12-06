@@ -23,7 +23,7 @@ class Element {
   querySelector(selector) { return this.querySelectorAll(selector)[0]||null; }
   addEventListener(type,listener) { const listeners=this.events.get(type)||new Set();listeners.add(listener);this.events.set(type,listeners); }
   removeEventListener(type,listener) { this.events.get(type)?.delete(listener); }
-  async fire(type) { for(const listener of this.events.get(type)||[])await listener({target:this}); }
+  async fire(type) { for(const listener of this.events.get(type)||[])await listener({target:this,preventDefault(){}}); }
 }
 const doc={createElement(tag){return new Element(tag,doc);}};
 const root=()=>doc.createElement('section');
@@ -209,6 +209,48 @@ test('the external loader mounts saved IDs using published data even when matchi
     const afterFirstImport=reads;await import(moduleURL);
     assert.equal(reads,afterFirstImport);
     assert.equal(first.querySelectorAll('.knott-weave-count').length,1);
+  }finally{
+    for(const [name,descriptor] of globals){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];}
+  }
+});
+
+test('the external loader shares one input writer and Workbench drafts while read weaves stay published-only',async()=>{
+  const {files}=await project(),repositoryBase=new URL('../../',import.meta.url);
+  files.set('fabric/weaves/saved.yaml',stringify([
+    {id:'log-a-play',name:'Log a play',type:'form',source:'plays',mode:'create',fields:['game_id','date','players']},
+    {id:'plays-count',name:'Plays',type:'counter',source:'plays'}
+  ]));
+  const values=new Map();let writes=0;
+  const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>{writes++;values.set(key,value);}};
+  const fetcher=async url=>{const path=new URL(url).href.slice(repositoryBase.href.length);return {ok:files.has(path),status:files.has(path)?200:404,text:async()=>files.get(path)||''};};
+  const body=root(),first=embed('log-a-play'),second=embed('log-a-play'),count=embed('plays-count');body.append(first,second,count);
+  const globals=new Map(['document','fetch','localStorage'].map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{...doc,querySelectorAll:selector=>body.querySelectorAll(selector)}});
+  Object.defineProperty(globalThis,'fetch',{configurable:true,value:fetcher});
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:storage});
+  const fill=async(node,name,value)=>{
+    const input=[...node.querySelectorAll('input'),...node.querySelectorAll('select')].find(item=>item.name===name);
+    assert.ok(input,`Missing form control: ${name}`);input.value=value;await input.fire('input');
+  };
+  try{
+    const moduleURL=new URL('../../fabric/weaves/embed.js?input-loader-test',import.meta.url);
+    await import(moduleURL);
+    assert.equal(count.querySelector('.knott-weave-count').textContent,'3');
+    assert.equal(writes,0);
+    for(const [node,game] of [[first,'azul'],[second,'root']]){
+      await fill(node,'game_id',game);await fill(node,'date','2026-12-06');await fill(node,'players','4');
+      await node.querySelector('form').fire('submit');
+      assert.match(node.querySelector('.knott-weave-status').textContent,/Draft saved in this browser/);
+    }
+    assert.equal(writes,2,'Both forms must share current draft state without a same-page storage conflict.');
+    const workbench=createKnott({base:repositoryBase,fetcher,storage});
+    const plays=await workbench.get('plays');
+    assert.equal(plays.length,5);assert.equal(plays.at(-1).game_id,'root');assert.equal(plays.at(-1).players,4);
+    assert.deepEqual(workbench.changes().map(file=>file.path),['data/strings/plays.yaml']);
+    assert.equal(count.querySelector('.knott-weave-count').textContent,'3');
+    const published=createKnott({base:repositoryBase,fetcher,storage:null});
+    assert.equal((await published.get('plays')).length,3);
+    assert.ok([...values.keys()].every(key=>key.startsWith('knott:drafts:v2:')));
   }finally{
     for(const [name,descriptor] of globals){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];}
   }

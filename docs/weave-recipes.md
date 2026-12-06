@@ -1,6 +1,6 @@
 # Weave recipes
 
-Create a recipe in Loom, choose its source and conditions, then place its embed in your HTML. The YAML examples show the same configurations and can also be copied into a file. These examples use the supplied Games and Play history data. A weave reads records; picking or filtering does not change them.
+Create a recipe in Loom, choose its source and settings, then place its embed in your HTML. The YAML examples show the same configurations and can also be copied into a file. These examples use the supplied Games and Play history data. Picking or filtering reads records; an Input form can create or update a browser draft.
 
 For owner play logging and navigation from a String, see [Weave patterns](weave-patterns.md). It also distinguishes visitor controls from the fixed conditions configured in Loom.
 
@@ -11,12 +11,14 @@ For owner play logging and navigation from a String, see [Weave patterns](weave-
 | Pick from selected records | [Choose from a shortlist](#choose-from-a-shortlist) |
 | Find incomplete entries | [Games without notes](#games-without-notes) |
 | Select a date range | [Plays in a month](#plays-in-a-month) |
+| Log a play from the website | [Record a play](#record-a-play) |
+| Update selected fields | [Edit notes and availability](#edit-notes-and-availability) |
 | Let a visitor change the filter | [Choose the player count](#choose-the-player-count) |
 | Use play history in a picker | [Favour less-played games](#favour-less-played-games) |
 
 ## Use a saved recipe
 
-The first five recipes are saved configurations. Their conditions are fixed until you edit the configuration. A **Filtered list** displays matching records; it does not add search boxes or dropdowns to the website. The visitor-controlled recipe below shows how to add those controls.
+The list, count, shortlist and Input form recipes are saved configurations. Their settings remain fixed until you edit the weave. A **Filtered list** displays matching records; it does not add search boxes or dropdowns to the website. The player-count recipe below shows how to add those controls.
 
 1. In Loom, choose **New weave**, give it a **Name**, choose its **Type**, and select its **String**.
 2. Add the recipe's **Conditions**, using the field labels shown by that String.
@@ -26,12 +28,15 @@ The first five recipes are saved configurations. Their conditions are fixed unti
 | Recipe YAML | Loom control |
 | --- | --- |
 | `name` | Name |
-| `type: randomiser` / `filter` / `counter` | Type: Randomiser / Filtered list / Counter |
+| `type: randomiser` / `filter` / `counter` / `form` | Type: Randomiser / Filtered list / Counter / Input form |
 | `source` | String |
 | `filters` | Conditions: field, comparison and value |
 | `buttonLabel` | Button text, shown for Randomisers |
 | `selectedIds` | Selection and labels → Knots → Choose knots |
 | `display` | Selection and labels → Result label |
+| `mode: create` / `update` | Input form → Action: Add knot / Update knot |
+| `fields` | Input form → Fields |
+| `targetId` | Fixed knot for an update form; omit to offer a choice |
 
 Type selects the output; Conditions select the records. **Selection and labels** optionally narrows those records to a shortlist and changes their displayed field. Switching Type retains the other settings and saved ID. Save and Publish the change to update an existing embed without replacing its HTML. YAML remains an optional way to edit the same configuration.
 
@@ -176,6 +181,51 @@ In Loom, choose **Filtered list** and **Play history**. Add Date **is at least**
 ```
 
 Use quoted `YYYY-MM-DD` dates. This is a fixed date window; it does not advance automatically each month. For another collection, change `source` and use its actual date field.
+
+## Record a play
+
+**Result:** a form with Game, Date and Players. Saving creates one Play history draft.
+
+In Loom, choose **Input form**, **Play history**, then **Add knot**. Keep Game, Date and Players selected. Try **Check input** in Preview; it validates without recording a play.
+
+```yaml
+- id: log-a-play
+  name: Log a play
+  type: form
+  source: plays
+  mode: create
+  fields:
+    - game_id
+    - date
+    - players
+```
+
+The Game reference shows game titles while storing their stable IDs. Date is a calendar date and Players is a number. The form respects required fields and numeric limits from your Play history schema. It does not record a play merely because someone clicks a Randomiser.
+
+Save and publish the weave configuration, then place its copied embed in your HTML. On the website, fill out the form and choose **Save draft**. Open Workbench on the same browser and project URL to see the new Play history record, review the draft and Publish. Choose **New entry** to log another play. Published Counters and pickers include the new record after publication and reload.
+
+This is a local editing form. A visitor's draft stays in that visitor's browser; it is not sent to your repository. The embed contains no repository credentials.
+
+## Edit notes and availability
+
+**Result:** choose a game, then edit its Notes and Available fields without exposing the rest of the record.
+
+In Loom, choose **Input form**, **Games**, then **Update knot**. Leave the target as a choice and select Notes and Available under Fields.
+
+```yaml
+- id: edit-a-game
+  name: Game notes
+  type: form
+  source: games
+  mode: update
+  fields:
+    - notes
+    - available
+```
+
+To always edit Azul instead, select it as the fixed knot in Loom, or add `targetId: azul`. To offer a shortlist, use **Selection and labels → Choose knots**. Conditions also apply to update targets; a fixed target must match them.
+
+Only changed form fields are patched. Title, player limits, IDs, page settings and other fields remain in the record. If the same field changes while your form is open, saving stops and keeps the entered values. Copy anything you need before using **Reload entry**, then review and apply the change again. An unrelated field edit does not prevent the update.
 
 ## Choose the player count
 
