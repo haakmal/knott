@@ -128,12 +128,37 @@ await test('Presentation and Fields preserve the same unsaved structure and mode
   assert.equal($('detail').querySelectorAll('textarea').find(node=>node.name==='notes').value,'Keep this unsaved note');
   confirmAnswer=true;await click($('inspector-actions'),'Save');await $('close').fire('click');
 });
-await test('wide schemas use labelled rows without dropping any fields',async()=>{
+await test('wide schemas remain tables with every field and complete values',async()=>{
   const sc=await knott.schema('games');sc.fields.push({name:'long_value',label:'Long value',type:'text'},{name:'extra_value',label:'Extra value',type:'text'});await knott.setSchema('games',sc);
   const long='a'.repeat(240);await knott.update('games','azul',{long_value:long,extra_value:'another value'});
   await select('strings','games');
-  assert.equal($('records').querySelectorAll('table').length,0);
-  const first=$('records').querySelectorAll('button')[0];assert.ok(first.textContent.includes(long));assert.ok(first.textContent.includes('Extra valueanother value'));
+  const table=$('records').querySelector('table'),wrap=$('records').querySelector('.table-wrap');
+  assert.ok(table);assert.equal($('records').querySelector('.record-list'),null);
+  const headers=table.querySelectorAll('th');assert.equal(headers.length,sc.fields.length);assert.ok(headers.length>7);
+  assert.ok(headers.every(header=>header.scope==='col'));
+  assert.equal(table.style['--table-columns'],String(headers.length));
+  assert.equal(wrap.tabIndex,0);assert.equal(wrap.attributes.role,'region');assert.equal(wrap.attributes['aria-label'],'Games table');
+  const cells=table.querySelector('tbody').querySelector('tr').querySelectorAll('td');
+  assert.equal(cells.find(cell=>cell.dataset.field==='long_value').textContent,long);
+  assert.equal(cells.find(cell=>cell.dataset.field==='extra_value').textContent,'another value');
+});
+await test('mobile width preserves the selected Table or List view and inspector columns',async()=>{
+  const originalWidth=window.innerWidth;window.innerWidth=390;
+  try {
+    await $('table-view').fire('click');
+    const columns=$('records').querySelectorAll('th').length;assert.ok(columns>7);
+    assert.equal($('table-view').attributes['aria-pressed'],'true');
+    assert.ok($('records').querySelector('table'));assert.equal($('records').querySelector('.record-list'),null);
+    await $('list-view').fire('click');
+    assert.equal($('list-view').attributes['aria-pressed'],'true');
+    assert.equal($('records').querySelector('table'),null);assert.ok($('records').querySelector('.record-list'));
+    assert.ok($('records').querySelectorAll('button')[0].textContent.includes('Extra valueanother value'));
+    await $('table-view').fire('click');await record('Azul');
+    assert.equal($('inspector').hidden,false);assert.equal($('records').querySelectorAll('th').length,4);
+    await $('close').fire('click');
+    assert.equal($('inspector').hidden,true);assert.equal($('records').querySelectorAll('th').length,columns);
+    assert.equal($('table-view').attributes['aria-pressed'],'true');
+  } finally { window.innerWidth=originalWidth; }
 });
 await test('publishing settings open without staging and Save deliberately stages configuration',async()=>{
   const before=JSON.stringify(knott.changes());

@@ -1,4 +1,16 @@
-# 03B.2 verification
+# 03B.2.1 verification
+
+Tested on Node 24.22.3. The full suite has **133 passing tests**, including 28 workbench controller checks.
+
+The wide-schema regression now verifies that Table contains every column and complete values beyond seven fields. A mobile-width regression checks that Table/List selection and the inspector's column selection are preserved. Table markup includes column headers and a named, keyboard-focusable scroll region.
+
+The CSS removes both responsive table-to-list transformations, gives the scroll region a visible focus outline and constrains it to the data pane. The shared menu alignment rule, brighter status tokens and bottom toast position were reviewed. No new timing code or dependencies were introduced.
+
+The update is applied to the delivered 03B.2 archive and compared with the full release. Protected content, configuration and frontend files remain byte-for-byte unchanged. The updated project builds successfully, including the workbench assets.
+
+These automated tests use a DOM/controller harness, not a browser renderer. Actual layout, touch scrolling and visual colour checks remain for a normal browser; no live GitHub write or deployment was performed here.
+
+## 03B.2 verification
 
 Tested on Node 24.22.3. The complete automated suite has **132 passing tests**. It includes 27 workbench controller checks, 11 string-removal checks, eight deterministic toast checks and four form-rendering checks, alongside the existing data, Git, page and publisher coverage.
 

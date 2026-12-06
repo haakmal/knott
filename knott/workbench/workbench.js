@@ -153,9 +153,10 @@ function renderRecords() {
   const configured = schema.presentation?.secondary || [];
   const columns = [...new Set([primary, ...configured, ...($('inspector').hidden ? schema.fields.map(f=>f.name) : [])])];
   const labelOf = name => schema.fields.find(f=>f.name===name)?.label || name;
-  if (view === 'table' && columns.length <= 7) {
+  if (view === 'table') {
     const wrap = el('div',null,'table-wrap'), table = el('table',null,'data-table'), thead = el('thead'), header = el('tr');
-    table.dataset.columns=String(columns.length); if(columns.length>=4)table.classList.toggle('many-columns',true); table.setAttribute('aria-label','Knots');
+    wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',`${manifest.strings[stringName].label || stringName} table`);
+    table.dataset.columns=String(columns.length);table.style.setProperty('--table-columns',String(columns.length));table.setAttribute('aria-label','Knots');
     for (const name of columns) { const th = el('th',labelOf(name)); th.scope = 'col'; header.append(th); }
     thead.append(header); table.append(thead); const body = el('tbody');
     for (const knot of records) {
@@ -171,8 +172,7 @@ function renderRecords() {
     }
     table.append(body); wrap.append(table); root.append(wrap);
   } else {
-    // Very wide schemas use labelled, wrapping columns instead of squeezing
-    // many fields into a tiny table. The explicit List mode uses the same layout.
+    // List is an explicit view. Table keeps its columns at every viewport width.
     const list = el('div',null,'record-list');
     records.forEach(knot => {
       const row = button('',safe(() => openRecord(knot)),'record' + (selected === knot.id ? ' active' : ''));

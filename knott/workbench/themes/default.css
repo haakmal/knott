@@ -11,8 +11,8 @@
   --faint: #727272;
   --border: #dedede;
   --strong-border: #a1a1a1;
-  --success: #277346;
-  --error: #b43b3b;
+  --success: #16a34a;
+  --error: #ef4444;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   --font-size: 14px;
@@ -41,7 +41,7 @@
   --faint: #a0a0a0;
   --border: #3b3b3b;
   --strong-border: #777;
-  --success: #77bc8e;
-  --error: #e38d8d;
+  --success: #4ade80;
+  --error: #ff6b6b;
 }
 :root[data-density="compact"] { --row-pad: 8px; --font-size: 13px; }

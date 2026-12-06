@@ -1,10 +1,10 @@
 # Workbench
 
-**Prototype 03B.2 · 0.3.5**
+**Prototype 03B.2.1 · 0.3.6**
 
 Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. The contextual **Presentation** button controls the selected string's display.
 
-Select a record to open the right editor; close it for the full-width table. The view menu switches Table/List. Question icons open hints.
+Select a record to open the right editor; close it for the full-width table. The view menu switches Table/List. Table keeps its columns on small screens and scrolls horizontally within the data pane; List wraps the same values into labelled rows. You can also focus the table region and scroll with the arrow keys. Question icons open hints.
 
 ## Knots and fields
 
@@ -45,7 +45,7 @@ Restore the manifest entry through Git or a manual edit using the original data/
 
 **Connected** with a green dot means this session has a GitHub repository connection. **Local** with a red dot means no repository is connected. Saved drafts remain in browser storage. Neither label reports deployment; publishing has its own status.
 
-One centred notification stays visible for ten seconds of active countdown time. Hovering over it or focusing a control inside pauses the remaining time. The border shows the countdown; the **×** button dismisses it immediately. The interface otherwise retains its monochrome appearance.
+One notification at the bottom centre stays visible for ten seconds of active countdown time. Hovering over it or focusing a control inside pauses the remaining time. The border shows the countdown; the **×** button dismisses it immediately. Brighter green and red accents mark success/error borders and connection state. The interface otherwise retains its monochrome appearance.
 
 **Appearance** offers Automatic/Light/Dark and spacing density; the header button switches light/dark.
 

@@ -1,5 +1,41 @@
 # Updates
 
+## 03B.2 → 03B.2.1: workbench refinements
+
+Version **0.3.6** brightens status colours, moves the toast to the bottom centre, aligns menus and preserves horizontally scrollable tables on mobile. Apply the **update** TAR to **03B.2 / 0.3.5**. It contains system files, tests, metadata and guides; your manifest, data, schemas, saved weaves and frontend themes are not included. The **full** TAR is a separate starter for an empty folder.
+
+Save and commit local changes first. Merge the affected workbench files if you have customised them. From the project folder:
+
+```bash
+git status --short
+git pull --ff-only
+git tag before-knott-03B.2.1
+tar -xf ~/Downloads/knott-03B.2.1-workbench-update.tar
+node --test knott/tests/*.test.js
+git diff --stat
+```
+
+Skip `git pull` if there is no remote. Serve the source with `python3 -m http.server 8000` and hard-refresh `http://localhost:8000/knott/`. Check the bottom-centred toast, left-aligned menus and horizontal Table scrolling at phone width. List should remain a separate view.
+
+If serving `dist/`, rebuild before testing:
+
+```bash
+node knott/publish.mjs --base-url http://localhost:8000/
+python3 -m http.server 8000 --directory dist
+```
+
+After reviewing the diff:
+
+```bash
+git add knott/workbench/styles/workbench.css knott/workbench/themes/default.css knott/workbench/workbench.js knott/tests/workbench.test.js knott/publish.mjs README.md CHANGELOG.md docs/workbench.md docs/updates.md docs/verification.md package.json release.json
+git commit -m "Refine Knott mobile tables and feedback (03B.2.1)"
+git tag v0.3.6
+git push
+git push origin v0.3.6
+```
+
+Wait for Pages deployment, then hard-refresh the hosted workbench. Saved browser drafts are preserved. To roll back, revert the update commit with `git revert <commit-sha>` and push that revert.
+
 ## 03B.1.1 → 03B.2: workbench clarity
 
 Version **0.3.5** updates navigation, notifications, connection state and form spacing, and adds string removal. Apply the **update** TAR to **03B.1.1 / 0.3.4**. It contains changed system code, tests and documentation only; it does not contain your manifest, data, schemas, saved weaves or frontend themes. No folder migration is needed. The **full** TAR is a fresh starter with sample data; extract it into a separate empty folder.

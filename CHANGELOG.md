@@ -1,5 +1,16 @@
 # Changelog
 
+## 03B.2.1 — Workbench refinements / 0.3.6 — 2026-12-06
+
+- Brightened the green and red connection indicators and notification borders in light and dark mode.
+- Moved the single toast to the bottom centre, above the status bar, with mobile safe-area spacing. The ten-second timer, animated border, hover/focus pause and close button are unchanged.
+- Left-aligned all shared menu actions consistently, including Repository and the Table/List choices. Selection ticks remain at the trailing edge.
+- Kept Table as a real table at every screen size and for schemas with more than seven fields. Removed both automatic list fallbacks. Columns retain a readable minimum width and scroll horizontally within the data pane; its scrollbars remain within the visible pane. List remains an explicit alternative.
+- Made the table scroll region keyboard-focusable with an accessible name and visible focus outline. Existing field selection, record values and inspector behavior are preserved.
+- Updated the workbench and update guides. No new runtime dependency, collection migration or publishing setup is required.
+
+Validation: 133 automated tests pass, including updated wide-schema coverage and a mobile-width Table/List controller regression. The release overlay is checked against 03B.2 / 0.3.5 and the site builds successfully. Browser rendering and touch scrolling still require a visual check in a normal browser.
+
 ## 03B.2 — Workbench clarity / 0.3.5 — 2026-12-06
 
 - Made the labelled String selector the workbench context. Knots and Fields now switch within the selected string; the former Strings mode is labelled Fields to distinguish a collection from its field definitions.
