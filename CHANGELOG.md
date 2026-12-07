@@ -1,5 +1,26 @@
 # Changelog
 
+## 04.2.1 — Loom loading / 0.6.0-rc.4 — 2026-12-07
+
+- Added release queries to the Workbench entry script, lazy Loom import, Input dependency chain and Loom/weave stylesheet links. An older cached unversioned module can no longer hide the new Control selector after the updated Workbench HTML loads.
+- Kept the core data client at its existing canonical URL. The fix does not create a second Workbench client, change project-relative paths, migrate browser drafts or clear repository connections.
+- Added cache-primed module-graph regressions for an existing local server at `/Knott/` and a published site under `/renamed-fork/`. These verify fresh module/CSS URLs, one shared core client URL and unchanged project roots.
+- Clarified local-server and cache recovery instructions. The supplied README prose is retained; only its release label changes in this patch. Data, themes, saved weaves, branding and input behavior are unchanged.
+
+Apply over **04.2 / 0.6.0-rc.3**. No server reconfiguration or dependency installation is needed. See `docs/updates.md` and `docs/verification.md`.
+
+## 04.2 — Input controls / 0.6.0-rc.3 — 2026-12-07
+
+- Extended the existing Input weave with **Form, Button, Number, Text area and Toggle** controls. Saved `type: form` configurations still open as full forms unless a control is chosen; existing IDs and embeds remain valid.
+- Added Button actions for creating an entry from supplied values or adjusting a numeric field by a positive or negative step. Number and Text area save explicitly; Toggle saves on change. Field types, limits, references and the existing browser-draft writer still apply.
+- Added creation values from typed literals, schema defaults, the local Today date or named values supplied by a page. Optional per-section `data-knott-context` and JavaScript `context` let one saved weave target different entries without storing page-specific values in its configuration.
+- Kept Loom settings conditional. Ordinary forms retain their field checklist; compact controls choose one compatible field. Values is an optional disclosure with configured rows and Add value. Preview values are temporary and never enter saved YAML or copied embeds.
+- Preserved unfinished input during data refreshes. Numeric adjustments read the latest draft and guard against intervening edits; creation retains its duplicate-submission guard and New entry action. Preview validates or simulates without writing drafts.
+- Added recipes for Played, numeric adjustment, number entry, notes and availability, plus styling hooks and context API guidance. The user's revised README remains the basis, with only the version and Input descriptions updated.
+- Retained all collection data, schemas, saved weaves, homepage, public themes and brand assets. No new dependency, storage format, backend or content migration is introduced.
+
+Validation and release-overlay checks are recorded in `docs/verification.md`. Apply the update over **04.1 / 0.6.0-rc.2**.
+
 ## 04.1 — Isolated publishing fixtures / 0.6.0-rc.2 — 2026-12-06
 
 - Fixed a false publishing-test failure on customised sites. The test previously copied the user's homepage and themes before adding its own weave, then expected exactly one embed's two asset references. An existing embed correctly produced four references and failed that assumption.

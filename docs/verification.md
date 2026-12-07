@@ -1,5 +1,33 @@
 # Verification
 
+## 04.2.1 Loom-loading verification
+
+The user confirmed that a fresh request and private browsing exposed the new Input controls while the regular window displayed the old **Input form** label. This patch addresses the cached Workbench/Loom loading path; it does not assume a different local server, port or project directory.
+
+On Node **24.22.3**, `npm run check` passes **317 tests**, none failed or skipped, followed by the isolated **eight-page / six-knot** fixture build. The previous 315 cases remain intact. Two new regressions model a browser retaining old unversioned modules and styles while loading current Workbench HTML. They follow the entry script, static imports, re-exports and lazy Loom import under both `/Knott/` and an actual publication at `/renamed-fork/`.
+
+Both tests fail against a temporary copy of delivered 04.2 and pass with the patch. They verify current release URLs for Workbench, Loom, the Input runtime/helper and relevant styles, one canonical unversioned `knott/core/knott.js` URL, and unchanged project roots. Existing controller and Input tests exercise the resulting imports and draft behavior. These are URL/cache-model and runtime tests; a real browser cache is not inspected here.
+
+The update is compared with delivered **04.2 / 0.6.0-rc.3**, and applying it reproduces the full source exactly. Production behavior changes are confined to asset-reference queries. Core data/Git modules, browser storage keys, schemas, records, saved weaves, homepage, public themes, styles and approved brand artwork remain unchanged. The Workbench HTML retains its existing markup apart from three asset references. The supplied README prose remains intact, with only the release label updated for this patch. No dependencies or file deletions are introduced.
+
+Reload the updated Workbench HTML once after applying the patch, using a temporary page query or the documented Disable cache option if needed. No site-data reset is required. Existing hand-authored public embed tags and a custom server's cache headers are outside this patch; the verified loading path is Workbench to Loom and its Input dependencies.
+
+## 04.2 Input-controls verification
+
+Tested on Node **24.22.3**. `npm run check` passes **315 tests**, none failed or skipped, and builds **eight pages from six knots** with a repository URL prefix. The suite retains the previous 284 cases and adds 31 focused checks across Input configuration, runtime controls, Loom and publication.
+
+The **31 Input runtime tests** cover the existing full-form behavior and new compact controls: typed creation values, hidden required fields, references, local Today values, zero/false, numeric bounds and defaults, latest-draft adjustments, expected-field races, changing filter eligibility, stale edits, storage failure/recovery, duplicate-create prevention, subscription cleanup and no-write previews. Multiple sections can reuse one saved Button configuration with different page values. Mounted context remains fixed through data refreshes; explicit disposal/remount accepts new values. Malformed context in one section leaves its valid neighbour working.
+
+The **35 Loom tests** cover the five controls, compatible fields, positive/negative steps, optional supplied values, named targets, typed presets, temporary Preview values, source changes, required fields and preserved editing state. Existing saved forms retain their IDs and behavior. Six configuration tests cover safe data-only context, validation and the Today preset when Sydney and UTC have different calendar dates. These are controller/DOM harness tests, not visual browser tests.
+
+The **22 publisher tests** include context values containing quotes, HTML-like text and literal asset-reference text. Publication preserves these values while correctly rebasing the embed stylesheet and loader under `/renamed-fork/`. The published Input dependency is included. Test fixtures remain isolated from custom website HTML and data. The complete check also passes in a separate copy with existing embeds, removed starter themes, deliberately invalid personal YAML and an existing `dist/` sentinel; checked content and output retain their exact bytes.
+
+All **13 recipe configurations** validate and mount against the current sample schemas. The six compact examples simulate Played, increment, decrement, number entry, text area and toggle with zero `add()` or `update()` calls. All 12 documented style hooks are present. The 12 edited guide/changelog documents render, and their **88 relative links and anchors** resolve. A temporary publication renders all **18 guides**, resolves **29 JavaScript modules** including the dynamically loaded Loom, and passes **56 local HTTP checks** for source setup, published pages, guides, styles and modules.
+
+The update overlay is compared with delivered **04.1 / 0.6.0-rc.2** and reproduces the full source byte for byte. Collection data, schemas, manifest, saved weaves, homepage, public themes, media, approved branding and core data/Git modules remain unchanged. The publisher differs only in its version label. Reversing exactly three documented README replacements reproduces the supplied attachment exactly, retaining its wordmark, introduction and Ideology section. There are no file deletions or new dependencies.
+
+Full browser layout, native keyboard/touch behavior and a live authenticated GitHub deployment remain unverified here. Use the existing browser/fork acceptance steps below, adding one live save from each new Input control and checking the resulting draft in Workbench on the same site.
+
 ## 04.1 publishing-fixture verification
 
 Reproduced the reported release 04 failure exactly: adding an existing weave to `fabric/themes/index/index.html` makes the old saved-embed test fail with **`4 !== 2`**. The old fixture copied that template, added its own embed and counted both pairs of stylesheet/script references.

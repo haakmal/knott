@@ -100,7 +100,7 @@ async function switchWorkspace(next) {
   if(next==='loom'&&!loom) {
     $('loom-view').disabled=true;
     try {
-      loomMount ||= import('./loom.js').then(({mountLoom})=>mountLoom({host:$('loom-workspace'),knott,notify,onDirty:updateStatus}));
+      loomMount ||= import('./loom.js?v=0.6.0-rc.4').then(({mountLoom})=>mountLoom({host:$('loom-workspace'),knott,notify,onDirty:updateStatus}));
       loom=await loomMount;
     } catch(error) { loomMount=null;throw error; }
     finally { $('loom-view').disabled=false; }

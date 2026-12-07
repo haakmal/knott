@@ -146,6 +146,31 @@ for (const count of [1, 2]) test(`${count} saved embed${count === 1 ? '' : 's'} 
   }
 });
 
+test('published Input embeds keep explicit page values while rebasing their assets', async t => {
+  const { root } = await fixture(t);
+  const context = { gameId: 'azul', note: `Keep href='../../literal' and src="literal.png" <text> & quotes.` };
+  const attribute = html => html.match(/data-knott-context="([^"]*)"/)?.[1];
+  const placements = [
+    { source: 'index.html', output: 'index.html', prefix: './', slot: '<!--knott:content-->' },
+    { source: 'fabric/themes/index/knot.html', output: 'games/azul/index.html', prefix: '../../../', slot: '{{content}}' }
+  ];
+  for (const placement of placements) {
+    placement.embed = generateEmbed('played', { basePath: placement.prefix, context });
+    placement.edited = (await read(root, placement.source)).replace(placement.slot, `${placement.embed}\n${placement.slot}`);
+    await write(root, placement.source, placement.edited);
+  }
+  await write(root, 'fabric/weaves/saved.yaml', [{ id: 'played', name: 'Played', type: 'form', control: 'button', source: 'plays', values: { game_id: { context: 'gameId' } } }]);
+  await publish({ root, baseURL: 'https://example.github.io/renamed-fork/' });
+  for (const placement of placements) {
+    const built = await read(root, `dist/${placement.output}`);
+    assert.equal(attribute(built), attribute(placement.embed), 'Page values must not be treated as HTML asset references.');
+    assert.match(built, /href="\/renamed-fork\/fabric\/weaves\/style\.css"/);
+    assert.match(built, /src="\/renamed-fork\/fabric\/weaves\/embed\.js"/);
+    assert.equal(await read(root, placement.source), placement.edited);
+  }
+  assert.equal(await read(root, 'dist/fabric/weaves/input-config.js'), await read(sourceRoot, 'fabric/weaves/input-config.js'));
+});
+
 test('published collections and record pages honour independent reference field labels', async t => {
   const { root, config, schema, records } = await fixture(t);
   config.fabric.theme = 'table';

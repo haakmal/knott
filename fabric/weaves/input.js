@@ -1,35 +1,16 @@
-/** Schema-driven forms. Writes are explicit browser drafts, never Git requests. */
-import { assertField, assertRecords, assertSchema } from '../../knott/core/validation.js';
+/** Schema-driven Input controls. Writes are browser drafts, never Git requests. */
+import { assertRecords } from '../../knott/core/validation.js';
 import { sameData } from '../../knott/core/layout.js';
-import { fieldDefaults, fieldInputValue, fieldInputText, fieldLabel, hasFieldValue as present } from '../../knott/core/field-values.js';
+import { fieldInputValue, fieldInputText, fieldLabel, hasFieldValue as present } from '../../knott/core/field-values.js';
+import { inputControl, inputMode, inputField, resolveInputValues, resolveInputTarget, normaliseInputContext } from './input-config.js?v=0.6.0-rc.4';
+
+export { validateInputWeave } from './input-config.js?v=0.6.0-rc.4';
 
 const copy = value => structuredClone(value);
-const modeFor = config => config.mode || 'create';
 let sequence = 0;
 
-export function validateInputWeave(config, schema) {
-  if (config.mode !== undefined && !['create', 'update'].includes(config.mode)) throw new Error('Input action must be create or update.');
-  if (config.targetId !== undefined && (typeof config.targetId !== 'string' || !config.targetId.trim())) throw new Error('Choose a valid knot ID for this input form.');
-  if (config.fields !== undefined && (!Array.isArray(config.fields) || !config.fields.length || config.fields.some(name => typeof name !== 'string' || !name))) throw new Error('Choose at least one input field.');
-  if (config.fields && new Set(config.fields).size !== config.fields.length) throw new Error('Input fields must not contain duplicates.');
-  if (!schema) return config;
-  assertSchema(schema);
-  const fields = new Map((schema.fields || []).map(field => [field.name, field]));
-  const selected = new Set(config.fields || fields.keys());
-  if (!selected.size) throw new Error('This String needs at least one field for an input form.');
-  for (const name of selected) if (!fields.has(name)) throw new Error(`Input field not found: ${name}.`);
-  if (modeFor(config) === 'create') {
-    for (const field of fields.values()) {
-      if (!field.required || selected.has(field.name)) continue;
-      try { assertField(field, field.default); }
-      catch { throw new Error(`Include ${field.label || field.name}: it is required and has no valid default.`); }
-    }
-  }
-  return config;
-}
-
 /** The caller owns the root; cleanup removes listeners without clearing a newer mount. */
-export async function mountInputWeave(root, {knott, writer, config, preview, basePath, onResult, validate, select, isCurrent}) {
+export async function mountInputWeave(root, {knott, writer, config, context = {}, preview, basePath, onResult, validate, select, isCurrent}) {
   const doc = root.ownerDocument || globalThis.document;
   const make = (tag, text, className) => {
     const node = doc.createElement(tag);
@@ -37,18 +18,21 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
     if (className) node.className = className;
     return node;
   };
+  const control = inputControl(config), mode = inputMode(config), compact = control !== 'form';
   let alive = true, busy = false, completed = false, client, schema, baseline, activeId = '', loadTicket = 0, storageReady = false;
+  let suppliedContext, fixedTarget, valueOutput, simulated, syncTicket = 0, unsubscribe;
   let controls = new Map(), touched = new Set(), fieldListeners = [];
   const listeners = [];
   const current = () => alive && isCurrent();
-  function cleanup() { alive = false; loadTicket++; fieldListeners.splice(0).forEach(dispose => dispose()); listeners.splice(0).forEach(dispose => dispose()); }
+  function cleanup() { alive = false; loadTicket++; syncTicket++; unsubscribe?.(); fieldListeners.splice(0).forEach(dispose => dispose()); listeners.splice(0).forEach(dispose => dispose()); }
   function listen(node, type, handler, field = false) {
     node.addEventListener(type, handler);
     (field ? fieldListeners : listeners).push(() => node.removeEventListener(type, handler));
   }
   const title = make('h3', config.name || 'Untitled weave', 'knott-weave-title');
   const note = make('p', preview ? 'Preview only. Checking input does not save a draft.' : 'Saves a draft in this browser. Publish from Workbench.', 'knott-weave-note');
-  const form = make('form', undefined, 'knott-weave-form'); form.noValidate = true;
+  note.hidden = compact;
+  const form = make('form', undefined, `knott-weave-form knott-weave-input knott-weave-input-${control}`); form.noValidate = true;
   const targetArea = make('div', undefined, 'knott-weave-target');
   const fieldsArea = make('div', undefined, 'knott-weave-fields');
   const status = make('p', 'Loading…', 'knott-weave-status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
@@ -58,14 +42,22 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
     const icon = make('span', undefined, 'knott-weave-icon'); icon.dataset.icon = iconName; icon.setAttribute('aria-hidden', 'true');
     button.append(icon, make('span', text)); return button;
   };
-  const submit = action(preview ? 'Check input' : 'Save draft', preview ? 'check' : 'floppy-disk'); submit.type = 'submit'; submit.disabled = true;
+  const defaultLabel = control === 'button' && mode === 'update'
+    ? `${(config.step ?? 1) > 0 ? '+' : '−'}${Math.abs(config.step ?? 1)}`
+    : control === 'button' ? 'Add entry' : preview ? 'Check input' : 'Save draft';
+  const actionIcon = control === 'button' ? (mode === 'update' && config.step < 0 ? 'arrow-down' : 'plus') : 'floppy-disk';
+  const submit = action(compact && config.buttonLabel ? config.buttonLabel : defaultLabel, preview ? 'check' : actionIcon);
+  submit.type = control === 'button' ? 'button' : 'submit'; submit.disabled = true;
+  submit.hidden = control === 'toggle';
+  if (compact) submit.title = preview ? 'Preview only; no draft is saved.' : 'Saves a draft in this browser. Publish from Workbench.';
   const fresh = action('New entry', 'plus', true); fresh.type = 'button'; fresh.hidden = true;
-  const reload = action(modeFor(config) === 'update' ? 'Reload entry' : 'Reload form', 'arrow-down', true); reload.type = 'button'; reload.hidden = true;
+  const reload = action(mode === 'update' ? 'Reload entry' : 'Reload form', 'arrow-down', true); reload.type = 'button'; reload.hidden = true;
   reload.title = 'Discard this form’s input and load the latest data.';
   const refreshChoices = action('Refresh choices', 'arrow-down', true); refreshChoices.type = 'button'; refreshChoices.hidden = true;
   refreshChoices.title = 'Update entry and reference choices without changing your input.';
   const workbench = make('a', 'Open Workbench', 'knott-weave-workbench');
   workbench.href = `${basePath.endsWith('/') ? basePath : `${basePath}/`}knott/`;
+  workbench.hidden = compact;
   actions.append(submit, fresh, reload, refreshChoices);
   if (!preview) actions.append(workbench);
   form.append(targetArea, fieldsArea, actions);
@@ -73,9 +65,9 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
 
   function setBusy(value) {
     busy = value;
-    for (const {node} of controls.values()) node.disabled = busy || completed;
+    for (const {node} of controls.values()) node.disabled = busy || completed || !schema || !baseline;
     for (const node of targetArea.querySelectorAll('select')) node.disabled = busy;
-    submit.disabled = busy || completed || !schema || (modeFor(config) === 'update' && !baseline);
+    submit.disabled = busy || completed || !schema || !baseline;
     fresh.disabled = busy; reload.disabled = busy; refreshChoices.disabled = busy || completed;
   }
   function storageCheck() {
@@ -89,7 +81,7 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
   function dirty() { return touched.size > 0; }
   function clearFields() {
     fieldListeners.splice(0).forEach(dispose => dispose());
-    controls = new Map(); touched = new Set(); fieldsArea.replaceChildren();
+    controls = new Map(); touched = new Set(); valueOutput = null; fieldsArea.replaceChildren();
   }
   function fillChoices(node, options, value, {emptyLabel = 'Choose…', missingLabel = 'missing'} = {}) {
     const empty = make('option', emptyLabel); empty.value = ''; const items = [empty];
@@ -104,9 +96,43 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
     return records.map(record => ({value: record.id, label: fieldLabel(record[field.display || structure.presentation?.primary || 'title'], record.id)}));
   }
   function showChoicesAction() {
-    refreshChoices.hidden = !schema || (!schema.fields.some(field => field.type === 'reference' && (!config.fields || config.fields.includes(field.name))) && !(modeFor(config) === 'update' && !config.targetId));
+    const referenceFields = control === 'form' && schema?.fields.some(field => field.type === 'reference' && (!config.fields || config.fields.includes(field.name)));
+    refreshChoices.hidden = !schema || (!referenceFields && !(mode === 'update' && !fixedTarget));
+  }
+  function numericValue(field, record, required = false) {
+    const value = record?.[field.name];
+    const number = value === undefined || value === null ? field.default : value;
+    if (typeof number === 'number' && Number.isFinite(number)) return number;
+    if (required) throw new Error(`${field.label || field.name}: enter a number or define a numeric default before adjusting it.`);
+    return undefined;
+  }
+  function syncFields(record) {
+    for (const [name, {field, node}] of controls) {
+      if (field.type === 'boolean') node.checked = record[name] === true;
+      else {
+        if (['select', 'reference'].includes(field.type) && present(record[name]) && ![...node.querySelectorAll('option')].some(option => option.value === record[name])) {
+          const currentOption = make('option', `${record[name]} — current`); currentOption.value = record[name]; node.append(currentOption);
+        }
+        node.value = fieldInputText(field, record[name]);
+      }
+    }
+    if (valueOutput) {
+      const value = numericValue(inputField(config, schema), record);
+      valueOutput.textContent = value === undefined ? '—' : String(value);
+    }
   }
   async function renderFields(data, ticket) {
+    if (control === 'button') {
+      clearFields();
+      if (mode === 'update') {
+        const field = inputField(config, schema), row = make('div', undefined, 'knott-weave-adjustment');
+        const label = make('label', field.label || field.name);
+        valueOutput = make('output', undefined, 'knott-weave-value'); valueOutput.id = `knott-input-${++sequence}`;
+        valueOutput.setAttribute('aria-live', 'polite'); label.htmlFor = valueOutput.id;
+        row.append(label, valueOutput); fieldsArea.append(row); syncFields(data);
+      }
+      return;
+    }
     const wanted = config.fields || schema.fields.map(field => field.name);
     const definitions = wanted.map(name => schema.fields.find(field => field.name === name));
     const referenceOptions = new Map();
@@ -121,7 +147,7 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
       const label = make('label', `${field.label || field.name}${field.required ? ' *' : ''}`); label.htmlFor = id;
       const head = make('div', undefined, 'knott-weave-field-head');
       let node;
-      if (['textarea', 'markdown', 'list'].includes(field.type)) {
+      if (control === 'textarea' || ['textarea', 'markdown', 'list'].includes(field.type)) {
         node = make('textarea'); node.rows = field.type === 'list' ? 3 : 4;
         node.value = fieldInputText(field, data[field.name]);
       } else if (['select', 'reference'].includes(field.type)) {
@@ -138,7 +164,11 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
       node.id = id; node.name = field.name;
       // A required boolean may be false; native checkbox required means "must tick".
       node.required = field.required === true && field.type !== 'boolean';
-      if (field.type === 'boolean') { label.textContent = ''; label.className = 'knott-weave-checkbox'; label.append(node, make('span', `${field.label || field.name}${field.required ? ' *' : ''}`)); }
+      if (field.type === 'boolean') {
+        label.textContent = ''; label.className = `knott-weave-checkbox${control === 'toggle' ? ' knott-weave-toggle' : ''}`;
+        if (control === 'toggle') node.setAttribute('role', 'switch');
+        label.append(node, make('span', `${field.label || field.name}${field.required ? ' *' : ''}`));
+      }
       head.append(label);
       const help = field.description || (field.type === 'list' ? 'One item per line. Empty lines are ignored.' : field.type === 'markdown' ? 'Use simple Markdown. HTML is displayed as text.' : '');
       if (help) {
@@ -146,8 +176,9 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
         const text = make('p', help); text.id = `${id}-help`; node.setAttribute('aria-describedby', text.id); hint.append(toggle, text); head.append(hint);
       }
       row.append(head); if (field.type !== 'boolean') row.append(node);
-      const change = () => { touched.add(field.name); };
-      listen(node, 'input', change, true); listen(node, 'change', change, true);
+      const change = () => { if (!busy && !completed) touched.add(field.name); };
+      listen(node, 'input', change, true);
+      listen(node, 'change', event => { change(); if (control === 'toggle') return submitInput(event); }, true);
       controls.set(field.name, {field, node});
       if (field.type === 'boolean') { if (!booleans) { booleans = make('div', undefined, 'knott-weave-checkboxes'); fieldsArea.append(booleans); } booleans.append(row); }
       else { booleans = null; fieldsArea.append(row); }
@@ -162,18 +193,19 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
       if (!current() || ticket !== loadTicket) return;
       validate(config, nextSchema); schema = nextSchema;
       let nextBaseline;
-      if (modeFor(config) === 'update') {
+      if (mode === 'update') {
         const matches = select(records, config), record = matches.find(item => item.id === id);
         if (!record) throw new Error(id ? 'This entry is no longer available to this form. Choose another entry or review its conditions.' : 'Choose an entry to edit.');
         nextBaseline = copy(record);
-      } else nextBaseline = fieldDefaults(schema);
+      } else nextBaseline = resolveInputValues(config, schema, suppliedContext);
       await renderFields(nextBaseline, ticket);
       if (!current() || ticket !== loadTicket) return;
-      baseline = nextBaseline; activeId = modeFor(config) === 'update' ? id : '';
+      baseline = nextBaseline; activeId = mode === 'update' ? id : '';
+      simulated = null;
       completed = false; fresh.hidden = true;
       showChoicesAction();
-      reload.hidden = modeFor(config) !== 'update';
-      status.textContent = schema.fields.some(field => field.required && (config.fields || schema.fields.map(item => item.name)).includes(field.name)) ? '* Required fields' : '';
+      reload.hidden = compact || mode !== 'update';
+      status.textContent = compact && preview ? 'Preview only; no draft is saved.' : control === 'form' && schema.fields.some(field => field.required && (config.fields || schema.fields.map(item => item.name)).includes(field.name)) ? '* Required fields' : '';
       if (!preview && !client.status?.().storageAvailable) status.textContent = 'Browser draft storage is unavailable. This form cannot save until storage is available.';
     } catch (error) {
       if (!current() || ticket !== loadTicket) return;
@@ -191,66 +223,77 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
     try {
       storageCheck();
       const nextSchema = await client.schema(config.source); validate(config, nextSchema);
-      const values = {}, expected = {};
+      const values = mode === 'create' ? resolveInputValues(config, nextSchema, suppliedContext) : {}, expected = {};
       for (const [name, {field, node}] of controls) {
         const value = fieldInputValue(field, node);
-        if (modeFor(config) === 'create' || (touched.has(name) && !sameData(value, baseline[name]))) {
+        if (mode === 'create' || (touched.has(name) && !sameData(value, baseline[name]))) {
           values[name] = value; expected[name] = copy(baseline[name]);
         }
       }
       const records = await client.get(config.source);
       let candidate;
-      if (modeFor(config) === 'update') {
-        const latest = records.find(record => record.id === activeId);
-        if (!latest) throw new Error('This entry no longer exists. Your input is kept.');
+      if (mode === 'update') {
+        const stored = records.find(record => record.id === activeId);
+        if (!stored) throw new Error('This entry no longer exists. Your input is kept.');
         if (!select(records, config).some(record => record.id === activeId)) throw new Error('This entry no longer matches this form’s conditions. Your input is kept. Review the entry in Workbench.');
+        const latest = preview && simulated ? {...stored, ...simulated} : stored;
+        if (control === 'button') {
+          const field = inputField(config, nextSchema);
+          // Adjust the current draft, not the value displayed when mounted.
+          values[field.name] = numericValue(field, latest, true) + (config.step ?? 1);
+          expected[field.name] = copy(latest[field.name]);
+        }
+        // Eligibility must still hold when core commits the update. Preserve
+        // stricter expectations for fields the user has already edited.
+        for (const {field} of config.filters || []) {
+          if (!Object.hasOwn(expected, field)) expected[field] = copy(latest[field]);
+        }
         for (const name of Object.keys(expected)) if (!sameData(latest[name], expected[name])) {
           const error = new Error('This entry has a newer edit. Your input is kept. Reload entry before saving again.'); error.code = 'STALE_KNOT'; throw error;
         }
         candidate = {...latest, ...values};
       } else {
         let id = 'input-preview'; while (records.some(record => record.id === id)) id += '-new';
-        candidate = {...fieldDefaults(nextSchema), ...values, id};
+        candidate = {...values, id};
       }
-      const checked = modeFor(config) === 'create' ? [...records, candidate] : records.map(record => record.id === activeId ? candidate : record);
+      const checked = mode === 'create' ? [...records, candidate] : records.map(record => record.id === activeId ? candidate : record);
       await assertRecords(checked, nextSchema, name => client.get(name));
       if (!current()) return;
       if (preview) {
+        if (compact && mode === 'update') {
+          simulated = {...simulated, ...values}; baseline = copy(candidate); touched.clear(); syncFields(candidate);
+        }
         status.textContent = 'Input is valid. Preview only; no draft was saved.';
-        onResult({mode: modeFor(config), preview: true, result: copy(candidate)});
-      } else if (modeFor(config) === 'create') {
+        onResult({mode, preview: true, result: copy(candidate)});
+      } else if (mode === 'create') {
         const record = await client.add(config.source, values);
         if (!current()) return;
         completed = true; fresh.hidden = false;
+        workbench.hidden = false;
         status.textContent = 'Draft saved in this browser. Publish from Workbench.';
         onResult({mode: 'create', preview: false, result: record});
       } else if (Object.keys(values).length) {
         const record = await client.update(config.source, activeId, values, {expected});
         if (!current()) return;
-        baseline = copy(record); touched.clear();
+        baseline = copy(record); touched.clear(); schema = nextSchema;
         // Another editor may have changed a field this form did not submit.
         // Match visible values to the returned record before resetting its baseline.
-        for (const [name, {field, node}] of controls) {
-          if (field.type === 'boolean') node.checked = record[name] === true;
-          else {
-            // Native selects clear their value if no option matches. An untouched
-            // reference may have changed to a newly created knot in another form.
-            if (['select', 'reference'].includes(field.type) && present(record[name]) && ![...node.querySelectorAll('option')].some(option => option.value === record[name])) {
-              const currentOption = make('option', `${record[name]} — current`); currentOption.value = record[name]; node.append(currentOption);
-            }
-            node.value = fieldInputText(field, record[name]);
-          }
-        }
+        syncFields(record); workbench.hidden = false;
+        reload.hidden = compact;
         status.textContent = 'Draft saved in this browser. Publish from Workbench.';
         onResult({mode: 'update', preview: false, result: record});
-      } else status.textContent = 'No changes to save.';
+      } else {
+        baseline = copy(candidate); touched.clear(); syncFields(candidate);
+        status.textContent = 'No changes to save.';
+      }
     } catch (error) {
       if (!current()) return;
       status.textContent = error.message;
-      if (error.code === 'STALE_KNOT' || error.code === 'DRAFT_CONFLICT') reload.hidden = modeFor(config) !== 'update';
+      if (compact || error.code === 'STALE_KNOT' || error.code === 'DRAFT_CONFLICT') reload.hidden = false;
     } finally { if (current()) setBusy(false); }
   }
   listen(form, 'submit', submitInput);
+  if (control === 'button') listen(submit, 'click', submitInput);
   listen(fresh, 'click', () => loadEntry(''));
   listen(refreshChoices, 'click', async () => {
     if (busy || completed) return;
@@ -274,18 +317,38 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
     if (dirty() && globalThis.confirm && !globalThis.confirm('Discard this form’s input and reload the latest entry?')) return;
     return loadEntry(activeId, {refresh: true});
   });
+  // A compact control is a live view of one field until the user starts editing.
+  // Keep the element itself so focus and unsaved text survive data notifications.
+  async function syncCompact() {
+    const ticket = ++syncTicket;
+    if (!current() || busy || dirty() || !activeId) return;
+    try {
+      const [nextSchema, records] = await Promise.all([client.schema(config.source), client.get(config.source)]);
+      if (!current() || ticket !== syncTicket || busy || dirty()) return;
+      validate(config, nextSchema);
+      const record = select(records, config).find(item => item.id === activeId);
+      if (!record) throw new Error('This entry is no longer available to this control. Reload or choose another entry.');
+      schema = nextSchema; baseline = copy(record); simulated = null;
+      syncFields(record); setBusy(false);
+    } catch (error) {
+      if (!current() || ticket !== syncTicket || busy || dirty()) return;
+      baseline = null; status.textContent = error.message; reload.hidden = false; setBusy(false);
+    }
+  }
   try {
     validate(config);
+    suppliedContext = normaliseInputContext(context);
+    fixedTarget = resolveInputTarget(config, suppliedContext);
     client = preview ? knott : typeof writer === 'function' ? await writer() : writer;
     if (!client?.get || !client?.schema || (!preview && (!client.add || !client.update))) throw new Error('This input form needs a draft writer. Use Knott’s embed loader or pass a writer explicitly.');
     storageReady = client.status?.().storageAvailable === true;
     schema = await client.schema(config.source); validate(config, schema);
     if (!current()) return cleanup;
     showChoicesAction();
-    if (modeFor(config) === 'update') {
+    if (mode === 'update') {
       const records = select(await client.get(config.source), config);
       if (!current()) return cleanup;
-      if (config.targetId) await loadEntry(config.targetId);
+      if (fixedTarget) await loadEntry(fixedTarget);
       else {
         const label = make('label', 'Entry'); const selector = make('select'); selector.id = `knott-input-${++sequence}`; selector.name = 'knott-entry'; label.htmlFor = selector.id;
         const display = config.display || schema.presentation?.primary || schema.fields?.[0]?.name || 'id';
@@ -301,6 +364,9 @@ export async function mountInputWeave(root, {knott, writer, config, preview, bas
         setBusy(false);
       }
     } else await loadEntry('');
+    if (compact && mode === 'update' && current()) unsubscribe = client.subscribe?.('*', event => {
+      if (event.string === config.source || event.string === '*') return syncCompact();
+    });
   } catch (error) { if (current()) { status.textContent = error.message; schema = null; reload.hidden = !client?.get; setBusy(false); } }
   return cleanup;
 }

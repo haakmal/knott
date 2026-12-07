@@ -7,7 +7,7 @@ Start with [Getting started](getting-started.md) to try the example locally or p
 | String | A collection | Games, Play history, Recipes |
 | Knot | One record in a String | Azul, one play session, one recipe |
 | Field | A typed value in a knot | Title, player count, date, notes |
-| Weave | A configured interaction with data | A picker, list, count or input form |
+| Weave | A configured interaction with data | A picker, list, count or input control |
 
 Choose a **String**, then use **Knots** for records or **Fields** for structure. **Presentation** controls their displayed fields. Switch between **Workbench** for editing and **Loom** for weaves in the header. Switching keeps unfinished forms in place.
 
@@ -16,7 +16,8 @@ Choose a **String**, then use **Knots** for records or **Fields** for structure.
 | Try Knott, fork it and publish a first change | [Getting started](getting-started.md) |
 | Edit records, fields and page settings | [Workbench](workbench.md) |
 | Create, preview and embed a weave | [Loom](loom.md) |
-| Make a picker, filter, counter or input form | [Weave recipes](weave-recipes.md) |
+| Make a picker, filter, counter or input control | [Weave recipes](weave-recipes.md) |
+| Add a Played button, number adjustment, text area or toggle | [Input recipes](weave-recipes.md#played-button) |
 | Add custom controls or navigation from data | [Weave patterns](weave-patterns.md) |
 | Connect GitHub, publish and resolve conflicts | [Publishing](publishing.md) |
 | Change HTML, CSS and record pages | [Themes](fabric.md) |

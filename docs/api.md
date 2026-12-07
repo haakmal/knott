@@ -100,7 +100,7 @@ import { randomPick } from './fabric/weaves/runtime.js';
 const choice = randomPick(pool); // null for an empty pool
 ```
 
-See [weaves](../fabric/weaves/README.md) for filtering, counting, validation and mounting. The [Loom](loom.md) creates Randomisers, Filtered lists, Counters and Input forms. Their YAML `type` values are `randomiser`, `filter`, `counter` and `form`. Optional **Selection and labels** controls edit `selectedIds` and `display`. Input forms add `mode`, `fields` and an optional `targetId`. [Weave recipes](weave-recipes.md) give complete configurations and custom page examples using these APIs.
+See [weaves](../fabric/weaves/README.md) for filtering, counting, validation and mounting. The [Loom](loom.md) creates Randomisers, Filtered lists, Counters and Input controls. Their YAML `type` values remain `randomiser`, `filter`, `counter` and `form`. For Input, `control` selects `form`, `button`, `number`, `textarea` or `toggle`; an omitted control retains the existing full form. Optional **Selection and labels** controls edit `selectedIds` and `display`. [Weave recipes](weave-recipes.md) give complete configurations and custom page examples using these APIs.
 
 ```js
 import { loadWeaves, generateEmbed } from './fabric/weaves/runtime.js';
@@ -108,7 +108,7 @@ const saved = await loadWeaves(knott); // honours the manifest's weaves path
 const html = generateEmbed(saved[0].id, { basePath: './' });
 ```
 
-`generateEmbed()` references a saved ID. Its external loader reads published configuration and keeps ordinary read-only results published-only. Input forms share a separate draft-aware client. Changing a saved weave's type in Loom retains that ID; Save and Publish updates the placed component without new HTML. `generateSnippet()` retains the earlier inline configuration format; changing a saved weave does not update an inline snapshot. Both mounting functions return a cleanup function.
+`generateEmbed()` references a saved ID. Its external loader reads published configuration and keeps ordinary read-only results published-only. Input controls share a separate draft-aware client. Changing a saved weave's type in Loom retains that ID; Save and Publish updates the placed component without new HTML. `generateSnippet()` retains the earlier inline configuration format; changing a saved weave does not update an inline snapshot. Both mounting functions return a cleanup function.
 
 For a manual input component, explicitly supply the writer, or set `preview: true` to validate without writing:
 
@@ -124,6 +124,58 @@ const dispose = await mountWeave(element, {
 // In a preview instead: { knott, config, preview: true }
 ```
 
-`writer` can also be a function returning a shared client, created only if an Input form needs it. Share one writer per page. The standard loader uses the same default project root and storage key as Workbench. A form saves local drafts, not Git commits or submissions to somebody else's browser. See the [input contract](../fabric/weaves/README.md#input-forms) for configuration and lifecycle details.
+`writer` can also be a function returning a shared client, created only if an Input needs it. Share one writer per page. The standard loader uses the same default project root and storage key as Workbench. Input saves local drafts, not Git commits or submissions to somebody else's browser. See the [input contract](../fabric/weaves/README.md#input-forms) for configuration and lifecycle details.
+
+### Page values for Input
+
+An update can use `targetId` for a fixed entry or `targetContext` to read the ID from a named page value. Omit both to offer an eligible-entry selector. Creation `values` can contain literals, `{context: 'name'}` or `{preset: 'today'}` for a date. Values use existing schema field names; the whole resulting record still passes validation.
+
+```js
+const playedConfig = {
+  id: 'played', type: 'form', control: 'button',
+  name: 'Record a play', source: 'plays', mode: 'create',
+  buttonLabel: 'Played',
+  values: { game_id: {context: 'gameId'}, date: {preset: 'today'} }
+};
+
+const dispose = await mountWeave(element, {
+  knott: published, writer: knott, config: playedConfig,
+  context: {gameId: 'azul'}
+});
+```
+
+The page supplies data, not a write callback. This creates a Play history record; it does not adjust a stored total. A numeric adjustment instead uses `control: 'button'`, `mode: 'update'`, one numeric field in `fields`, and a finite nonzero `step` such as `1` or `-1`.
+
+Named HTML embeds accept the same context:
+
+```html
+<section class="knott-weave" data-knott-weave="played"
+  data-knott-context='{"gameId":"azul"}'></section>
+```
+
+Keep the stylesheet and loader from the complete copied embed. `generateEmbed('played', {context: {gameId: 'azul'}})` generates that attribute safely. `mountWeaves(scope, {knott, writer, context})` also accepts shared scope values; explicit section values override matching scope keys. `generateSnippet()` accepts the same context option for older inline configurations.
+
+Context is a validated plain data object, with no expressions or executable values. Missing required names produce an error rather than guessing an entry from the URL. Values are fixed for that mount; dispose and remount the control when the surrounding page entry changes. Today is the browser's local calendar date. Loom's temporary Preview values are not saved or copied into embeds.
+
+### Input controls and related counts
+
+Standard embeds intentionally keep read-only output published-only. To update a count immediately when an Input saves a local draft, mount both components with the same draft-aware reader:
+
+```js
+const shared = createKnott();
+const disposeInput = await mountWeave(inputRoot, {
+  knott: shared, writer: shared, config: playedConfig,
+  context: {gameId: 'azul'}
+});
+const disposeCount = await mountWeave(countRoot, {
+  knott: shared,
+  config: {
+    type: 'counter', name: 'Recorded plays', source: 'plays',
+    filters: [{field: 'game_id', operator: 'eq', value: 'azul'}]
+  }
+});
+```
+
+Here `playedConfig` is the button configuration above; `inputRoot` and `countRoot` are separate elements. Retain the returned cleanup functions and call them before removing or remounting components. A page using this reader includes this browser's drafts; publication still determines what other browsers see.
 
 For `generateEmbed()`, `basePath` is relative to the HTML source file. It supplies an external `fabric/weaves/embed.js` script whose asset URL can be rebased during publishing. Use `../../../` when placing the embed in `fabric/themes/index/index.html`; the same markup then works in that theme preview and a generated collection page.

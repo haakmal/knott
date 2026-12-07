@@ -68,6 +68,7 @@
 
 /* Input weaves use the same border, type and colour tokens as read weaves. */
 .knott-weave-note { margin: 0; color: var(--muted, inherit); font-size: .8rem; line-height: 1.5; }
+.knott-weave-note[hidden], .knott-weave-status:empty { display: none; }
 .knott-weave-form, .knott-weave-fields { display: flex; flex-direction: column; gap: 1rem; min-width: 0; width: 100%; }
 .knott-weave-field, .knott-weave-target { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
 .knott-weave-target:empty { display: none; }
@@ -97,4 +98,14 @@
 .knott-weave-icon[data-icon="check"] { --weave-icon: url('../../knott/workbench/icons/check.svg'); }
 .knott-weave-icon[data-icon="plus"] { --weave-icon: url('../../knott/workbench/icons/plus.svg'); }
 .knott-weave-icon[data-icon="arrow-down"] { --weave-icon: url('../../knott/workbench/icons/arrow-down.svg'); }
+/* Compact controls keep the same theme hooks without a full form's spacing. */
+.knott-weave-input:not(.knott-weave-input-form) { gap: .75rem; }
+.knott-weave-input-button .knott-weave-fields:empty { display: none; }
+.knott-weave-adjustment { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem 1rem; }
+.knott-weave-value { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.knott-weave-input-number input { max-width: 12rem; }
+.knott-weave-input-toggle .knott-weave-checkboxes { grid-template-columns: 1fr; }
+.knott-weave-toggle { min-height: 36px; align-items: center; cursor: pointer; }
+.knott-weave-toggle input { margin-top: 0; }
+.knott-weave-input-toggle .knott-weave-actions:not(:has(> :not([hidden]))) { display: none; }
 @media (max-width: 360px) { .knott-weave-checkboxes { grid-template-columns: 1fr; } }

@@ -1,5 +1,71 @@
 # Updates
 
+## 04.2 → 04.2.1: Loom loading
+
+Version **0.6.0-rc.4** fixes an older cached Loom module hiding the Input Control selector. The reported page still said **Input form**, while a fresh request and private browsing showed the new **Input** option. Workbench loads Loom on demand, so its module and related Input assets now use explicit release query strings. The source files remain ordinary HTML, CSS and JavaScript.
+
+Apply the **update** TAR over **04.2 / 0.6.0-rc.3**, from the project root containing `package.json` and `knott.yaml`. Save open browser forms and review any uncommitted source edits before extracting:
+
+```bash
+git status --short
+tar -xf ~/Downloads/knott-04.2.1-loom-loading-update.tar
+git diff --stat
+npm run check
+```
+
+Your existing static server remains supported. If the project is served at `http://localhost/Knott/`, open Workbench at `http://localhost/Knott/knott/?v=04.2.1` once to request the updated HTML. Then choose **Loom → Type → Input**; **Control** offers Form, Button, Number, Text area and Toggle. The page query does not change the project URL used for drafts or repository settings. You can return to the usual Workbench URL afterward.
+
+If the normal window still has old resources, open Developer Tools, select **Network → Disable cache**, reload and open Loom while Developer Tools remains open. This avoids clearing site data, which holds drafts and saved connection details. Chrome documents this in its [Network reference](https://developer.chrome.com/docs/devtools/network/reference/#disable-cache).
+
+`npm run dev` is an optional local file server, not a requirement to use Knott. `npm run dev -- --dir dist` serves the last generated build. If your existing server deliberately serves `dist/`, rebuild that output with your actual website URL; updating source and running `npm run check` do not rebuild it. The check command uses a temporary fixture to preserve your site's data and output.
+
+After reviewing the patch:
+
+```bash
+git add -A
+git diff --cached --stat
+git commit -m "Refresh lazy-loaded Loom assets (04.2.1)"
+```
+
+Push when ready to deploy. If the 04.2 update is still uncommitted, both increments may be committed together after checking that the working tree contains only the intended changes. Pull remote CMS commits before pushing when needed; do not force-push over them.
+
+The patch changes asset references, tests, release labels and documentation. It retains the existing core client, storage keys, Input configurations, data, public themes and brand artwork. Existing public weave embeds remain supported; this patch versions Workbench's loading path. It does not impose cache headers on a custom server or rewrite hand-authored website embed tags. The full TAR is for a fresh folder. Roll back by reverting the patch commit; no content conversion is required.
+
+## 04.1 → 04.2: Input controls
+
+Version **0.6.0-rc.3** extends **Input** in Loom with **Form, Button, Number, Text area and Toggle**. Existing saved forms and embed IDs continue to work. A Button can add an entry or adjust a numeric field; other compact controls update one compatible field. All writes use the existing browser drafts and Workbench publishing flow.
+
+Apply the **update** TAR over **04.1 / 0.6.0-rc.2**. The full TAR is for a new, empty folder. Save open browser forms and retain or export pending drafts. Commit local source changes and pull any commits made through Workbench before extracting into the project root:
+
+```bash
+git status --short
+git pull --ff-only
+tar -xf ~/Downloads/knott-04.2-input-controls-update.tar
+git status --short
+git diff --stat
+npm run check
+npm run dev
+```
+
+Skip pull/push if no remote is configured. Use Node 24 or newer. Open `http://localhost:8000/knott/`, switch to **Loom**, create an **Input** and choose its **Control**. The preview checks or simulates interactions without saving records. A Button that adds an entry needs all required values from its **Values** section or schema defaults. A page binding can be tested in **Preview values**; these temporary values are not saved or copied into embed code.
+
+Named page values must be supplied by the embedding page, using `data-knott-context` or the JavaScript `context` option. See [Input controls](loom.md#input-forms) and [the recipes](weave-recipes.md). A live Input saves drafts in the same browser and project URL; review and publish them from Workbench. A published-only Counter still reflects published data until publication; the API guide shows how a custom theme can share a draft-aware client for immediate local updates.
+
+The update replaces system code, tests, documentation and release metadata. It includes the README based on the supplied revision: its introduction, wordmark and Ideology section are retained, with only the release label and two Input passages updated. Review any README edits made since that revision before committing. The archive does not replace `knott.yaml`, collection data or schemas, saved weave configurations, homepage, public themes, media or brand assets.
+
+After checking the changes, including new files:
+
+```bash
+git add -A
+git diff --cached --stat
+git commit -m "Add generic Input controls to Knott (04.2)"
+git push
+```
+
+Use `git add -A` only after confirming that the working tree contains the intended update. Reload Workbench and embedded pages after deployment. To check the actual site's data and templates from disk, run `npm run publish:site -- --base-url http://localhost:8000/`; `npm run check` deliberately uses test-owned content.
+
+Rollback: revert the update commit and push. Existing full-form configurations and ordinary content records need no conversion. Before reverting, remove or revert any newly saved compact-control configurations and embeds; older code does not understand their control, value or context settings. Content commits remain independent of the code update.
+
 ## 04 → 04.1: Isolated publishing fixtures
 
 Version **0.6.0-rc.2** fixes the `saved embeds ... asset paths` test failure where a customised page gives `4 !== 2`. The old fixture read the site's HTML, so an existing embed was counted alongside the test's own embed. The corrected tests use their own pages and exercise both one and two saved embeds.

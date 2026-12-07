@@ -88,7 +88,9 @@ Save or commit existing local edits before pulling. If local and remote commits 
 
 Switch to **Loom**, choose **New weave**, then a Type and String. Try the preview, save the configuration and copy the embed. Paste it into your source HTML outside the generated content region, commit that HTML edit, and publish the weave configuration.
 
-The [Loom guide](loom.md#place-it-in-html) shows exact placement and paths. Copying an embed does not edit an HTML file. An Input form saves drafts for its current browser; it does not collect visitors' submissions into your repository.
+The [Loom guide](loom.md#place-it-in-html) shows exact placement and paths. Copying an embed does not edit an HTML file. For a write interaction, choose **Input** and a Control: Form, Button, Number, Text area or Toggle. Try [Record a play](weave-recipes.md#record-a-play) for a form, or [Played button](weave-recipes.md#played-button) for a button supplied with a game's ID. Preview checks the action without saving data.
+
+On the website, Input saves drafts for its current browser and project URL. Open Workbench at that same URL to review and publish them. It does not collect visitors' submissions into your repository. Standard Counter and list embeds show published data; they include a new draft after publication and reload.
 
 ## Make it yours
 

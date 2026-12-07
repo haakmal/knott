@@ -2,7 +2,7 @@
 
 A small Git-based CMS for data-driven websites.
 
-**Release candidate 04.1 · 0.6.0-rc.2**
+**Release candidate 04.2.1 · 0.6.0-rc.4**
 
 ---
 
@@ -35,10 +35,10 @@ For a hosted copy, follow [Getting started](docs/getting-started.md) to fork the
 
 1. In **Workbench**, choose a **String** (collection). Edit its **Knots** (records), **Fields** or **Presentation**.
 2. **Save** a browser draft. **Publish** reviews selected YAML changes, commits them to GitHub and starts the static-site build.
-3. In **Loom**, choose a Randomiser, Filtered list, Counter or Input form. Configure it, try the preview and save it.
+3. In **Loom**, choose a Randomiser, Filtered list, Counter or Input. Configure it, try the preview and save it.
 4. Place its copied embed in your source HTML once. Later changes to that saved weave use the same Save and Publish workflow.
 
-Input forms add or update records in the current browser's drafts. They do not send visitors' submissions to the site owner. The preview checks input without saving it. See [Input forms](docs/loom.md#input-forms).
+Input can be a form, button, number entry, text area or toggle. These controls add records, edit fields or adjust numbers in the current browser's drafts. They do not send visitors' submissions to the site owner. The preview checks input without saving it. See [Input controls](docs/loom.md#input-forms).
 
 ## Project structure
 

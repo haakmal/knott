@@ -1,6 +1,6 @@
 # Weaves with inputs and navigation
 
-Loom configures Randomisers, Filtered lists, Counters and Input forms. Use an [Input form](loom.md#input-forms) for adding or updating browser drafts without writing JavaScript. This guide covers custom controls and a navigation component using ordinary HTML and the same data API.
+Loom configures Randomisers, Filtered lists, Counters and Input controls. Use [Input](loom.md#input-forms) to add or update browser drafts through a form, button, number entry, text area or toggle without writing JavaScript. This guide covers custom interactions and a navigation component using ordinary HTML and the same data API.
 
 ## What is already possible
 
@@ -12,12 +12,14 @@ Loom configures Randomisers, Filtered lists, Counters and Input forms. Use an [I
 | Favour fewer recorded plays | Use the [less-played recipe](weave-recipes.md#favour-less-played-games), which passes a weight function to `randomPick`. |
 | Favour games not played recently | The earlier board-game example weights candidates by time since their last recorded play. |
 | Player-count/category inputs | The board-game example already has these controls. The [player-count recipe](weave-recipes.md#choose-the-player-count) shows a smaller published-only component. |
-| Record a play | Create an **Input form → Add knot** on Play history, or use the earlier board-game example. Both stage a local draft. Publish it from Workbench. |
+| Record a play | Create an **Input → Form → Add knot** on Play history, or use a [Played button](weave-recipes.md#played-button) with the game's ID supplied by the page. Both stage a local draft. Publish it from Workbench. |
+| Adjust or enter a number | Use an Input Button with **Adjust number** and Step `1` or `-1`, or a Number control for explicit entry. See [number recipes](weave-recipes.md#number-adjustment-buttons). |
+| Edit notes or a true/false field | Use a Text area or Toggle with a fixed entry, chooser or page value. See [compact controls](weave-recipes.md#compact-notes-and-availability). |
 | Navbar | Store link records in a String and render their explicit URLs with a small module, as below. |
 
 Open `/fabric/examples/boardgames/` to inspect the earlier application. It retains its earlier visual design. The current CMS can supply the same data and operations to a different theme.
 
-Two input behaviours matter: a filter changes what the page shows; a write action stages data. Randomisers, Filtered lists and Counters read published files. Input forms and the custom editing example below stage drafts for their current browser. Arbitrary public submissions to a shared repository are not provided by this setup.
+Two input behaviours matter: a filter changes what the page shows; a write action stages data. Standard Randomiser, Filtered list and Counter embeds read published files. Input controls and the custom editing example below stage drafts for their current browser. A custom page can use [one draft-aware client](api.md#input-controls-and-related-counts) for an Input and related counts when immediate local feedback is needed. Arbitrary public submissions to a shared repository are not provided by this setup.
 
 ## A navbar from a String
 

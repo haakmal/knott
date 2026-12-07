@@ -78,7 +78,7 @@ await test('Loom is a compact labelled editor and uses the runtime component for
   assert.equal(view.byId('loom-save').disabled, true);
   assert.equal(view.controller.isDirty(), false);
   assert.equal(view.input('type').value, 'randomiser');
-  assert.deepEqual(view.input('type').children.map(node => [node.value, node.textContent]), [['randomiser', 'Randomiser'], ['filter', 'Filtered list'], ['counter', 'Counter'], ['form', 'Input form']]);
+  assert.deepEqual(view.input('type').children.map(node => [node.value, node.textContent]), [['randomiser', 'Randomiser'], ['filter', 'Filtered list'], ['counter', 'Counter'], ['form', 'Input']]);
   assert.ok([...view.host.querySelectorAll('label')].some(node => node.textContent === 'Type' && node.htmlFor === view.input('type').id));
   assert.ok(view.host.querySelector('.knott-weave-action'));
   assert.equal(view.byId('loom-code-toggle').textContent, 'View code');
@@ -731,5 +731,167 @@ await test('create Input forms retain inactive invalid conditions and labels wit
   await view.edit('display', '', 'change');
   assert.match(view.byId('loom-preview').textContent, /Enter a value for min_players/);
   assert.equal(view.input('rule-0-value').value, '');
+  view.controller.destroy();
+});
+
+async function addInputValue(view, name) {
+  if (hidden(view.input('valueField'))) await view.click('Values');
+  await view.edit('valueField', name, 'change');
+  await view.click('Add value');
+}
+
+await test('compact Input controls choose one compatible field and preserve the existing weave identity', async () => {
+  const view = await setup();
+  await view.click('New weave'); await view.edit('name', 'Edit one value'); await view.edit('type', 'form', 'change');
+  assert.deepEqual(view.input('control').children.map(node => [node.value, node.textContent]), [['form', 'Form'], ['button', 'Button'], ['number', 'Number'], ['textarea', 'Text area'], ['toggle', 'Toggle']]);
+  assert.equal(view.byId('loom-input-values-panel').hidden, true);
+  const name = view.input('name'), control = view.input('control');
+  for (const [kind, choices, selected] of [
+    ['number', ['min_players', 'max_players'], 'max_players'],
+    ['textarea', ['title', 'notes'], 'notes'],
+    ['toggle', ['available'], 'available']
+  ]) {
+    await view.edit('control', kind, 'change');
+    assert.equal(view.input('mode').value, 'update'); assert.equal(hidden(view.input('mode')), true);
+    assert.equal(hidden(view.host.querySelector('.loom-input-fields')), true);
+    assert.equal(view.input('targetId').children[0].textContent, 'Choose on website');
+    assert.deepEqual(view.input('inputField').children.map(node => node.value).filter(Boolean), choices);
+    await view.edit('inputField', selected, 'change'); await view.edit('targetId', 'azul', 'change');
+    await view.click('Save');
+    const saved = (await view.saved()).at(-1);
+    assert.equal(saved.id, 'edit-one-value'); assert.equal(saved.type, 'form'); assert.equal(saved.control, kind);
+    assert.equal(saved.mode, 'update'); assert.deepEqual(saved.fields, [selected]); assert.equal(saved.targetId, 'azul');
+    assert.equal(saved.buttonLabel, undefined);
+    assert.equal(view.input('name'), name); assert.equal(view.input('control'), control);
+    assert.equal(view.controller.isDirty(), false); assert.equal(view.byId('loom-copy').disabled, false);
+  }
+  view.controller.destroy();
+  view.controller = await mountLoom({host: view.host, knott: view.knott});
+  await view.edit('weave', 'edit-one-value', 'change');
+  assert.equal(view.input('control').value, 'toggle'); assert.equal(view.input('inputField').value, 'available');
+  assert.equal(view.input('targetId').value, 'azul'); assert.equal(view.controller.isDirty(), false);
+  view.controller.destroy();
+});
+
+await test('button adjustment keeps unfinished step text and rejects zero without losing its settings', async () => {
+  const view = await setup({items: [{id: 'adjust', name: 'Adjust players', type: 'form', source: 'games', control: 'button', mode: 'update', fields: ['min_players'], targetId: 'azul'}]});
+  assert.deepEqual(view.input('mode').children.map(node => [node.value, node.textContent]), [['create', 'Add entry'], ['update', 'Adjust number']]);
+  assert.equal(hidden(view.input('step')), false); assert.equal(view.input('step').value, 1);
+  const step = view.input('step'); step.focus();
+  await view.edit('step', '-1.0');
+  assert.equal(view.input('step'), step); assert.equal(step.value, '-1.0'); assert.equal(document.activeElement, step);
+  await view.edit('inputButtonLabel', 'One fewer');
+  await view.edit('type', 'counter', 'change'); await view.edit('type', 'form', 'change');
+  assert.equal(view.input('step'), step); assert.equal(step.value, '-1.0');
+  await view.edit('step', '0'); assert.equal(view.byId('loom-save').disabled, true);
+  assert.match(view.byId('loom-preview').textContent, /other than zero/);
+  await view.edit('step', '-1.0'); await view.click('Save');
+  const saved = (await view.saved())[0]; assert.equal(saved.step, -1); assert.equal(saved.buttonLabel, 'One fewer');
+  assert.deepEqual(saved.fields, ['min_players']); assert.equal(saved.targetId, 'azul');
+  assert.equal(view.input('step').value, '-1.0');
+  view.controller.destroy();
+});
+
+await test('page targets save and copy without preview values, which stay temporary through refresh', async () => {
+  const view = await setup({items: [{id: 'edit-note', name: 'Edit note', type: 'form', source: 'games', control: 'textarea', fields: ['notes'], targetId: 'azul'}]});
+  const switcher = view.input('targetFromPage'); switcher.checked = true; await switcher.fire('change'); await settle();
+  assert.equal(hidden(view.input('targetId')), true); assert.equal(hidden(view.input('targetContext')), false);
+  await view.edit('targetContext', 'entryId');
+  assert.ok(view.input('preview-entryId')); assert.equal(view.byId('loom-save').disabled, false);
+  assert.match(view.byId('loom-preview').textContent, /page value.*entryId/i);
+  await view.click('Save'); await view.click('Copy embed');
+  let saved = (await view.saved())[0]; assert.equal(saved.targetId, undefined); assert.equal(saved.targetContext, 'entryId');
+  assert.ok(!copied.at(-1).includes('data-knott-context')); assert.ok(!copied.at(-1).includes('azul'));
+  const previewValue = view.input('preview-entryId'); previewValue.focus();
+  await view.edit('preview-entryId', 'azul');
+  assert.equal(view.controller.isDirty(), false); assert.equal(view.byId('loom-copy').disabled, false);
+  const before = view.knott.changes();
+  await view.controller.refresh();
+  assert.equal(view.input('preview-entryId'), previewValue); assert.equal(previewValue.value, 'azul');
+  assert.equal(document.activeElement, previewValue); assert.deepEqual(view.knott.changes(), before);
+  saved = (await view.saved())[0]; assert.equal(saved.context, undefined); assert.equal(saved.previewContext, undefined);
+  await view.click('Copy embed'); assert.ok(!copied.at(-1).includes('azul'));
+  await view.edit('weave', 'edit-note', 'change');
+  assert.equal(view.input('preview-entryId').value, ''); assert.match(view.byId('loom-preview').textContent, /page value.*entryId/i);
+  view.controller.destroy();
+});
+
+await test('Add entry buttons use fixed, Today and page values without saving preview context or content', async () => {
+  const view = await setup({items: [{id: 'log-play', name: 'Log play', type: 'form', source: 'plays', fields: ['players']}]});
+  await view.edit('control', 'button', 'change');
+  assert.equal(view.input('mode').value, 'create'); assert.equal(view.byId('loom-input-values-panel').hidden, false);
+  assert.equal(hidden(view.input('inputField')), true); assert.equal(view.byId('loom-save').disabled, true);
+  assert.equal([...view.host.querySelectorAll('.loom-input-value')].filter(node => !hidden(node)).length, 0);
+  await addInputValue(view, 'game_id');
+  await view.edit('value-source-game_id', 'context', 'change'); await view.edit('value-context-game_id', 'gameId');
+  await addInputValue(view, 'date'); await view.edit('value-source-date', 'today', 'change');
+  await addInputValue(view, 'players'); await view.edit('value-fixed-players', '2.5');
+  await view.edit('inputButtonLabel', 'Log a play');
+  assert.equal(view.byId('loom-save').disabled, false);
+  assert.match(view.byId('loom-preview').textContent, /page value.*gameId/i);
+  await view.click('Save');
+  const saved = (await view.saved())[0];
+  assert.equal(saved.type, 'form'); assert.equal(saved.control, 'button'); assert.equal(saved.mode, 'create');
+  assert.deepEqual(saved.fields, ['players']); assert.equal(saved.buttonLabel, 'Log a play');
+  assert.deepEqual(saved.values, {game_id: {context: 'gameId'}, date: {preset: 'today'}, players: 2.5});
+  assert.equal(view.input('value-fixed-players').value, '2.5');
+  assert.deepEqual([...view.host.querySelectorAll('.loom-input-value')].filter(node => !hidden(node)).length, 3);
+  assert.equal(view.input('preview-gameId').tagName, 'SELECT');
+  const beforeRecords = await view.knott.get('plays'), beforeChanges = view.knott.changes();
+  await view.edit('preview-gameId', 'azul', 'change');
+  assert.equal(view.controller.isDirty(), false);
+  await view.click('Log a play');
+  assert.deepEqual(await view.knott.get('plays'), beforeRecords); assert.deepEqual(view.knott.changes(), beforeChanges);
+  await view.click('Copy embed'); assert.ok(!copied.at(-1).includes('azul')); assert.ok(!copied.at(-1).includes('data-knott-context'));
+  assert.deepEqual((await view.saved())[0], saved);
+  view.controller.destroy();
+});
+
+await test('supplied form values release required checkboxes and removing an override restores the required field', async () => {
+  const view = await setup({items: [{id: 'add-game', name: 'Add game', type: 'form', source: 'games', fields: ['title', 'notes']}]});
+  assert.equal(inputFieldChoice(view, 'title').disabled, true);
+  await addInputValue(view, 'title'); await view.edit('value-fixed-title', 'A new game');
+  assert.equal(inputFieldChoice(view, 'title').disabled, false);
+  await chooseInputField(view, 'title', false); await view.click('Save');
+  let saved = (await view.saved())[0]; assert.deepEqual(saved.fields, ['notes']); assert.deepEqual(saved.values, {title: 'A new game'});
+  await view.edit('value-source-title', 'context', 'change'); await view.edit('value-context-title', 'gameTitle');
+  assert.equal(view.byId('loom-save').disabled, false); assert.equal(inputFieldChoice(view, 'title').checked, false);
+  await view.click('Save'); assert.deepEqual((await view.saved())[0].values, {title: {context: 'gameTitle'}});
+  await view.edit('value-source-title', 'default', 'change');
+  assert.equal(inputFieldChoice(view, 'title').checked, true); assert.equal(inputFieldChoice(view, 'title').disabled, true);
+  assert.equal(hidden(view.input('value-source-title')), true); assert.equal(document.activeElement, view.input('valueField'));
+  await view.click('Save'); saved = (await view.saved())[0];
+  assert.deepEqual(saved.fields, ['notes', 'title']); assert.equal(saved.values, undefined);
+  view.controller.destroy();
+});
+
+await test('fixed Values preserve list, Boolean and numeric types without rewriting active input text', async () => {
+  const view = await setup({items: [{id: 'add-game', name: 'Add game', type: 'form', source: 'games', fields: ['title']}]});
+  await addInputValue(view, 'categories'); await view.edit('value-fixed-categories', 'Tiles\n Abstract \n');
+  await addInputValue(view, 'available'); await view.edit('value-fixed-available', 'false', 'change');
+  await addInputValue(view, 'min_players'); await view.edit('value-fixed-min_players', '2.50');
+  const number = view.input('value-fixed-min_players'); number.focus();
+  await view.edit('name', 'Add a new game');
+  assert.equal(view.input('value-fixed-min_players'), number); assert.equal(number.value, '2.50');
+  await view.click('Save');
+  assert.deepEqual((await view.saved())[0].values, {categories: ['Tiles', 'Abstract'], available: false, min_players: 2.5});
+  assert.equal(view.input('value-fixed-min_players'), number); assert.equal(number.value, '2.50');
+  assert.equal(view.input('value-fixed-categories').value, 'Tiles\n Abstract \n');
+  view.controller.destroy();
+});
+
+await test('changing the Input String confirms and clears page bindings and presets while choosing a compatible field', async () => {
+  const view = await setup({items: [{id: 'edit-value', name: 'Edit value', type: 'form', source: 'games', control: 'number', fields: ['min_players'], targetContext: 'entryId', values: {title: 'Retained create default'}}]});
+  await view.edit('preview-entryId', 'azul');
+  confirmation = false; await view.edit('source', 'plays', 'change');
+  assert.equal(view.input('source').value, 'games'); assert.equal(view.input('targetContext').value, 'entryId');
+  assert.equal(view.input('preview-entryId').value, 'azul');
+  confirmation = true; await view.edit('source', 'plays', 'change');
+  assert.equal(view.input('source').value, 'plays'); assert.equal(view.input('inputField').value, 'players');
+  assert.equal(view.input('targetFromPage').checked, false); assert.equal(hidden(view.host.querySelector('.loom-preview-values')), true);
+  await view.click('Save');
+  const saved = (await view.saved())[0];
+  assert.equal(saved.id, 'edit-value'); assert.deepEqual(saved.fields, ['players']); assert.equal(saved.targetContext, undefined);
+  assert.equal(saved.values, undefined); assert.equal(saved.targetId, undefined);
   view.controller.destroy();
 });

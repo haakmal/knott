@@ -50,6 +50,8 @@ Keep application-specific rules in the site layer. A board-game picker can combi
 
 Run `npm run check` before submitting. For UI changes, also inspect the actual browser layout, keyboard focus, narrow screens and both colour modes. DOM tests cannot establish those visual results. GitHub integration tests use simulated responses; describe any live test separately and never include its token or personal drafts.
 
+Workbench's release query must stay consistent across its entry script, lazy Loom import, Input runtime/helper imports and Loom/weave stylesheet links. Updating only the parent URL does not change its relative child import URLs. The asset-loading tests check the complete path against old cached unversioned responses. Keep `knott/core/knott.js` canonical so Workbench and Loom share one data client; retain its storage keys when updating the loading path.
+
 ## Working from a fork
 
 `origin` should be your fork. To keep an upstream reference, add it once:

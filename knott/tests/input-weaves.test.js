@@ -53,7 +53,7 @@ test('input configurations validate selected fields, actions and omitted require
   assert.equal(validateWeave({type:'form',source:'games',fields:['title']},schema).type,'form');
   assert.throws(()=>validateWeave({type:'form',source:'games',fields:['available']},schema),/Include title/);
   assert.throws(()=>validateWeave({type:'form',source:'games',fields:[]},schema),/at least one/);
-  assert.throws(()=>validateWeave({type:'form',source:'games',fields:['title','title']},schema),/duplicates/);
+  assert.throws(()=>validateWeave({type:'form',source:'games',fields:['title','title']},schema),/duplicates|only once/);
   assert.throws(()=>validateWeave({type:'form',source:'games',fields:['missing']},schema),/Input field not found/);
   assert.throws(()=>validateWeave({type:'form',source:'games',mode:'delete'},schema),/create or update/);
   assert.throws(()=>validateWeave({type:'form',source:'games',targetId:''},schema),/valid knot ID/);
@@ -205,4 +205,220 @@ test('a changed saved form configuration replaces the old form while the same co
   await store.stageFile('fabric/weaves/saved.yaml',stringify([config]));const node=root();node.dataset.knottWeave=config.id;const dispose=await mountWeaves(node,{knott:store,writer:store});
   const original=control(node,'notes');await store.stageFile('fabric/weaves/saved.yaml',stringify([{...config,fields:['available']}]))
   await until(()=>control(node,'available'));assert.equal(control(node,'notes'),undefined);assert.equal(original.events.get('input').size,0);dispose();
+});
+
+async function countingProject({defaultValue, count = 0, maximum = 5} = {}) {
+  const project = await inputProject(), schema = parse(project.files.get('data/schemas/games.yaml'));
+  schema.fields.push({name:'count',label:'Count',type:'number',integer:true,min:0,max:maximum,...(defaultValue === undefined ? {} : {default:defaultValue})});
+  project.files.set('data/schemas/games.yaml', stringify(schema));
+  const records = parse(project.files.get('data/strings/games.yaml'));
+  if (count !== undefined) records.find(record=>record.id==='azul').count = count;
+  project.files.set('data/strings/games.yaml', stringify(records));
+  return {...project,store:project.create()};
+}
+const adjustConfig = {type:'form',control:'button',mode:'update',source:'games',targetId:'azul',fields:['count']};
+const value = node => node.querySelector('.knott-weave-value').textContent;
+const click = node => node.querySelector('.knott-weave-action').fire('click');
+
+test('Button create resolves supplied values into one draft and requires New entry to repeat',async()=>{
+  const {store}=await inputProject(),node=root(),context={gameId:'azul'},before=(await store.get('plays')).length;
+  const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const config={...createConfig,control:'button',fields:['removed'],buttonLabel:'Log a play',values:{game_id:{context:'gameId'},date:{preset:'today'},players:2}};
+  const dispose=await mountWeave(node,{knott:store,writer:store,config,context});
+  context.gameId='wingspan'; // Mounted page values are a snapshot.
+  assert.equal([...node.querySelectorAll('input')].length,0);
+  assert.equal(button(node,'Log a play').disabled,false);
+  await Promise.all([click(node),click(node)]);
+  const records=await store.get('plays'),saved=records.at(-1);
+  assert.equal(records.length,before+1);assert.equal(saved.game_id,'azul');assert.equal(saved.date,today);assert.equal(saved.players,2);
+  assert.equal(button(node,'Log a play').disabled,true);assert.equal(node.querySelector('.knott-weave-workbench').hidden,false);
+  await click(node);assert.equal((await store.get('plays')).length,before+1);
+  await button(node,'New entry').fire('click');await click(node);assert.equal((await store.get('plays')).length,before+2);
+  dispose();
+});
+
+test('full forms preserve hidden creation values, allow supplied values to be edited, and ignore old button labels',async()=>{
+  const {store}=await inputProject(),node=root();
+  await mountWeave(node,{knott:store,writer:store,context:{gameId:'azul'},config:{...createConfig,fields:['players'],buttonLabel:'Randomise',values:{game_id:{context:'gameId'},date:'2026-12-07',players:2}}});
+  assert.ok(button(node,'Save draft'));assert.equal(button(node,'Randomise'),undefined);
+  assert.equal(control(node,'players').value,'2');assert.equal(control(node,'game_id'),undefined);
+  await enter(node,'players','3');await submit(node);
+  const saved=(await store.get('plays')).at(-1);
+  assert.equal(saved.game_id,'azul');assert.equal(saved.date,'2026-12-07');assert.equal(saved.players,3);
+  const edit=root();
+  await mountWeave(edit,{knott:store,writer:store,context:{entry:'azul'},config:{type:'form',source:'games',mode:'update',targetContext:'entry',fields:['notes']}});
+  assert.equal(control(edit,'knott-entry'),undefined);await enter(edit,'notes','Page-bound full form');await submit(edit);
+  assert.equal((await store.get('games','azul')).notes,'Page-bound full form');
+});
+
+test('Number and Text area controls save typed values, preserve metadata, and reject invalid input',async()=>{
+  const {store}=await countingProject(),number=root(),text=root();
+  await store.update('games','azul',{entryOnly:true,custom:{keep:true}});
+  await mountWeave(number,{knott:store,writer:store,context:{entry:'azul'},config:{...adjustConfig,targetId:undefined,targetContext:'entry',control:'number',buttonLabel:'Set count'}});
+  assert.equal(control(number,'count').type,'number');assert.equal(control(number,'count').min,0);assert.equal(control(number,'count').max,5);
+  await enter(number,'count','2.5');await submit(number);assert.match(message(number),/whole number|integer/);assert.equal(control(number,'count').value,'2.5');
+  await enter(number,'count','6');await submit(number);assert.match(message(number),/at most 5/);
+  await enter(number,'count','3');await submit(number);assert.match(message(number),/Draft saved/);assert.equal((await store.get('games','azul')).count,3);
+  await mountWeave(text,{knott:store,writer:store,config:{type:'form',control:'textarea',source:'games',targetId:'azul',fields:['title']}});
+  assert.equal(control(text,'title').tagName,'TEXTAREA');
+  await enter(text,'title','Azul: new title');await submit(text);
+  const record=await store.get('games','azul');assert.equal(record.title,'Azul: new title');assert.equal(record.entryOnly,true);assert.deepEqual(record.custom,{keep:true});assert.equal(record.count,3);
+});
+
+test('Toggle saves on change and clean controls follow another control using the same writer',async()=>{
+  const {store}=await inputProject(),a=root(),b=root(),config={type:'form',control:'toggle',source:'games',targetId:'azul',fields:['available']};
+  const disposeA=await mountWeave(a,{knott:store,writer:store,config}),disposeB=await mountWeave(b,{knott:store,writer:store,config});
+  const first=control(a,'available'),second=control(b,'available');assert.equal(first.attributes.role,'switch');assert.equal(first.checked,true);
+  first.checked=false;await first.fire('change');assert.equal((await store.get('games','azul')).available,false);
+  await until(()=>second.checked===false);assert.equal(control(b,'available'),second);
+  second.checked=true;await second.fire('change');await until(()=>first.checked===true);assert.equal((await store.get('games','azul')).available,true);
+  disposeA();disposeB();assert.equal(first.events.get('change').size,0);assert.equal(second.events.get('input').size,0);
+});
+
+test('adjustment buttons read the latest draft, guard expected values, and obey positive and negative bounds',async()=>{
+  const {store}=await countingProject(),node=root(),expected=[];
+  const writer={...store,subscribe(){return()=>{};},update(...args){expected.push(args[3]);return store.update(...args);}};
+  await mountWeave(node,{knott:store,writer,config:adjustConfig});assert.equal(value(node),'0');
+  await store.update('games','azul',{count:3});assert.equal(value(node),'0');
+  await click(node);assert.equal((await store.get('games','azul')).count,4);assert.equal(value(node),'4');assert.deepEqual(expected[0],{expected:{count:3}});
+  await click(node);assert.equal(value(node),'5');await click(node);assert.match(message(node),/at most 5/);assert.equal((await store.get('games','azul')).count,5);
+  const decrement=root();await mountWeave(decrement,{knott:store,writer:store,config:{...adjustConfig,step:-2,buttonLabel:'Remove two'}});
+  await click(decrement);assert.equal(value(decrement),'3');await click(decrement);assert.equal(value(decrement),'1');await click(decrement);
+  assert.match(message(decrement),/at least 0/);assert.equal((await store.get('games','azul')).count,1);
+});
+
+test('adjustment defaults are explicit and a missing number is never silently treated as zero',async()=>{
+  const project=await countingProject({defaultValue:2}),records=parse(project.files.get('data/strings/games.yaml'));
+  delete records.find(record=>record.id==='azul').count;project.files.set('data/strings/games.yaml',stringify(records));
+  const store=project.create(),node=root();await mountWeave(node,{knott:store,writer:store,config:adjustConfig});
+  assert.equal(value(node),'2');await click(node);assert.equal((await store.get('games','azul')).count,3);
+  const noDefault=await countingProject(),empty=parse(noDefault.files.get('data/strings/games.yaml'));
+  delete empty.find(record=>record.id==='azul').count;noDefault.files.set('data/strings/games.yaml',stringify(empty));
+  const missingStore=noDefault.create(),missing=root();await mountWeave(missing,{knott:missingStore,writer:missingStore,config:adjustConfig});
+  assert.equal(value(missing),'—');await click(missing);assert.match(message(missing),/enter a number or define a numeric default/);assert.equal(missingStore.status().dirtyCount,0);
+});
+
+test('rapid adjustments serialize and clean number controls refresh without replacing their field',async()=>{
+  const {store}=await countingProject(),adjust=root(),edit=root();let release,calls=0;
+  const pending=new Promise(resolve=>{release=resolve;});
+  const writer={...store,async update(...args){calls++;await pending;return store.update(...args);}};
+  await mountWeave(adjust,{knott:store,writer,config:adjustConfig});
+  await mountWeave(edit,{knott:store,writer:store,config:{...adjustConfig,control:'number'}});const input=control(edit,'count');
+  const first=click(adjust);await until(()=>calls===1);await click(adjust);assert.equal(calls,1);release();await first;
+  await until(()=>input.value==='1');assert.equal(control(edit,'count'),input);assert.equal((await store.get('games','azul')).count,1);
+});
+
+test('an adjustment detects a write that lands between its read and its guarded update',async()=>{
+  const {store}=await countingProject(),node=root();let release,started=false;
+  const pending=new Promise(resolve=>{release=resolve;});
+  const writer={...store,async update(...args){started=true;await pending;return store.update(...args);}};
+  await mountWeave(node,{knott:store,writer,config:adjustConfig});
+  const save=click(node);await until(()=>started);await store.update('games','azul',{count:2});release();await save;
+  assert.match(message(node),/changed after the form opened/);assert.equal((await store.get('games','azul')).count,2);assert.equal(button(node,'Reload entry').hidden,false);
+  await click(node);assert.equal((await store.get('games','azul')).count,3);assert.equal(value(node),'3');
+});
+
+test('a conditional update cannot save after another writer changes eligibility during the write',async()=>{
+  const {store}=await countingProject(),node=root();let release,started=false;
+  const pending=new Promise(resolve=>{release=resolve;});
+  const writer={...store,async update(...args){started=true;await pending;return store.update(...args);}};
+  await mountWeave(node,{knott:store,writer,config:{...adjustConfig,filters:[{field:'available',operator:'eq',value:true}]}});
+  const save=click(node);await until(()=>started);await store.update('games','azul',{available:false});release();await save;
+  assert.match(message(node),/changed after the form opened/);assert.equal(button(node,'Reload entry').hidden,false);
+  const record=await store.get('games','azul');assert.equal(record.available,false);assert.equal(record.count,0);
+});
+
+test('clean compact controls observe draft resets and stop editing an ineligible entry',async()=>{
+  const {store}=await countingProject(),node=root();
+  await mountWeave(node,{knott:store,writer:store,config:{...adjustConfig,control:'number',filters:[{field:'available',operator:'eq',value:true}]}});
+  const input=control(node,'count');await store.update('games','azul',{count:2});await until(()=>input.value==='2');
+  await store.resetDrafts();await until(()=>input.value==='0');
+  await store.update('games','azul',{available:false});await until(()=>input.disabled);
+  assert.match(message(node),/no longer available/);assert.equal(button(node,'Save draft').disabled,true);
+  await submit(node);assert.equal((await store.get('games','azul')).count,0);
+});
+
+test('compact preview simulates adjustment and toggle values but never resolves a writer or stages data',async()=>{
+  const {store}=await countingProject(),results=[],node=root(),toggle=root();let writes=0;
+  const reader={...store,add(){writes++;throw new Error('Unexpected add');},update(){writes++;throw new Error('Unexpected update');},remove(){writes++;throw new Error('Unexpected remove');},stageFile(){writes++;throw new Error('Unexpected stage');}};
+  const writer=()=>{throw new Error('Preview must not resolve a writer');};
+  await mountWeave(node,{knott:reader,writer,preview:true,config:{...adjustConfig,filters:[{field:'count',operator:'gte',value:0}]},onResult:result=>results.push(result)});
+  await click(node);await click(node);assert.equal(value(node),'2');assert.equal(results.at(-1).result.count,2);assert.equal(results.at(-1).preview,true);
+  await mountWeave(toggle,{knott:reader,writer,preview:true,config:{type:'form',control:'toggle',source:'games',targetId:'azul',fields:['available']}});
+  const input=control(toggle,'available');input.checked=false;await input.fire('change');assert.match(message(toggle),/Preview only/);input.checked=true;await input.fire('change');assert.match(message(toggle),/Input is valid/);
+  assert.equal((await store.get('games','azul')).count,0);assert.equal((await store.get('games','azul')).available,true);assert.equal(writes,0);assert.equal(store.status().dirtyCount,0);
+  const create=root();await mountWeave(create,{knott:reader,writer,preview:true,context:{game:'azul'},config:{...createConfig,control:'button',values:{game_id:{context:'game'},date:{preset:'today'}}}});
+  await click(create);assert.match(message(create),/Input is valid/);assert.equal(writes,0);assert.equal(store.status().dirtyCount,0);
+});
+
+test('compact input errors retain edits and expose recovery without accepting invalid context or schema types',async()=>{
+  const {store}=await countingProject(),node=root();
+  await mountWeave(node,{knott:store,writer:store,config:{...adjustConfig,control:'textarea'}});assert.match(message(node),/needs a text \/ textarea \/ markdown field/);assert.equal(button(node,'Save draft').disabled,true);
+  const missing=root();await mountWeave(missing,{knott:store,writer:store,config:{...adjustConfig,targetId:undefined,targetContext:'entry'}});assert.match(message(missing),/Provide the page value/);assert.equal(button(missing,'+1').disabled,true);
+  const invalid=root();await mountWeave(invalid,{knott:store,writer:store,context:{entry:3},config:{...adjustConfig,targetId:undefined,targetContext:'entry'}});assert.match(message(invalid),/must be a knot ID/);
+  const reference=root();await mountWeave(reference,{knott:store,writer:store,context:{game:'removed'},config:{...createConfig,control:'button',values:{game_id:{context:'game'},date:'2026-12-07'}}});await click(reference);assert.match(message(reference),/referenced knot removed/);
+  assert.equal(store.status().dirtyCount,0);
+});
+
+test('dirty compact text survives unrelated changes and retains a stale edit until explicitly reloaded',async()=>{
+  const {store}=await inputProject(),node=root();
+  await mountWeave(node,{knott:store,writer:store,config:{type:'form',control:'textarea',source:'games',targetId:'azul',fields:['notes']}});
+  const input=control(node,'notes');await enter(node,'notes','Typed here');await store.update('games','azul',{available:false});await submit(node);
+  assert.equal((await store.get('games','azul')).notes,'Typed here');assert.equal((await store.get('games','azul')).available,false);assert.equal(control(node,'notes'),input);
+  await enter(node,'notes','Keep my edit');await store.update('games','azul',{notes:'Changed elsewhere'});await submit(node);
+  assert.match(message(node),/newer edit/);assert.equal(input.value,'Keep my edit');assert.equal(button(node,'Reload entry').hidden,false);
+  await button(node,'Reload entry').fire('click');assert.equal(control(node,'notes').value,'Changed elsewhere');
+});
+
+test('compact controls preserve input on storage failure, retry safely, and release subscriptions on disposal',async()=>{
+  const {store,failStorage}=await countingProject(),node=root();let subscriptions=0;
+  const writer={...store,subscribe(name,handler){subscriptions++;const dispose=store.subscribe(name,handler);return()=>{subscriptions--;dispose();};}};
+  const dispose=await mountWeave(node,{knott:store,writer,config:{...adjustConfig,control:'number'}});assert.equal(subscriptions,1);
+  await enter(node,'count','2');failStorage(true);await submit(node);assert.match(message(node),/could not save/);assert.equal(control(node,'count').value,'2');assert.equal(store.status().dirtyCount,0);
+  failStorage(false);await submit(node);assert.equal((await store.get('games','azul')).count,2);assert.match(message(node),/Draft saved/);
+  const input=control(node,'count');dispose();assert.equal(subscriptions,0);assert.equal(input.events.get('input').size,0);await store.update('games','azul',{count:3});assert.equal(node.textContent,'');
+});
+
+test('a saved Button weave binds each embed section to its own page value through one writer',async()=>{
+  const {store}=await inputProject(),scope=root(),a=root(),b=root(),missing=root(),before=(await store.get('plays')).length;
+  const config={id:'log-play',...createConfig,control:'button',values:{game_id:{context:'gameId'},date:'2026-12-07'}};
+  await store.stageFile('fabric/weaves/saved.yaml',stringify([config]));
+  for (const node of [a,b,missing]) {node.dataset.knottWeave=config.id;scope.append(node);}
+  a.dataset.knottContext=JSON.stringify({gameId:'azul'});b.dataset.knottContext=JSON.stringify({gameId:'wingspan'});
+  const dispose=await mountWeaves(scope,{knott:store,writer:store});
+  assert.match(message(missing),/Provide the page value/);assert.equal(button(missing,'Add entry').disabled,true);
+  await click(a);await click(b);await click(missing);
+  const added=(await store.get('plays')).slice(before);assert.equal(added.length,2);assert.deepEqual(added.map(record=>record.game_id),['azul','wingspan']);
+  assert.deepEqual(parse(await store.readFile('fabric/weaves/saved.yaml')),[config]);dispose();
+});
+
+test('saved Input context stays fixed through refreshes and changes only after dispose and remount',async()=>{
+  const {store}=await inputProject(),node=root(),context={entry:'azul'};let refreshes=0;
+  const config={id:'context-notes',type:'form',control:'textarea',source:'games',targetContext:'entry',fields:['notes']};
+  await store.stageFile('fabric/weaves/saved.yaml',stringify([config]));
+  const reader={...store,subscribe(topic,handler){return store.subscribe(topic,async event=>{await handler(event);refreshes++;});}};
+  node.dataset.knottWeave=config.id;node.dataset.knottContext=JSON.stringify({label:'Original section'});
+  const dispose=await mountWeaves(node,{knott:reader,writer:store,context}),input=control(node,'notes');
+  await enter(node,'notes','Keep this input on Azul');
+  context.entry='wingspan';node.dataset.knottContext=JSON.stringify({entry:'cascadia'});
+  const before=refreshes;await store.update('games','wingspan',{notes:'Trigger a saved-weave refresh'});await until(()=>refreshes>before);
+  assert.equal(control(node,'notes'),input);assert.equal(input.value,'Keep this input on Azul');
+  await submit(node);assert.equal((await store.get('games','azul')).notes,'Keep this input on Azul');assert.equal((await store.get('games','cascadia')).notes,'');
+  dispose();
+  const disposeAgain=await mountWeaves(node,{knott:reader,writer:store,context});
+  assert.notEqual(control(node,'notes'),input);assert.equal(control(node,'notes').value,'');
+  await enter(node,'notes','Cascadia after remount');await submit(node);
+  assert.equal((await store.get('games','cascadia')).notes,'Cascadia after remount');
+  assert.equal((await store.get('games','wingspan')).notes,'Trigger a saved-weave refresh');disposeAgain();
+});
+
+test('malformed context is isolated to its section while a valid neighbouring embed remains usable',async()=>{
+  const {store}=await inputProject(),scope=root(),invalid=root(),valid=root(),before=(await store.get('plays')).length;
+  const config={id:'context-play',...createConfig,control:'button',values:{game_id:{context:'gameId'},date:'2026-12-07'}};
+  await store.stageFile('fabric/weaves/saved.yaml',stringify([config]));
+  invalid.dataset.knottWeave=config.id;invalid.dataset.knottContext='{not-json';
+  valid.dataset.knottWeave=config.id;valid.dataset.knottContext=JSON.stringify({gameId:'azul'});scope.append(invalid,valid);
+  const dispose=await mountWeaves(scope,{knott:store,writer:store});
+  assert.ok(message(invalid));assert.equal(button(invalid,'Add entry'),undefined);assert.equal(button(valid,'Add entry').disabled,false);
+  await click(valid);const records=await store.get('plays');assert.equal(records.length,before+1);assert.equal(records.at(-1).game_id,'azul');dispose();
 });

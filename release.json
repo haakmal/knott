@@ -1,12 +1,12 @@
 {
   "name": "knott",
-  "version": "0.6.0-rc.2",
-  "increment": "04.1",
-  "baseVersion": "0.6.0-rc.1",
-  "date": "2026-12-06",
+  "version": "0.6.0-rc.4",
+  "increment": "04.2.1",
+  "baseVersion": "0.6.0-rc.3",
+  "date": "2026-12-07",
   "status": "release-candidate",
-  "fullArchive": "knott-04.1-test-fixtures-full.tar",
-  "updateArchive": "knott-04.1-test-fixtures-update.tar",
+  "fullArchive": "knott-04.2.1-loom-loading-full.tar",
+  "updateArchive": "knott-04.2.1-loom-loading-update.tar",
   "changelog": "CHANGELOG.md",
   "updateGuide": "docs/updates.md"
 }

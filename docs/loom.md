@@ -4,14 +4,14 @@ Open `/knott/` and select **Loom** in the header, or open `/knott/?view=loom`. I
 
 For copyable filters, counters, shortlists, visitor controls and a less-played picker, see [Weave recipes](weave-recipes.md). The guide shows which configurations Loom can edit and which interactions use a small custom JavaScript module.
 
-[Input forms](#input-forms) create or update local drafts. [Weave patterns](weave-patterns.md) explains custom input controls and navigation from a String when a page needs more than the built-in components.
+[Input](#input-forms) creates or updates local drafts through a form, button, number entry, text area or toggle. [Weave patterns](weave-patterns.md) explains custom controls and navigation from a String when a page needs more than the built-in components.
 
 ## Make a weave
 
 1. Choose **New weave**.
 2. Give it a **Name**, choose a **Type**, and select its **String**.
-3. Add optional **Conditions**, or choose the action and fields for an **Input form**.
-4. For a Randomiser, set the **Button text**. Try the preview. Input forms use **Check input**, which does not save data.
+3. Add optional **Conditions**, or choose a **Control** and destination for **Input**.
+4. Set the button label where relevant and try the preview. Input previews validate or simulate changes without saving data.
 5. **Save** the configuration as a browser draft.
 
 | Type | Output |
@@ -19,34 +19,63 @@ For copyable filters, counters, shortlists, visitor controls and a less-played p
 | Randomiser | A button that picks one matching record |
 | Filtered list | All matching records |
 | Counter | The number of matching records |
-| Input form | Fields that add a knot or update a chosen knot as a browser draft |
+| Input | A form or compact control that adds or updates a knot as a browser draft |
 
 Type controls the output; Conditions choose which records it uses. New weaves start as Randomisers. For a game picker supporting four players, use Available **is** Yes, Minimum players **is at most** 4, and Maximum players **is at least** 4. The result label inherits the String's primary field. Numeric, date and Boolean conditions keep their types.
 
-The preview uses the same component as the website, with writes disabled. It reads saved local data drafts and the current weave configuration. Save a record in Workbench before testing that record's changes in Loom. Picking a result does not record a play. **Check input** validates an Input form without creating or updating a knot. Preview links open a new tab; eligible clean URLs need a published or locally built site.
+The preview uses the same component as the website, with writes disabled. It reads saved local data drafts and the current weave configuration. Save a record in Workbench before testing that record's changes in Loom. Picking a result does not record a play. Input actions check the proposed values or show a simulated result without creating or updating a knot. Preview links open a new tab; eligible clean URLs need a published or locally built site.
 
-Changing Type preserves the name, String, conditions, selected knots, result label and saved ID. Button text appears only for Randomisers and is retained when switching away and back.
+Changing Type preserves the name, String, conditions, selected knots, result label and saved ID. Button text is available for Randomisers and applicable Input actions.
 
 ## Input forms
 
-Choose **Type → Input form**, then a String and an action:
+Choose **Type → Input**, select its String, then choose a **Control**. The saved YAML keeps `type: form`; an omitted `control` means Form. Existing forms and embeds continue to work.
 
-- **Add knot** creates a new record. Choose the fields to show; required fields must be included unless their schema supplies a usable default. Other omitted fields keep their schema defaults. The core creates the ID and, where applicable, the page slug.
-- **Update knot** edits an existing record. Let the person using the form choose a knot, or select one fixed knot in Loom. Conditions and selected knots can narrow the eligible records. Choose only the fields this form should edit.
+| Control | Use | Saves on the website |
+| --- | --- | --- |
+| Form | Add or update an entry through selected fields | Save |
+| Button | Add an entry with supplied values, or adjust a number | Click |
+| Number | Edit one numeric field | Save or Enter |
+| Text area | Edit one text, textarea or Markdown field | Save |
+| Toggle | Edit one Boolean field | Change |
 
-The controls come from the String's existing fields: numbers remain numbers, checkboxes store true or false, dates use calendar dates, references select existing knots, and lists use one item per line. Markdown and image fields accept text and image paths respectively; this release does not add a media uploader or rich-text editor. Update forms preserve fields they do not show, including existing page metadata.
+Loom shows settings for the selected control. Field choices come from the String's schema, including labels, types and limits. A Number or number-adjustment button needs a numeric field; a Toggle needs a Boolean field. A Text area edits text and does not provide rich-text formatting controls.
 
-Try the form in Preview and choose **Check input**. A successful check confirms that the proposed record passes validation; it does not stage a draft. Save the weave configuration, copy its embed into your source HTML and publish it as usual.
+### Forms and destinations
 
-On the website, **Save draft** stores the change in the current browser. Open **Workbench** on the same origin and project path, review the affected String and publish through the existing workflow. A localhost copy and the hosted site have separate drafts. The form requires working browser draft storage and reports save failures without clearing the entered values.
+- **Add knot** creates a new record. Choose fields to show; required values must come from visible inputs, schema defaults or supplied Values. The core creates the ID and any automatic page slug.
+- **Update knot** edits selected fields on an existing record. Let the person using the control choose a knot, select one fixed knot in Loom, or take its ID from a named page value. Conditions and selected knots still limit eligible update targets.
 
-After adding a knot, choose **New entry** before recording another. An update changes only fields whose values you edited. If another edit changed one of those fields after the form opened, the save stops and keeps your input. **Reload entry** loads the newer record and replaces the current form values, so copy anything you want to retain first.
+Numbers remain numbers, checkboxes store true or false, dates use calendar dates, references select existing knots, and lists use one item per line. An update preserves fields it does not edit, including page metadata. Changing a number through a button applies its Step, normally `1`; use `-1` to decrease it. The value must be numeric or have a declared numeric default, and the field's minimum and maximum still apply.
 
-Forms with reference fields or an entry chooser offer **Refresh choices**. Use it after another form or Workbench adds a record. It updates the available choices while keeping your typed values; it does not reload or discard the entry you are editing.
+### Values supplied to new entries
 
-An Input form is for this browser's editing workflow. A visitor creates a draft in their own browser; it does not arrive in your repository or Workbench. No token is placed in the embed, and no Git commit is made by the form. Shared submissions would require a separate submission service. Randomisers, Filtered lists and Counters continue to show published data; publish the draft and reload before expecting their results to change.
+When adding an entry, open **Values**, choose a **Field** and use **Add value**. Its Value source can be a fixed value, **Today** for a date, or a named value provided by the page. Choosing **Schema default** removes that override. Only configured values appear in the section or saved YAML; other fields keep their schema defaults.
 
-See the recipes for [recording a play](weave-recipes.md#record-a-play) and [editing notes and availability](weave-recipes.md#edit-notes-and-availability).
+A Button has no editable form fields, so defaults and configured values must supply every required value. A Form can show a supplied value for editing or keep it out of the visible fields. Values opens by default for a new-entry Button or a weave that already has configured values.
+
+For example, a Played button can create a Play history entry with Game supplied by the surrounding game page and Date set to Today. One saved weave can serve every game. See [Played button](weave-recipes.md#played-button).
+
+Page values are ordinary data supplied by HTML or JavaScript. They are not expressions, and Knott does not infer an entry from the page URL. Add the named values to the copied section:
+
+```html
+<section class="knott-weave" data-knott-weave="played"
+  data-knott-context='{"gameId":"azul"}'></section>
+```
+
+Keep the stylesheet and module script from Copy embed. A page showing another game supplies that game's ID. For a programmatically rendered component, pass `context` to `mountWeave()` as shown in the [Data API](api.md#weaves). Context is fixed for a mount; dispose and remount when the surrounding entry changes.
+
+### Preview and saving
+
+If a weave needs page values, enter temporary examples in its preview. These examples are not saved in the weave or copied into its embed. Missing preview values do not prevent saving a valid configuration; an actual embedded control needs its named values before it can work.
+
+The preview validates or simulates the action without writing drafts. Save the weave configuration, copy its embed and publish it as usual. On the website, controls save in the current browser. Open **Workbench** on the same origin and project path to review and publish those drafts. Localhost and the hosted site have separate stores.
+
+After creating an entry through a Form or Button, use **New entry** for an intentional repeat. Updates keep typed values on errors. If another edit changes the same field, a stale save stops. **Reload entry** replaces current input with the newer record; copy anything you need first. **Refresh choices**, when available, updates reference and entry choices without discarding typed values.
+
+Input requires persistent browser draft storage. It does not send visitors' changes to the owner, put a token in an embed or make a Git commit. Standard Randomisers, Filtered lists and Counters continue to read published data. To show immediate local counts beside an Input, a custom page can use one shared draft-aware client for both; see [Input controls and related counts](api.md#input-controls-and-related-counts).
+
+See also [Record a play](weave-recipes.md#record-a-play), [Number adjustment buttons](weave-recipes.md#number-adjustment-buttons) and [Compact notes and availability](weave-recipes.md#compact-notes-and-availability).
 
 ## Choose knots and labels
 
@@ -88,13 +117,15 @@ The section refers to a saved configuration:
 
 The generated HTML loads `fabric/weaves/embed.js`. That small external module imports `createKnott` and `mountWeaves` from its own stable file location, reads the manifest's weave file and renders the named configuration. The publisher can adjust its `src` along with the stylesheet's `href`, so an embed works in the source theme preview and generated collection page. It does not contain a token or repository credentials. Several sections can share a page; one stylesheet link and one module loader are sufficient.
 
-Renaming a saved weave or changing its Type keeps its ID. Save and Publish, then reload the website. The existing section reads the new configuration without copying new HTML. Saved configuration must be published before the public loader can find it. Read-only components use published data. Input forms use a separate draft client for their editable records and share Workbench's draft storage.
+Renaming a saved weave or changing its Type keeps its ID. Save and Publish, then reload the website. The existing section reads the new configuration without copying new HTML. Saved configuration must be published before the public loader can find it. Read-only components use published data. Input controls use a separate draft client for their editable records and share Workbench's draft storage.
 
 **Copy embed** becomes available when the form is saved and valid. Clipboard access may be unavailable in some local browser contexts; the code is selected for manual copying instead.
 
 ## Appearance and example
 
 The theme owns placement and appearance. The optional `fabric/weaves/style.css` supplies the same flat component used in the preview. Override `.knott-weave`, `.knott-weave-title`, `.knott-weave-selection`, `.knott-weave-status` and `.knott-weave-action` in a theme stylesheet.
+
+Compact Inputs add `.knott-weave-input-button`, `.knott-weave-input-number`, `.knott-weave-input-textarea` or `.knott-weave-input-toggle` to their shared `.knott-weave-form` element. `.knott-weave-value` styles an adjustment's current number and `.knott-weave-toggle` its checkbox label. Keep the ordinary HTML labels, focus and save feedback usable; see [theme hooks](fabric.md#weaves).
 
 The Loom uses plain text for context labels, headings and field labels. Icons mark actions and help controls. The Preview and Conditions hints open below their headings, keeping the heading and help control in place.
 

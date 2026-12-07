@@ -90,15 +90,37 @@ Markdown supports paragraphs, headings, lists, quotes, emphasis, links and code;
 
 ## Weaves
 
-The [Loom](loom.md) configures Randomisers, Filtered lists, Counters and Input forms, previews the actual website component and provides **Copy embed**. Conditions and optional knot selections choose eligible records; a result-label field controls their displayed text. Input forms select the fields to create or update. Paste the generated section where it belongs in your HTML. Its `data-knott-weave` value is a stable saved ID. Later configuration changes follow the normal Save and Publish flow; the placed HTML stays the same.
+The [Loom](loom.md) configures Randomisers, Filtered lists, Counters and Input controls, previews the actual website component and provides **Copy embed**. Conditions and optional knot selections choose eligible records; a result-label field controls their displayed text. Input reuses schema fields through a Form, Button, Number, Text area or Toggle. The theme styles those controls without implementing their writes. Paste the generated section where it belongs in your HTML. Its `data-knott-weave` value is a stable saved ID. Later configuration changes follow the normal Save and Publish flow; the placed HTML stays the same.
 
-Input forms save browser drafts for review in Workbench. They do not collect remote visitors' submissions into your repository. Read-only weaves use published data; publish a saved draft and reload before expecting those results to change. See [Input forms](loom.md#input-forms).
+Input controls save browser drafts for review in Workbench on the same browser and project URL. They do not collect remote visitors' submissions into your repository. Standard read-only embeds use published data; publish a saved draft and reload before expecting those results to change. A custom page can share a draft-aware client between an Input and related counts; see the [Data API example](api.md#input-controls-and-related-counts).
 
 Place the first embed by editing the source HTML and committing it with Git or GitHub's file editor. On the supplied homepage, put the complete generated code before `<!--knott:content-->`, after the heading. The publisher replaces that marked content region; custom HTML outside it is retained. External HTML edits do not appear in Knott's YAML draft review. Copying an embed does not itself alter the page.
 
 Use `./` in Loom's path field for the root homepage, or `../../../` for a file in `fabric/themes/index/`. The generated embed uses an external `embed.js` loader so both its stylesheet and script follow the publisher's path adjustments. For a knot template, place the embed outside the `{{content}}` token. Replace an older inline embed when placing it in a generated template.
 
-`fabric/weaves/style.css` provides optional bordered monochrome styles. Override its `.knott-weave-*` classes in the theme. The shared script supplies behavior; ordinary HTML/CSS controls layout. No visual page builder is included.
+For a reusable Input tied to the surrounding record, supply a named page value on its section:
+
+```html
+<section class="knott-weave" data-knott-weave="played"
+  data-knott-context='{"gameId":"azul"}'></section>
+```
+
+The saved configuration uses `values: {game_id: {context: gameId}}` when creating a play, or `targetContext: gameId` when editing that game. The theme supplies the actual record ID; the publisher does not replace a literal `azul` or infer it from a URL. For components created in JavaScript, pass `context` to `mountWeave()`. Context is a snapshot, so dispose and remount when the surrounding record changes. See [Played button](weave-recipes.md#played-button) for the complete configuration and [Input](loom.md#input-forms) for other controls.
+
+`fabric/weaves/style.css` provides optional bordered monochrome styles. Override its `.knott-weave-*` classes in the theme:
+
+| Hook | Use |
+| --- | --- |
+| `.knott-weave` | Placement and outer layout |
+| `.knott-weave-title` | Component heading |
+| `.knott-weave-form` | Shared input form layout |
+| `.knott-weave-input-button`, `.knott-weave-input-number`, `.knott-weave-input-textarea`, `.knott-weave-input-toggle` | Styling for one compact control |
+| `.knott-weave-action` | Action or save button |
+| `.knott-weave-value` | The current number beside an adjustment button |
+| `.knott-weave-toggle` | Toggle label and checkbox |
+| `.knott-weave-status` | Validation and save feedback |
+
+Keep labels, keyboard focus and status feedback visible when restyling. The shared script supplies behavior; ordinary HTML/CSS controls layout. No visual page builder is included.
 
 The simple `fabric/examples/weaves/` page puts the first saved randomiser above its String's list. It reads files without browser drafts. `fabric/examples/boardgames/` demonstrates an application using Games and Play history, including local draft logging. Neither example is required by the CMS.
 

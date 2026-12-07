@@ -31,7 +31,7 @@ export function mountGettingStarted({ host, actions, onWorkbench, onRepository, 
     },
     {
       title: 'Make a weave',
-      description: 'Configure a list, picker, counter or input form. Preview it, then place its embed in your HTML.',
+      description: 'Configure a list, picker, counter or input control. Preview it, then place its embed in your HTML.',
       action: 'Open Loom', icon: 'loom', run: onLoom
     }
   ];
@@ -48,7 +48,7 @@ export function mountGettingStarted({ host, actions, onWorkbench, onRepository, 
   const help = el('div', null, 'field-head start-help');
   help.append(
     el('span', 'Published files', 'small muted'),
-    helpHint('The published site includes its YAML and Workbench. Page and Entry only settings control display, not privacy. Input forms save in the current browser; they do not send other visitors’ submissions to you.', 'Help: Published files')
+    helpHint('The published site includes its YAML and Workbench. Page and Entry only settings control display, not privacy. Input controls save in the current browser; they do not send other visitors’ submissions to you.', 'Help: Published files')
   );
   guide.append(help);
   host.replaceChildren(guide);

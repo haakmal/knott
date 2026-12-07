@@ -1,6 +1,6 @@
 {
   "name": "knott",
-  "version": "0.6.0-rc.2",
+  "version": "0.6.0-rc.4",
   "description": "A small Git-based CMS for structured data and simple websites.",
   "license": "MIT",
   "private": true,

@@ -1,6 +1,6 @@
 # Workbench
 
-**Release candidate 04 · 0.6.0-rc.1**
+**Release candidate 04.2.1 · 0.6.0-rc.4**
 
 Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. The contextual **Presentation** button controls the selected string's display.
 
@@ -38,6 +38,8 @@ Structure changes must remain valid for existing records. Removing a field keeps
 ## Play history
 
 Games describes the collection. Play history records separate events: `game_id` links to a game, `date` records when it was played, and `players` records the player count. Counting these events gives each game's play count; the dates support last-played and neglected-game views. This avoids maintaining a second count manually. The CMS does not require play history for other applications.
+
+Use **New knot** here to record a session, or configure an **Input** weave in Loom for the website. A Form can ask for the game, date and players; a [Played button](weave-recipes.md#played-button) can receive the game from its page and use today's date. Both stage the same browser drafts, visible here before publishing. Number, Text area and Toggle controls edit one existing field when a full form is unnecessary. See [Input controls](loom.md#input-forms).
 
 ## Remove a string
 

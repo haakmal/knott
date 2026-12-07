@@ -1,6 +1,6 @@
 # Weave recipes
 
-Create a recipe in Loom, choose its source and settings, then place its embed in your HTML. The YAML examples show the same configurations and can also be copied into a file. These examples use the supplied Games and Play history data. Picking or filtering reads records; an Input form can create or update a browser draft.
+Create a recipe in Loom, choose its source and settings, then place its embed in your HTML. The YAML examples show the same configurations and can also be copied into a file. These examples use the supplied Games and Play history data. Picking or filtering reads records; Input controls create or update browser drafts.
 
 For owner play logging and navigation from a String, see [Weave patterns](weave-patterns.md). It also distinguishes visitor controls from the fixed conditions configured in Loom.
 
@@ -12,13 +12,17 @@ For owner play logging and navigation from a String, see [Weave patterns](weave-
 | Find incomplete entries | [Games without notes](#games-without-notes) |
 | Select a date range | [Plays in a month](#plays-in-a-month) |
 | Log a play from the website | [Record a play](#record-a-play) |
+| Record a play with a contextual button | [Played button](#played-button) |
 | Update selected fields | [Edit notes and availability](#edit-notes-and-availability) |
+| Increase or decrease a numeric field | [Number adjustment buttons](#number-adjustment-buttons) |
+| Edit one number directly | [Number entry](#number-entry) |
+| Edit notes or availability as separate controls | [Compact notes and availability](#compact-notes-and-availability) |
 | Let a visitor change the filter | [Choose the player count](#choose-the-player-count) |
 | Use play history in a picker | [Favour less-played games](#favour-less-played-games) |
 
 ## Use a saved recipe
 
-The list, count, shortlist and Input form recipes are saved configurations. Their settings remain fixed until you edit the weave. A **Filtered list** displays matching records; it does not add search boxes or dropdowns to the website. The player-count recipe below shows how to add those controls.
+The list, count, shortlist and Input recipes are saved configurations. Their settings remain fixed until you edit the weave; named page values can supply a different entry at each placement. A **Filtered list** displays matching records; it does not add search boxes or dropdowns to the website. The player-count recipe below shows how to add those controls.
 
 1. In Loom, choose **New weave**, give it a **Name**, choose its **Type**, and select its **String**.
 2. Add the recipe's **Conditions**, using the field labels shown by that String.
@@ -28,15 +32,19 @@ The list, count, shortlist and Input form recipes are saved configurations. Thei
 | Recipe YAML | Loom control |
 | --- | --- |
 | `name` | Name |
-| `type: randomiser` / `filter` / `counter` / `form` | Type: Randomiser / Filtered list / Counter / Input form |
+| `type: randomiser` / `filter` / `counter` / `form` | Type: Randomiser / Filtered list / Counter / Input |
 | `source` | String |
 | `filters` | Conditions: field, comparison and value |
-| `buttonLabel` | Button text, shown for Randomisers |
+| `buttonLabel` | Button text for Randomisers or compact Input controls; full forms keep their standard labels |
 | `selectedIds` | Selection and labels → Knots → Choose knots |
 | `display` | Selection and labels → Result label |
-| `mode: create` / `update` | Input form → Action: Add knot / Update knot |
-| `fields` | Input form → Fields |
-| `targetId` | Fixed knot for an update form; omit to offer a choice |
+| `control` | Input → Control: Form, Button, Number, Text area or Toggle |
+| `mode: create` / `update` | Form → Add knot / Update knot; Button → Add entry / Adjust number |
+| `fields` | Form → Fields, or one compatible Field for a compact update |
+| `targetId` | Fixed knot for an update; omit to offer a choice |
+| `targetContext` | Use a page value → Page value name for the update ID |
+| `values` | Values supplied when adding an entry |
+| `step` | Button → Adjust number → Step, such as `1` or `-1` |
 
 Type selects the output; Conditions select the records. **Selection and labels** optionally narrows those records to a shortlist and changes their displayed field. Switching Type retains the other settings and saved ID. Save and Publish the change to update an existing embed without replacing its HTML. YAML remains an optional way to edit the same configuration.
 
@@ -186,7 +194,7 @@ Use quoted `YYYY-MM-DD` dates. This is a fixed date window; it does not advance 
 
 **Result:** a form with Game, Date and Players. Saving creates one Play history draft.
 
-In Loom, choose **Input form**, **Play history**, then **Add knot**. Keep Game, Date and Players selected. Try **Check input** in Preview; it validates without recording a play.
+In Loom, choose **Input**, **Play history**, **Control → Form**, then **Add knot**. Keep Game, Date and Players selected. Try **Check input** in Preview; it validates without recording a play.
 
 ```yaml
 - id: log-a-play
@@ -206,11 +214,45 @@ Save and publish the weave configuration, then place its copied embed in your HT
 
 This is a local editing form. A visitor's draft stays in that visitor's browser; it is not sent to your repository. The embed contains no repository credentials.
 
+## Played button
+
+**Result:** a button creates one Play history entry for the game supplied by the surrounding page, using today's local date.
+
+In Loom, choose **Input → Button**, **Play history** and **Add entry**. Set Button text to Played. In **Values**, select Field **Game**, choose **Add value**, then set its Value source to **Page value** with name `gameId`. Add Date the same way and choose **Today**. Players is optional in the sample schema; add a fixed number or a second page value if the page provides it.
+
+```yaml
+- id: played
+  name: Record a play
+  type: form
+  control: button
+  source: plays
+  mode: create
+  buttonLabel: Played
+  values:
+    game_id: {context: gameId}
+    date: {preset: today}
+```
+
+Enter `azul` for `gameId` in **Preview values** to try it. Preview creates no play. Those values are temporary and do not become part of the copied embed.
+
+For a fixed Azul placement on the root homepage, use the following. This assumes the YAML ID `played`; if you created the weave in Loom, keep the ID from **Copy embed** and add the context attribute to its section.
+
+```html
+<link rel="stylesheet" href="./fabric/weaves/style.css">
+<section class="knott-weave" data-knott-weave="played"
+  data-knott-context='{"gameId":"azul"}'></section>
+<script type="module" src="./fabric/weaves/embed.js"></script>
+```
+
+Use another game's stable ID in another section. A theme rendering game tiles can supply that value in its HTML or pass `context: {gameId: game.id}` to `mountWeave()`. One saved weave serves every placement. Change both asset prefixes when placing the code in a theme template. A copied fixed value stays fixed: the publisher does not infer the current game from a URL or replace a literal `azul` automatically.
+
+On the website, Played adds a browser draft. Use **New entry** for an intentional repeat, or review and publish through Workbench. The count is derived from history; this button does not mutate a separate total. For an immediate local count beside it, use the [shared-reader example](api.md#input-controls-and-related-counts).
+
 ## Edit notes and availability
 
 **Result:** choose a game, then edit its Notes and Available fields without exposing the rest of the record.
 
-In Loom, choose **Input form**, **Games**, then **Update knot**. Leave the target as a choice and select Notes and Available under Fields.
+In Loom, choose **Input**, **Games**, **Control → Form**, then **Update knot**. Leave the target as a choice and select Notes and Available under Fields.
 
 ```yaml
 - id: edit-a-game
@@ -226,6 +268,88 @@ In Loom, choose **Input form**, **Games**, then **Update knot**. Leave the targe
 To always edit Azul instead, select it as the fixed knot in Loom, or add `targetId: azul`. To offer a shortlist, use **Selection and labels → Choose knots**. Conditions also apply to update targets; a fixed target must match them.
 
 Only changed form fields are patched. Title, player limits, IDs, page settings and other fields remain in the record. If the same field changes while your form is open, saving stops and keeps the entered values. Copy anything you need before using **Reload entry**, then review and apply the change again. An unrelated field edit does not prevent the update.
+
+## Number adjustment buttons
+
+**Result:** two buttons adjust the Players field on the sample `play-01` record. This edits that recorded session's player count; it does not record another play.
+
+Choose **Input → Button**, **Play history**, **Adjust number**, Field **Players** and the fixed entry `play-01`. Set Step to `1` for the first weave and `-1` for the second.
+
+```yaml
+- id: increase-players
+  name: Players
+  type: form
+  control: button
+  source: plays
+  mode: update
+  targetId: play-01
+  fields: [players]
+  step: 1
+  buttonLabel: Add player
+- id: decrease-players
+  name: Players
+  type: form
+  control: button
+  source: plays
+  mode: update
+  targetId: play-01
+  fields: [players]
+  step: -1
+  buttonLabel: Remove player
+```
+
+Each activation uses the latest value and the schema's limits. The sample field cannot go below one. A missing value needs a declared numeric default or an explicit value entered first; it is not silently counted from zero. For another application, change the String, field and entry while retaining the same control.
+
+## Number entry
+
+**Result:** edit the same player count directly, then use Save or Enter.
+
+```yaml
+- id: edit-players
+  name: Players
+  type: form
+  control: number
+  source: plays
+  mode: update
+  targetId: play-01
+  fields: [players]
+```
+
+In Loom, choose **Input → Number**, then its String, numeric Field and Entry. The control uses the field's limits and reports a conflicting edit without discarding what you typed.
+
+## Compact notes and availability
+
+**Result:** a text area saves Notes explicitly, while a toggle saves Available on change. Both target the game supplied by the page.
+
+```yaml
+- id: edit-notes
+  name: Notes
+  type: form
+  control: textarea
+  source: games
+  mode: update
+  targetContext: gameId
+  fields: [notes]
+- id: game-availability
+  name: Available
+  type: form
+  control: toggle
+  source: games
+  mode: update
+  targetContext: gameId
+  fields: [available]
+```
+
+In Loom, choose the matching Control and Field, enable **Use a page value**, and set **Page value name** to `gameId`. Supply the ID on each embedded section:
+
+```html
+<section class="knott-weave" data-knott-weave="edit-notes"
+  data-knott-context='{"gameId":"azul"}'></section>
+<section class="knott-weave" data-knott-weave="game-availability"
+  data-knott-context='{"gameId":"azul"}'></section>
+```
+
+Keep one stylesheet and module loader on the page. To fix either weave to Azul in the saved configuration instead, replace `targetContext` with `targetId: azul` and omit the section context. Other fields remain unchanged. These controls save drafts in this browser; publish from Workbench when ready.
 
 ## Choose the player count
 

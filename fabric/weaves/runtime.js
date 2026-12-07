@@ -1,7 +1,8 @@
 /** Small data operations shared by the Loom and ordinary HTML pages. */
 import { parse } from '../../knott/core/yaml.js';
 import { knotHref } from '../../knott/core/routes.js';
-import { mountInputWeave, validateInputWeave } from './input.js';
+import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.4';
+import { inputMode, normaliseInputContext } from './input-config.js?v=0.6.0-rc.4';
 
 const own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined;
 const empty = value => value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
@@ -28,7 +29,7 @@ export function validateWeave(config, schema) {
   if (config.selectedIds !== undefined && (!Array.isArray(config.selectedIds) || config.selectedIds.some(id => typeof id !== 'string' || !id))) throw new Error('Selected knots must be a list of IDs.');
   if (config.filters !== undefined && !Array.isArray(config.filters)) throw new Error('Conditions must be a list.');
   const fields = schema ? new Map((schema.fields || []).map(field => [field.name, field])) : null;
-  const creating = config.type === 'form' && (config.mode || 'create') === 'create';
+  const creating = config.type === 'form' && inputMode(config) === 'create';
   fields?.set('id', {name: 'id', label: 'ID', type: 'text'});
   if (fields && !fields.has('slug')) fields.set('slug', {name: 'slug', label: 'Slug', type: 'text'});
   if (!creating && fields && config.display && !fields.has(config.display)) throw new Error(`Result field not found: ${config.display}.`);
@@ -149,12 +150,12 @@ const inlineConfigs = new WeakMap();
 const siteBasePath = new URL('../../', import.meta.url).pathname;
 
 /** Mount a weave. Input forms require an explicit writer, or preview: true. */
-export async function mountWeave(root, {knott, config, writer, preview = false, onResult = () => {}, basePath = siteBasePath, linkTarget, observe = true}) {
+export async function mountWeave(root, {knott, config, writer, context = {}, preview = false, onResult = () => {}, basePath = siteBasePath, linkTarget, observe = true}) {
   let alive = true, ticket = 0;
   const doc = root.ownerDocument || globalThis.document, make = (...args) => element(doc, ...args);
   const owner = {}; renderOwners.set(root, owner);
   if (config?.type === 'form') {
-    const dispose = await mountInputWeave(root, {knott, config, writer, preview, onResult, basePath,
+    const dispose = await mountInputWeave(root, {knott, config, writer, context, preview, onResult, basePath,
       validate: validateWeave, select, isCurrent: () => alive && renderOwners.get(root) === owner});
     return () => {
       if (!alive) return;
@@ -238,10 +239,13 @@ export async function mountWeave(root, {knott, config, writer, preview = false, 
 }
 
 /** Saved-ID embeds follow their YAML; older inline configuration remains supported. */
-export async function mountWeaves(scope = document, {knott, writer, preview = false, basePath = siteBasePath, linkTarget}) {
+export async function mountWeaves(scope = document, {knott, writer, context = {}, preview = false, basePath = siteBasePath, linkTarget}) {
   const disposers = [];
   const roots = [...scope.querySelectorAll('[data-knott-weave]')];
   if (scope.matches?.('[data-knott-weave]')) roots.unshift(scope);
+  let inheritedContext, inheritedError;
+  try { inheritedContext = normaliseInputContext(context); }
+  catch (error) { inheritedError = error; }
   for (const root of roots) {
     if (mountedRoots.has(root)) continue;
     const state = {alive: true, ticket: 0, dispose: null, formConfig: null};
@@ -250,20 +254,31 @@ export async function mountWeaves(scope = document, {knott, writer, preview = fa
     const doc = root.ownerDocument || globalThis.document;
     const inlineSource = root.querySelector('script[data-knott-config]');
     if (inlineSource) inlineConfigs.set(root, inlineSource.textContent);
+    // Page bindings belong to this mount. An unrelated data notification must
+    // not change its target or discard unfinished input after the caller edits
+    // an object or attribute. Dispose and remount to supply new page values.
+    let values, contextError = inheritedError;
+    if (!contextError) {
+      try {
+        const sectionContext = root.dataset.knottContext ? JSON.parse(root.dataset.knottContext) : {};
+        values = {...inheritedContext, ...normaliseInputContext(sectionContext)};
+      } catch (error) { contextError = error; }
+    }
     async function refresh() {
       const ticket = ++state.ticket;
       try {
+        if (contextError) throw contextError;
         const config = id ? (await loadWeaves(knott)).find(weave => weave.id === id)
           : JSON.parse(inlineConfigs.get(root) || 'null');
         if (!state.alive || ticket !== state.ticket) return;
         if (!config) throw new Error(id ? `Weave not found: ${id}. Check its saved ID in Loom.` : 'This weave is missing its configuration.');
         // Data changes must not erase a person's partially completed form. A changed
         // saved configuration still takes effect, while Reload entry refreshes data.
-        const formConfig = config.type === 'form' ? JSON.stringify(config) : null;
+        const formConfig = config.type === 'form' ? JSON.stringify([config, values]) : null;
         if (formConfig && state.formConfig === formConfig && state.dispose) return;
         state.dispose?.(); state.dispose = null;
         state.formConfig = formConfig;
-        const dispose = await mountWeave(root, {knott, config, writer, preview, basePath, linkTarget, observe: !id});
+        const dispose = await mountWeave(root, {knott, config, writer, context: values, preview, basePath, linkTarget, observe: !id});
         if (!state.alive || ticket !== state.ticket) { dispose(); return; }
         state.dispose = dispose;
       } catch (error) {
@@ -286,7 +301,7 @@ export async function mountWeaves(scope = document, {knott, writer, preview = fa
 
 // JSON is inert inside its HTML script; < is escaped to prevent a closing tag.
 const codeJSON = value => JSON.stringify(value, null, 2).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-const attribute = value => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const attribute = value => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 function embedPrefix(basePath) {
   if (typeof basePath !== 'string') throw new Error('Use a relative path to your Knott folder, such as ./ or ../.');
   let path = basePath.trim();
@@ -297,16 +312,22 @@ function embedPrefix(basePath) {
 }
 
 /** Paths are relative to the HTML source; publishing rebases href and src. */
-export function generateEmbed(id, {basePath = './'} = {}) {
+function contextAttribute(context) {
+  if (context === undefined) return '';
+  const values = normaliseInputContext(context);
+  return Object.keys(values).length ? ` data-knott-context="${attribute(JSON.stringify(values))}"` : '';
+}
+
+export function generateEmbed(id, {basePath = './', context} = {}) {
   if (typeof id !== 'string' || !weaveId.test(id)) throw new Error('Save the weave with a valid ID before copying its embed.');
   const prefix = embedPrefix(basePath);
-  return `<link rel="stylesheet" href="${attribute(`${prefix}fabric/weaves/style.css`)}">\n<section class="knott-weave" data-knott-weave="${id}"></section>\n<script type="module" src="${attribute(`${prefix}fabric/weaves/embed.js`)}"></script>`;
+  return `<link rel="stylesheet" href="${attribute(`${prefix}fabric/weaves/style.css`)}">\n<section class="knott-weave" data-knott-weave="${id}"${contextAttribute(context)}></section>\n<script type="module" src="${attribute(`${prefix}fabric/weaves/embed.js`)}"></script>`;
 }
 
 /** Standalone snapshot configuration for existing hand-written integrations. */
-export function generateSnippet(config, {basePath = './'} = {}) {
+export function generateSnippet(config, {basePath = './', context} = {}) {
   const prefix = embedPrefix(basePath);
   const core = codeJSON(`${prefix}knott/core/knott.js`);
   const runtime = codeJSON(`${prefix}fabric/weaves/runtime.js`);
-  return `<!-- Paste into an HTML page served beside Knott, or adjust the import paths. -->\n<section class="knott-weave" data-knott-weave>\n  <script type="application/json" data-knott-config>\n${codeJSON(config)}\n  </script>\n</section>\n<script type="module">\n  import { knott } from ${core};\n  import { mountWeaves } from ${runtime};\n\n  // Each copied section is mounted once. Style .knott-weave in your own CSS.\n  await mountWeaves(document, { knott${config?.type === 'form' ? ', writer: knott' : ''} });\n</script>`;
+  return `<!-- Paste into an HTML page served beside Knott, or adjust the import paths. -->\n<section class="knott-weave" data-knott-weave${contextAttribute(context)}>\n  <script type="application/json" data-knott-config>\n${codeJSON(config)}\n  </script>\n</section>\n<script type="module">\n  import { knott } from ${core};\n  import { mountWeaves } from ${runtime};\n\n  // Each copied section is mounted once. Style .knott-weave in your own CSS.\n  await mountWeaves(document, { knott${config?.type === 'form' ? ', writer: knott' : ''} });\n</script>`;
 }
