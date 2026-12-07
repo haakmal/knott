@@ -1,6 +1,6 @@
 # Website themes
 
-Use the supplied renderer, replace it, or read the API directly. Publishing settings select the homepage string and theme:
+Use the supplied renderer, replace it, or read the API directly. **Appearance → Website → Theme** selects the website theme; **Publishing** selects the homepage String and page routes. These choices are stored in the manifest:
 
 ```yaml
 fabric:
@@ -9,6 +9,35 @@ fabric:
 ```
 
 `fabric/themes/` contains Index, Editorial and Table, each with `index.html`, `knot.html` and `style.css`. Shared styles: `fabric/style.css`. List renderer: `fabric/app.js`. Source previews include drafts; generated pages remain static.
+
+## Choose a theme
+
+Open **Appearance** from the project menu. Under **Website**, choose a **Theme** and use **Preview** to open its source example. Previewing stages no changes. **Save** keeps the website choice as a browser draft; review and **Publish** it through the normal workflow.
+
+The **Workbench** section in the same panel controls this browser's Mode and Density. Those preferences apply immediately and are separate from the website theme.
+
+Theme selection changes the homepage's theme stylesheet and built-in presentation, plus the collection and individual-page templates used when publishing. Root `index.html` remains your homepage source, including its custom HTML and placed weaves. Selecting a theme does not replace that file with the theme's collection template.
+
+The gallery at `/fabric/themes/` remains a set of previews. Opening one does not select it for the website. Custom source templates can likewise pin their own `data-theme` for previewing.
+
+## Add a theme
+
+Place the theme's files in `fabric/themes/<folder>/` through your local editor or Git. The folder must contain `index.html`, `knot.html` and `style.css`; templates follow the conventions below.
+
+In **Appearance → Website**, open **Add theme**, enter the folder name, such as `boardgames`, and add it to the list. Use a lowercase name beginning with a letter, followed by letters, digits, hyphens or underscores. Knott checks the required files before selecting the new option. **Save** records the selected theme and its registration together in `knott.yaml`; no manual YAML edit is needed. A missing file leaves your selection and drafts available for correction.
+
+Registration identifies an existing theme folder. It does not upload files or scan server directories. The browser checks files on the site currently open: a local folder is not yet available to the hosted Workbench. When publishing a locally added theme, commit its files together with the selected manifest, or deploy the files before selecting it on the hosted site. Workbench's YAML draft review does not upload theme HTML, CSS or JavaScript.
+
+The optional registered list is ordinary configuration:
+
+```yaml
+fabric:
+  theme: boardgames
+  string: games
+  themes: [index, editorial, table, boardgames]
+```
+
+If `themes` is absent, the selector starts with Index, Editorial and Table. It always retains the current theme as an option, including an existing custom theme. Registration and selection use the same draft, export and Git workflow as other project settings.
 
 ## Lists and pages
 

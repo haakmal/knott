@@ -18,6 +18,7 @@ Adjust nested-page imports. A string is a collection, a knot is one record, and 
 | `update(name, id, patch, {expected}?)` | Updated record, with an optional stale-field check |
 | `remove(name, id)` | Remove an unreferenced record |
 | `removeString(name)` | Unregister a collection; return removal summary |
+| `setFabric({theme, themes, string})` | Patch website settings in the manifest; each key is optional |
 | `refresh(name)` | Refresh published files, retaining drafts |
 | `subscribe(name, fn)` | Subscription; returns unsubscribe function |
 
@@ -44,6 +45,17 @@ await knott.setPublishing({ enabled: true, branch: 'main' });
 ```
 
 `setPublishing` also accepts `siteUrl` and `workflow` (default `knott-publish.yml`). Status checks require a successful `deploy` job.
+
+`setFabric()` accepts the selected `theme`, an optional registered `themes` array, and the homepage `string`. It preserves unrelated manifest properties and stages the supplied changes together. Theme names are simple folder IDs; registered IDs must be valid and unique. Existing calls with only `theme` or `string` continue to work.
+
+```js
+await knott.setFabric({
+  theme: 'boardgames',
+  themes: ['index', 'editorial', 'table', 'boardgames']
+});
+```
+
+When `fabric.themes` is absent, Appearance lists the three starter themes. The current theme is always included, even if it is a custom name outside that list. Appearance checks the selected folder's required files before saving. The core setter validates configuration without fetching theme assets, so scripts can prepare a manifest before deployment. See [Themes](fabric.md#add-a-theme) for installation and publishing.
 
 `setSchema(name, schema)` validates existing data without migrating values. `presentation.detail` is an ordered field-key array; see [Fabric](fabric.md).
 

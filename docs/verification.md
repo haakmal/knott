@@ -1,5 +1,23 @@
 # Verification
 
+## 04.3 website-theme verification
+
+On Node **24.22.3**, `npm run check` passes **331 tests**, none failed or skipped, followed by the isolated **eight-page / six-knot** fixture build. This retains the previous 317 cases and adds seven theme/configuration cases, six Appearance controller cases and one custom-theme publication case.
+
+The **52 Workbench tests** now cover separate browser preferences and website drafts, changing a choice back to its saved value, unsaved-close guards, project-relative Preview links, Ctrl/Cmd+S, unfinished inspector input, pending custom registration, preserving newer registered choices, repeated file checks, recoverable missing files and late checks after a dialog is replaced. Publishing sends only its homepage string and cannot overwrite a newer theme selection from an older snapshot. These are controller/DOM harness checks, not visual browser tests.
+
+The theme helper checks optional starter choices, existing custom choices and explicitly empty lists; rejects invalid/duplicate folder names; reads required files freshly; and leaves drafts intact on missing files or read failures. Selection and registration can be staged together in one manifest write. Legacy theme-only/homepage updates and unrelated configuration remain supported.
+
+The **23 publisher tests** include a registered custom theme with distinct collection/detail templates and stylesheet. A real project-prefix build uses those files while retaining the root homepage's authored HTML and saved weave embed. The theme registry is copied with the project manifest. Publication does not rewrite the source homepage or substitute the collection template for it.
+
+Two cache-model tests follow the complete Workbench module graph under `/Knott/` and a real publication at `/renamed-fork/`. They include Appearance, the theme helper, Getting started and the lazy Loom/Input path. Workbench and the Git adapter resolve one current versioned core client; project roots and draft-storage keys remain stable. Public unversioned API paths are still available. These checks model retained old responses; they do not inspect an actual browser cache.
+
+The complete check also passes in a separate customised copy with existing homepage/template embeds, removed public starter themes, deliberately invalid personal YAML and an existing `dist/` sentinel. All checked site/content/output files retain their exact bytes in both runs. The six updated usage/API guides render, their 29 relative links and anchors resolve, and both theme configuration examples validate. A temporary publication of the packaged source renders all 18 guides and serves its pages, styles and module dependencies under a renamed project prefix.
+
+The update overlay is compared with delivered **04.2 / 0.6.0-rc.3** and **04.2.1 / 0.6.0-rc.4**; both reproduce the full release byte for byte. Collection data, schemas, project manifest, saved weaves, homepage, public themes, media, styles and approved branding remain unchanged. The Git adapter differs only in its core import URL; the publisher differs only in its version label. The supplied README prose is retained exactly, with only this increment's release label changed. No dependency or deletion is introduced.
+
+Full browser layout, native keyboard/touch behaviour and live authenticated GitHub deployment remain unverified here. In your existing browser, open Appearance, preview/select a theme, Save, then review and publish that manifest draft through the usual flow. A hosted custom theme's files must be deployed before the workbench can check them; registering a name does not upload a folder.
+
 ## 04.2.1 Loom-loading verification
 
 The user confirmed that a fresh request and private browsing exposed the new Input controls while the regular window displayed the old **Input form** label. This patch addresses the cached Workbench/Loom loading path; it does not assume a different local server, port or project directory.

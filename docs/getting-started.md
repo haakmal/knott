@@ -94,9 +94,9 @@ On the website, Input saves drafts for its current browser and project URL. Open
 
 ## Make it yours
 
-Keep the example while learning, or create your own String through **String actions → New string**. Add its fields and records, then choose the homepage String and theme in **Publishing**. Edit `project.name` in `knott.yaml` when naming your project.
+Keep the example while learning, or create your own String through **String actions → New string**. Add its fields and records, then choose the homepage String in **Publishing**. Choose the website theme in **Appearance → Website**, use **Preview** if needed, then **Save** and **Publish** the choice. Workbench's Mode and Density in the same panel are immediate browser preferences. Edit `project.name` in `knott.yaml` when naming your project.
 
-Site-specific HTML, CSS, JavaScript and media belong in `fabric/`; records and schemas belong in `data/`. The root `index.html` is the homepage. [Themes](fabric.md) explains collection and individual page templates.
+Site-specific HTML, CSS, JavaScript and media belong in `fabric/`; records and schemas belong in `data/`. The root `index.html` is the homepage. [Themes](fabric.md) explains collection and individual page templates. After adding a theme folder through your editor or Git, **Appearance → Website → Add theme** can register it without editing YAML; see [Add a theme](fabric.md#add-a-theme).
 
 Removing a String retains its YAML files and checks references first. To remove the supplied examples, change or delete their saved weaves and the Play history reference before removing Games. No onboarding action automatically clears sample data. See [Remove a String](workbench.md#remove-a-string).
 

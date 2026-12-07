@@ -13,6 +13,8 @@ const sourceRoot = fileURLToPath(new URL('../../', import.meta.url));
 const {version} = JSON.parse(await readFile(path.join(sourceRoot, 'package.json'), 'utf8'));
 const changedModules = [
   'knott/workbench/workbench.js', 'knott/workbench/loom.js',
+  'knott/workbench/site-appearance.js', 'knott/workbench/getting-started.js',
+  'knott/core/knott.js', 'knott/core/github.js', 'knott/core/themes.js',
   'fabric/weaves/runtime.js', 'fabric/weaves/input.js', 'fabric/weaves/input-config.js'
 ];
 const changedStyles = ['knott/workbench/styles/loom.css', 'fabric/weaves/style.css'];
@@ -70,9 +72,9 @@ async function verifyFreshGraph(root, basePath) {
     assert.equal(matches[0].url.searchParams.get('v'), version, `${file}: release version is missing or stale`);
     assert.equal(matches[0].fromOldCache, false);
   }
-  const clientURL = new URL('knott/core/knott.js', base);
+  const clientURL = new URL(`knott/core/knott.js?v=${version}`, base);
   const clients = [...modules].filter(value => new URL(value).pathname === clientURL.pathname);
-  assert.deepEqual(clients, [clientURL.href], 'Workbench keeps one canonical Knott client module.');
+  assert.deepEqual(clients, [clientURL.href], 'Workbench keeps one current Knott client module.');
   for (const file of ['knott/workbench/loom.js', 'fabric/weaves/runtime.js', 'knott/core/knott.js']) {
     const response = [...responses.values()].find(item => item.relative === file);
     assert.ok(response, `Module was not reached: ${file}`);

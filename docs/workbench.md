@@ -1,6 +1,6 @@
 # Workbench
 
-**Release candidate 04.2.1 · 0.6.0-rc.4**
+**Release candidate 04.3 · 0.6.0-rc.5**
 
 Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. The contextual **Presentation** button controls the selected string's display.
 
@@ -57,7 +57,9 @@ Restore the manifest entry through Git or a manual edit using the original data/
 
 One notification at the bottom centre stays visible for ten seconds of active countdown time. Hovering over it or focusing a control inside pauses the remaining time. The border shows the countdown; the **×** button dismisses it immediately. Brighter green and red accents mark success/error borders and connection state. The interface otherwise retains its monochrome appearance.
 
-**Appearance**, marked with a gear, offers Automatic/Light/Dark and spacing density. The header button shows a sun in light mode and a moon in dark mode; its accessible name describes the switch it will make.
+**Appearance**, marked with a gear, separates **Workbench** preferences from the **Website** theme. Workbench offers Automatic/Light/Dark and spacing density; these apply immediately in this browser. The header button shows a sun in light mode and a moon in dark mode; its accessible name describes the switch it will make.
+
+Under Website, choose a **Theme** and use **Preview** to inspect it without saving. **Save** keeps the website choice as a project draft for the normal Publish workflow. **Add theme** registers an existing folder under `fabric/themes/` after checking its required files. See [Choose a theme](fabric.md#choose-a-theme) and [Add a theme](fabric.md#add-a-theme). Changing the website theme does not change Workbench's Mode or Density.
 
 ## Project menu
 
@@ -65,7 +67,7 @@ One notification at the bottom centre stays visible for ten seconds of active co
 
 **Repository** connects GitHub, reviews remote changes and exports/discards drafts. Connections survive refresh in the same tab. Select **Remember on this device**, then connect or **Reconnect**, to keep the credential after closing it. **Disconnect** forgets this project's saved connection and retains drafts. Credentials are separate from YAML, exports and commits.
 
-**Publishing** selects branch, theme, homepage string and pages. These settings, Appearance and publish review open in a project dialog, leaving the current workspace and its unfinished form intact. Disabling a string's Pages keeps its list labels as plain text, including in source previews. Save, then review **Publish**; data-only setups use **Commit**. Include only the files you want to publish; unchecked files remain drafts. See [Publishing](publishing.md) for GitHub conflict review.
+**Publishing** selects the branch, homepage String and pages; the website theme is selected in **Appearance**. These settings and publish review open in a project dialog, leaving the current workspace and its unfinished form intact. Disabling a string's Pages keeps its list labels as plain text, including in source previews. Save, then review **Publish**; data-only setups use **Commit**. Include only the files you want to publish; unchecked files remain drafts. See [Publishing](publishing.md) for GitHub conflict review.
 
 Publishing and Publish use the cloud upload icon; Commit and Repository use the Git branch. **Open website** opens the site homepage using the external-link icon.
 

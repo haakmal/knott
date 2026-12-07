@@ -1,5 +1,17 @@
 # Changelog
 
+## 04.3 — Website theme selector / 0.6.0-rc.5 — 2026-12-07
+
+- Added **Appearance → Website → Theme**, with a Preview link and a collapsed Add theme control for an existing theme folder. Mode and Density remain immediate Workbench preferences for the current browser.
+- Moved website theme selection out of Publishing. Publishing retains homepage String, page routes, branch and deployment settings, and saves only its own changed fields so it cannot overwrite a newer theme choice.
+- Added an optional `fabric.themes` list to the existing manifest. Older projects retain the three starter choices and their current custom theme. Registering a folder and choosing it can be saved together as one normal manifest draft, without editing YAML manually.
+- Check a selected or newly added theme's `index.html`, `knot.html` and `style.css` before saving. Missing files or failed reads retain input and existing drafts. Registration adds an existing folder to the choices; it does not upload or install theme code.
+- Preserved the current theme contract: selected website styles, built-in homepage presentation and generated collection/detail templates use the choice; authored root homepage markup and placed weave embeds remain intact.
+- Updated the release URLs through the settings and Loom loading path. Workbench uses one versioned core client, with the same project root and browser storage keys, so cached older setters cannot reject the new setting.
+- Added focused configuration, controller, cache-path and custom-theme publication checks. The user's README prose is unchanged; its release label is updated. No collection data, theme source files, saved weaves, brand artwork or dependencies are replaced.
+
+Apply over **04.2.1**, or directly over **04.2**. See `docs/updates.md` and `docs/verification.md`.
+
 ## 04.2.1 — Loom loading / 0.6.0-rc.4 — 2026-12-07
 
 - Added release queries to the Workbench entry script, lazy Loom import, Input dependency chain and Loom/weave stylesheet links. An older cached unversioned module can no longer hide the new Control selector after the updated Workbench HTML loads.

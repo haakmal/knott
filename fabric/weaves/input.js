@@ -2,9 +2,9 @@
 import { assertRecords } from '../../knott/core/validation.js';
 import { sameData } from '../../knott/core/layout.js';
 import { fieldInputValue, fieldInputText, fieldLabel, hasFieldValue as present } from '../../knott/core/field-values.js';
-import { inputControl, inputMode, inputField, resolveInputValues, resolveInputTarget, normaliseInputContext } from './input-config.js?v=0.6.0-rc.4';
+import { inputControl, inputMode, inputField, resolveInputValues, resolveInputTarget, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5';
 
-export { validateInputWeave } from './input-config.js?v=0.6.0-rc.4';
+export { validateInputWeave } from './input-config.js?v=0.6.0-rc.5';
 
 const copy = value => structuredClone(value);
 let sequence = 0;

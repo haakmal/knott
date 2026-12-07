@@ -1,20 +1,23 @@
-import { knott } from '../core/knott.js';
+import { knott } from '../core/knott.js?v=0.6.0-rc.5';
 import { parse, stringify } from '../core/yaml.js';
-import { GitHubRepository } from '../core/github.js';
+import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5';
 import { createRepositorySession } from '../core/repository-session.js';
 import { monitorPublication } from '../core/publishing.js';
 import { assertSchema } from '../core/validation.js';
 import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { createAppearance } from './appearance.js';
+import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5';
 import { recordView, fieldsTable } from './records.js';
-import { mountGettingStarted } from './getting-started.js';
+import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5';
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js';
 import { recordFields, fieldTypes } from './fields.js';
 import { createToast } from './toasts.js';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
+
+export { knott };
 
 const $ = id => document.getElementById(id);
 const toaster = createToast($('toast'), { duration: 10000 });
@@ -100,7 +103,7 @@ async function switchWorkspace(next) {
   if(next==='loom'&&!loom) {
     $('loom-view').disabled=true;
     try {
-      loomMount ||= import('./loom.js?v=0.6.0-rc.4').then(({mountLoom})=>mountLoom({host:$('loom-workspace'),knott,notify,onDirty:updateStatus}));
+      loomMount ||= import('./loom.js?v=0.6.0-rc.5').then(({mountLoom})=>mountLoom({host:$('loom-workspace'),knott,notify,onDirty:updateStatus}));
       loom=await loomMount;
     } catch(error) { loomMount=null;throw error; }
     finally { $('loom-view').disabled=false; }
@@ -529,7 +532,10 @@ function newString() {
 const appearancePreferences = createAppearance({ button: $('theme-toggle'), notify });
 
 function appearance() {
-  if (!projectPanel('Appearance', 'appearance')) return;
+  const current = projectPanel('Appearance', 'appearance');
+  if (!current) return;
+  const heading = el('div', null, 'section-heading');
+  heading.append(el('h3', 'Workbench'), helpHint('Mode and density apply immediately in this browser. They do not change the website or create project drafts.', 'Help: Workbench appearance'));
   const mode = formField('Mode', appearancePreferences.mode, appearancePreferences.setMode, {
     options: [
       { value: 'auto', label: 'Automatic' },
@@ -538,12 +544,39 @@ function appearance() {
     ]
   });
   mode.input.id = 'appearance-mode';
+  mode.input.name = 'appearance-mode';
   mode.wrapper.querySelector('label').htmlFor = mode.input.id;
   const density = formField('Density', appearancePreferences.density, appearancePreferences.setDensity, {
     options: ['comfortable', 'compact']
   });
-  $('project-detail').append(mode.wrapper, density.wrapper);
-  $('project-actions').append(el('span', null, 'grow'), button('Done', () => closeProject(), 'primary'));
+  density.input.name = 'appearance-density';
+  $('project-detail').append(heading, mode.wrapper, density.wrapper);
+  let website;
+  const saveAppearance = safe(async () => {
+    if (projectEditor !== current || uiBusy || !website?.dirty || website.checking) return;
+    await operation(async () => {
+      const patch = await website.prepareSave();
+      if (projectEditor !== current || !patch) return;
+      if (Object.keys(patch).length) await knott.setFabric(patch);
+      current.dirty = false;
+      await renderNav(); closeProject(true); updateStatus();
+      notify(draftNotice('Website appearance saved'), 'success');
+    });
+  });
+  const save = button('Save', saveAppearance, 'primary', 'floppy-disk');
+  save.id = 'appearance-save'; save.disabled = true;
+  current.save = saveAppearance;
+  website = mountSiteAppearance({
+    host: $('project-detail'), knott, fabric: manifest.fabric, projectRoot,
+    isCurrent: () => projectEditor === current,
+    onChange: ({dirty, checking}) => {
+      if (projectEditor !== current) return;
+      current.dirty = dirty; $('project-state').textContent = dirty ? 'Unsaved' : '';
+      save.disabled = !dirty || checking;
+    },
+    onError: showError
+  });
+  $('project-actions').append(el('span', null, 'grow'), button('Done', () => closeProject(), 'quiet'), save);
 }
 function savePreference(key,value) { try{localStorage.setItem(key,value);}catch{notify('This preference will last for this visit only.');} }
 function rememberPublication(value) {
@@ -570,7 +603,7 @@ function checkPublication() {
 async function openPublishing() {
   const current=projectPanel('Publishing','publishing');if(!current)return;
   const settings={enabled:publishingEnabled(),branch:manifest.publishing?.branch || 'main',workflow:manifest.publishing?.workflow || 'knott-publish.yml'};
-  const fabric={theme:manifest.fabric?.theme || 'index',string:manifest.fabric?.string || Object.keys(manifest.strings)[0] || ''};
+  const fabric={string:manifest.fabric?.string || Object.keys(manifest.strings)[0] || ''};
   const pages=Object.fromEntries(Object.entries(manifest.strings).map(([name,definition])=>[name,{enabled:definition.publish?.enabled===true,path:definition.publish?.path || name}]));
   const original={settings:structuredClone(settings),fabric:structuredClone(fabric),pages:structuredClone(pages)};
   const root=$('project-detail'), heading=el('div',null,'field-head');
@@ -578,9 +611,7 @@ async function openPublishing() {
   heading.append(publishToggle,helpHint('Save keeps drafts in this browser. Publish commits them to GitHub; the included workflow runs Node and deploys the generated pages. In GitHub, choose Settings → Pages → Source → GitHub Actions once.','Help: Publish site'));
   const enabled=el('div',null,'field');enabled.append(heading);root.append(enabled);
   const branch=formField('Publishing branch',settings.branch,value=>{settings.branch=value.trim();modifiedProject();},{hint:'Connect to this same branch before publishing. The workflow reads this setting from knott.yaml.'});branch.input.name='publishing-branch';root.append(branch.wrapper);
-  const themes=[...new Set(['index','editorial','table',fabric.theme])];
-  root.append(formField('Theme',fabric.theme,value=>{fabric.theme=value;modifiedProject();},{options:themes,hint:'The homepage and individual pages use this theme. Theme files remain ordinary editable HTML and CSS in fabric/themes/.'}).wrapper);
-  const home=formField('Homepage string',fabric.string,value=>{fabric.string=value;modifiedProject();},{options:Object.entries(manifest.strings).map(([value,definition])=>({value,label:definition.label || value})),hint:'The string shown on the homepage. Enable pages below for clickable clean URLs.'});home.input.disabled=!Object.keys(manifest.strings).length;root.append(home.wrapper);
+  const home=formField('Homepage string',fabric.string,value=>{fabric.string=value;modifiedProject();},{options:Object.entries(manifest.strings).map(([value,definition])=>({value,label:definition.label || value})),hint:'The string shown on the homepage. Choose the website theme in Appearance. Enable pages below for clickable clean URLs.'});home.input.name='homepage-string';home.input.disabled=!Object.keys(manifest.strings).length;root.append(home.wrapper);
   const pageHeading=el('div',null,'section-heading');pageHeading.append(el('h3','Pages'),helpHint('Enable individual pages for each string that needs them. These switches control generated pages, not data privacy. Source data used by the browser workbench is included in the public site.','Help: Pages'));root.append(pageHeading);
   for(const [name,value] of Object.entries(pages)) {
     const group=el('div',null,'field');
@@ -865,7 +896,7 @@ $('strings').onchange=safe(async()=>{const next=$('strings').value;if(canLeave()
 $('search').oninput=renderRecords;$('list-view').onclick=()=>{view='list';renderRecords();};$('table-view').onclick=()=>{view='table';renderRecords();};
 function closeEditor(){if(uiBusy)return;if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderFieldList(editor);}catch(error){showError(error);}return;}dismiss();}
 $('close').onclick=closeEditor;$('form-tab').onclick=safe(()=>switchEditorTab('form'));$('source-tab').onclick=safe(()=>switchEditorTab('source'));
-$('appearance').onclick=appearance;$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
+$('appearance').onclick=safe(appearance);$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
 $('getting-started').onclick=openGettingStarted;
 $('connection-button').onclick=safe(openRepository);
 $('publishing-settings').onclick=safe(openPublishing);

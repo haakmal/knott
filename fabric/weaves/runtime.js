@@ -1,8 +1,8 @@
 /** Small data operations shared by the Loom and ordinary HTML pages. */
 import { parse } from '../../knott/core/yaml.js';
 import { knotHref } from '../../knott/core/routes.js';
-import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.4';
-import { inputMode, normaliseInputContext } from './input-config.js?v=0.6.0-rc.4';
+import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.5';
+import { inputMode, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5';
 
 const own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined;
 const empty = value => value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);

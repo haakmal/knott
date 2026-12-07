@@ -2,7 +2,7 @@
 
 A small Git-based CMS for data-driven websites.
 
-**Release candidate 04.2.1 · 0.6.0-rc.4**
+**Release candidate 04.3 · 0.6.0-rc.5**
 
 ---
 

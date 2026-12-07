@@ -22,6 +22,14 @@ The CMS can run without the publisher. A website can use the data API without a 
 
 Schemas select data; editable HTML/CSS themes control layout. Board games are the reference application. Play history is a separate collection of events so counts and last-played dates can be derived. Other applications can use different strings and fields.
 
+## Website themes
+
+Appearance separates immediate Workbench preferences from the website's saved theme choice. Website selection and optional registration live in `knott.yaml` as `fabric.theme` and `fabric.themes`; Homepage String and page routes remain in Publishing. A custom theme is an existing folder registered through Appearance, using the same manifest draft and Git flow as other project settings.
+
+Explicit registration works on static hosts without server directory listings or a separate catalog service. The starter list is used when no registration list exists, and the current custom theme stays selectable. Appearance checks the selected folder's templates and stylesheet before saving; the core setter validates configuration independently of whether those files have been deployed yet.
+
+The theme gallery is a preview. Selection controls website styles, built-in presentation and generated collection/detail templates. Root homepage HTML and its placed weaves remain authored site content. Theme files are trusted code added through the editor or Git; the selector does not upload or install them.
+
 ## Editing and interaction
 
 Workbench and Loom are separate views in one shell. The Workbench selects data; the Loom configures its use. Switching preserves unfinished forms. Shared project settings and publish review have their own dialog, independent of either workspace's editor. Getting started uses that dialog for a short, reopenable guide; it is not a mandatory tour and does not replace sample or user data.

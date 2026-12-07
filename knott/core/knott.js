@@ -4,6 +4,7 @@ import { assertSchema, assertRecords, isObject, validKey } from './validation.js
 import { isEntryOnly, knotSlug, slugify, stringPath } from './routes.js';
 import { relocatePath, relocateManifest, sameData } from './layout.js';
 import { fieldDefaults } from './field-values.js';
+import { assertThemeList } from './themes.js?v=0.6.0-rc.5';
 
 const copy = value => structuredClone(value);
 const newId = () => globalThis.crypto?.randomUUID?.() || `knot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -363,9 +364,10 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
   }
   async function setFabric(patch) {
     return locked(async () => {
-      if (!isObject(patch) || Object.keys(patch).some(key => !['theme', 'string'].includes(key))) throw new Error('Unknown fabric setting.');
+      if (!isObject(patch) || Object.keys(patch).some(key => !['theme', 'string', 'themes'].includes(key))) throw new Error('Unknown fabric setting.');
       const manifest = await config(), next = { ...manifest.fabric, ...copy(patch) };
       if (next.theme !== undefined && !validKey(next.theme)) throw new Error('Use a simple theme folder name.');
+      if (next.themes !== undefined) assertThemeList(next.themes);
       if (next.string !== undefined && !Object.hasOwn(manifest.strings, next.string)) throw new Error('Choose an existing home string.');
       manifest.fabric = next;
       await stageMany([{ path: 'knott.yaml', source: stringify(manifest) }], '*'); return copy(next);

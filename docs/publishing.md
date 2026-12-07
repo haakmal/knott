@@ -6,7 +6,9 @@ The browser commits source. GitHub Actions runs Node, generates `dist/` and depl
 
 For a new fork, follow [Getting started](getting-started.md#fork-and-publish-a-copy) through the first deployment. Keep `.github/workflows/knott-publish.yml`, enable workflows if prompted, choose **GitHub Actions** as the Pages source, and run **Publish Knott** on the configured publishing branch. Then open Workbench at the deployed website's `/knott/` path, including any repository prefix.
 
-In Workbench, open **Repository** and connect your repository and publishing branch. A fork uses its own owner and repository name. In **Publishing**, enable **Publish site**, select the theme/homepage String and enable individual pages as needed. Save these settings before publishing them.
+In Workbench, open **Repository** and connect your repository and publishing branch. A fork uses its own owner and repository name. In **Publishing**, enable **Publish site**, select the homepage String and enable individual pages as needed. Choose the website theme in **Appearance → Website → Theme**. Save the changed settings before publishing them.
+
+Theme selection is a manifest draft. A custom theme's HTML, CSS and JavaScript must also be present in the repository before the selected theme can build. When testing a new folder locally, commit those files with the exported manifest, or deploy the folder before selecting it from the hosted Workbench. See [Add a theme](fabric.md#add-a-theme).
 
 A fine-grained token needs access to the chosen repository and **Contents: read and write**; **Actions: read** is optional for status checks. Installing workflow files with a token may also require **Workflows: write**. Ordinary content edits do not modify workflows. Enter the token only in Repository: it must not be stored in project YAML, an HTML embed or a commit.
 

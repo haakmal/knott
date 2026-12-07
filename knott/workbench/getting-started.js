@@ -26,7 +26,7 @@ export function mountGettingStarted({ host, actions, onWorkbench, onRepository, 
     },
     {
       title: 'Publish your website',
-      description: 'Choose the theme and pages, then review your saved drafts before publishing.',
+      description: 'Set the homepage and pages, then review your saved drafts before publishing. Choose the website theme in Appearance.',
       action: 'Publishing', icon: 'cloud-arrow-up', run: onPublishing
     },
     {

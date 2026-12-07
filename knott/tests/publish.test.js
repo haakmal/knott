@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { publish, renderTemplate } from '../publish.mjs';
 import { stringify } from '../core/yaml.js';
 import { generateEmbed } from '../../fabric/weaves/runtime.js';
 import { copyProjectFixture } from './project-fixture.js';
+import { createKnott } from '../core/knott.js';
+import { checkTheme } from '../core/themes.js';
 
 const sourceRoot = fileURLToPath(new URL('../../', import.meta.url));
 const read = (root, file) => fs.readFile(path.join(root, file), 'utf8');
@@ -322,6 +324,37 @@ test('custom-domain roots and selected themes are reflected in generated HTML', 
   assert.match(home, /rel="canonical" href="https:\/\/games\.example\/"/);
   await publish({ root, baseURL: 'http://localhost:8000/' });
   assert.match(await read(root, 'dist/index.html'), /rel="canonical" href="http:\/\/localhost:8000\/"/);
+});
+
+test('a registered custom theme publishes its templates and styles while preserving homepage embeds', async t => {
+  const { root, config } = await fixture(t);
+  const home = (await read(root, 'index.html')).replace('<!--knott:content-->', `${generateEmbed('placed-picker')}\n<!--knott:content-->`);
+  await write(root, 'index.html', home);
+  await write(root, 'fabric/themes/shelf/index.html', '<!doctype html><html><head>{{head}}<link rel="stylesheet" href="style.css"></head><body data-selected="shelf-index"><h1>{{title}}</h1>{{content}}</body></html>');
+  await write(root, 'fabric/themes/shelf/knot.html', '<!doctype html><html><head>{{head}}<link rel="stylesheet" href="style.css"></head><body data-selected="shelf-knot"><h1>{{title}}</h1>{{content}}</body></html>');
+  await write(root, 'fabric/themes/shelf/style.css', 'body { color: #222; }');
+  const client = createKnott({base: pathToFileURL(`${root}${path.sep}`), storage: null, fetcher: async url => {
+    try {const source = await fs.readFile(url, 'utf8'); return {ok: true, status: 200, text: async () => source};}
+    catch (error) {if (error.code !== 'ENOENT') throw error; return {ok: false, status: 404};}
+  }});
+  await checkTheme(client, 'shelf');
+  await client.setFabric({theme: 'shelf', themes: ['index', 'shelf']});
+  assert.deepEqual(client.changes().map(change => change.path), ['knott.yaml']);
+  const changed = await client.config();
+  assert.deepEqual(changed.strings, config.strings);
+  assert.deepEqual(changed.publishing, config.publishing);
+  // Committing the manifest draft makes the selection available to publishing.
+  await write(root, 'knott.yaml', client.changes()[0].source);
+  await publish({root, baseURL: 'https://example.test/Knott/'});
+  const builtHome = await read(root, 'dist/index.html');
+  assert.match(builtHome, /href="\/Knott\/fabric\/themes\/shelf\/style\.css"/);
+  assert.match(builtHome, /data-knott-weave="placed-picker"/);
+  assert.doesNotMatch(builtHome, /data-selected="shelf-index"/);
+  assert.match(await read(root, 'dist/games/index.html'), /data-selected="shelf-index"/);
+  assert.match(await read(root, 'dist/games/azul/index.html'), /data-selected="shelf-knot"/);
+  assert.equal(await read(root, 'dist/fabric/themes/shelf/style.css'), 'body { color: #222; }');
+  assert.equal(await read(root, 'dist/knott.yaml'), await read(root, 'knott.yaml'));
+  assert.equal(await read(root, 'index.html'), home);
 });
 
 test('social images use the same project-root URL rules as visible content', async t => {

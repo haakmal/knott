@@ -1,5 +1,38 @@
 # Updates
 
+## 04.2 / 04.2.1 → 04.3: Website theme selector
+
+Version **0.6.0-rc.5** puts website theme selection in **Appearance → Website**, alongside a Preview link and an optional Add theme control. **Workbench** in the same panel retains immediate Mode and Density preferences. Website changes use **Save** to stage a normal browser draft and **Publish** to apply it to the hosted site.
+
+Apply the **update** TAR over **04.2 or 04.2.1**, from the project root containing `package.json` and `knott.yaml`. Save open forms and review local source edits before extraction:
+
+```bash
+git status --short
+tar -xf ~/Downloads/knott-04.3-theme-selector-update.tar
+git diff --stat
+npm run check
+```
+
+Your existing static server remains supported. For a project at `http://localhost/Knott/`, open `http://localhost/Knott/knott/?v=04.3` once to load the updated Workbench HTML. No switch to the npm server or browser-storage reset is needed. If you serve generated `dist/`, rebuild it using your actual site URL before checking that output; `npm run check` leaves existing output intact.
+
+Open **Appearance**, choose a **Website → Theme**, and use **Preview** to inspect its source page without saving. Choose **Save** when ready. Then review and publish the manifest draft in the normal way. Website theme selection has moved out of **Publishing**; homepage String and page/deployment settings remain there.
+
+To register a custom theme, first place its folder under `fabric/themes/` with `index.html`, `knot.html` and `style.css`. In Appearance, open **Add theme**, enter its simple folder name, choose **Add**, then **Save**. Hosted Workbench must be able to read those files before registration, so commit/deploy the folder first if using the hosted site. A local Workbench can check local files, which must then accompany the configuration in Git. See [Website themes](fabric.md) for the complete contract.
+
+No manifest edit is required to install this code update. The optional registered-theme list is written only when used; existing projects and custom selected themes retain their choices. Website selection controls the existing styles and collection/detail templates, retaining custom root homepage HTML and placed weaves. Workbench Mode and Density are browser preferences and are not included in that project draft.
+
+After checking the intended changes:
+
+```bash
+git add -A
+git diff --cached --stat
+git commit -m "Add website theme selection to Appearance (04.3)"
+```
+
+Push when ready to deploy; pull any remote CMS commits before pushing and do not force-push over them. The full TAR is for a fresh folder. The update includes the README with its supplied prose intact and only the release label changed for this increment. Review newer local README changes before committing.
+
+Rollback: revert this code-update commit. Existing `fabric.theme` choices remain readable by earlier code; that code ignores the optional theme list. Retain custom theme folders while a selected theme uses them. Content and browser drafts need no migration.
+
 ## 04.2 → 04.2.1: Loom loading
 
 Version **0.6.0-rc.4** fixes an older cached Loom module hiding the Input Control selector. The reported page still said **Input form**, while a fresh request and private browsing showed the new **Input** option. Workbench loads Loom on demand, so its module and related Input assets now use explicit release query strings. The source files remain ordinary HTML, CSS and JavaScript.
