@@ -1,5 +1,12 @@
 # Changelog
 
+## Documentation — Practical theming guide — 2026-12-09
+
+- Expanded the website theme guide with a copy-and-customise first theme, required file roles, optional supporting folders and source-versus-generated page workflows.
+- Clarified homepage ownership, template slots, project-relative asset paths, clean routes, Entry only records and theme-defined appearance controls.
+- Added guidance for placing and styling weaves, sharing draft-aware clients with Input controls, maintaining stable entry paths and distributing updates without overwriting site content.
+- Kept the public Knott 04.3 template contract and runtime version unchanged. This is a documentation-only update; no theme installation or content migration is required.
+
 ## 04.3 — Website theme selector / 0.6.0-rc.5 — 2026-12-07
 
 - Added **Appearance → Website → Theme**, with a Preview link and a collapsed Add theme control for an existing theme folder. Mode and Density remain immediate Workbench preferences for the current browser.
