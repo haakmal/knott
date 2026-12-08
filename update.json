@@ -1,0 +1,65 @@
+{
+  "format": 1,
+  "id": "04.3.1",
+  "description": "Compact Workbench tables and checked update guidance",
+  "date": "2026-12-09",
+  "baseCore": "0.6.0-rc.5",
+  "dataMigration": null,
+  "files": [
+    {
+      "path": "knott/index.html",
+      "before": "07c3b117eef0880e52969bfd48b60bc7e227732ec24dd4b1464088f61ed6e211",
+      "after": "bd60a50a9152f24a8bcc82600eae481a2417ad4188f6ba14c86a71c9e6cfd7df"
+    },
+    {
+      "path": "knott/workbench/records.js",
+      "before": "a4382b8689f1a292ca19f57c804158d7e39594af99a6509127b489d3933b79f3",
+      "after": "e5454b83b14f74e5dd7d395ffe237cfee0160362cfb7ff6c2f68194452dad715"
+    },
+    {
+      "path": "knott/workbench/styles/workbench.css",
+      "before": "2a731cf1de6db31b399959b446d6150082b9744f2ab246a7a538d70f514bce88",
+      "after": "015936a43e4acc0d74ec11a1ef7b94458bdbe05715f72dfbb5f4830c5339a727"
+    },
+    {
+      "path": "knott/workbench/workbench.js",
+      "before": "3afe0d5479588ae934401fd10ef7beae88a9154c771ec168066591eaad76904c",
+      "after": "80afb5cf23f079f62951002e91dc452db0d6ce3e120a02833e716d340c892c5b"
+    },
+    {
+      "path": "knott/tests/workbench.test.js",
+      "before": "da2d435bc80a6f3989940b81010468b60b96945cea98e32fd508cf20e6cb89a5",
+      "after": "2d2fbc026fb27f2e7e0c31ac400cf9addd8b2ed899c56a17372aa9cba57a5b55"
+    },
+    {
+      "path": "knott/tests/asset-loading.test.js",
+      "before": "505ac879e1a562a96f2cba756aea70800f171d2a52d15c87f8bc7eab5aad60bd",
+      "after": "820215234bf888252c6da2c4b2e992b9b52d69fbd8501b89fb6900d5c1941ba0"
+    },
+    {
+      "path": "knott/tests/docs.test.js",
+      "before": "8fbd9e8c76df21258f28341ce879b3b6526c64867f1924e57292afec6887d5ca",
+      "after": "1ed4f2884244bf51d9204c3ef08802abba491ebfb109410b1d298da76d5b9f63"
+    },
+    {
+      "path": "docs/guide.js",
+      "before": "5bf111836fa5ccb4d8615a4453fccc30b20ba1e5104cd2612509a13f6df21661",
+      "after": "383182630e389284a25db58fcd81b15377dccf1097067ec5f154b2e06314f544"
+    },
+    {
+      "path": "docs/index.html",
+      "before": "bfb1a1da4063ab4753d26ad9f722329a6cd0f0b593d68aa42c949615f0ee3804",
+      "after": "1caae34bf14285e4ce7d31218d3feaf50e0d6d2a2386e420aee0f30ad98d9a3d"
+    },
+    {
+      "path": "docs/updating-knott.md",
+      "before": null,
+      "after": "5a499bbbf97c47ec7446c7266cd715ea756d2266f91e3c6acb94dca1032c1a77"
+    },
+    {
+      "path": "knott/updates/04.3.1.md",
+      "before": null,
+      "after": "929a65f9227668eb0d0375c0bef741771c16a6c1c25f91e9addd37b3da1229a2"
+    }
+  ]
+}

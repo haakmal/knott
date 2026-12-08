@@ -1,0 +1,77 @@
+{
+  "update": "04.3.1",
+  "date": "2026-12-09",
+  "node": "24.22.3",
+  "dataMigration": null,
+  "payload": {
+    "replacements": 9,
+    "additions": 2
+  },
+  "checks": [
+    {
+      "suite": "Knott",
+      "passed": 333,
+      "failed": 0,
+      "skipped": 0,
+      "sampleBuild": {
+        "pages": 8,
+        "knots": 6
+      }
+    },
+    {
+      "suite": "Boardgame Shelf",
+      "passed": 398,
+      "failed": 0,
+      "skipped": 0,
+      "sampleBuild": {
+        "pages": 8,
+        "knots": 6
+      }
+    },
+    {
+      "suite": "Installer",
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0,
+      "sampleBuild": null
+    }
+  ],
+  "installationCases": [
+    {
+      "name": "Knott 04.3",
+      "targets": 11,
+      "unlistedFilesPreserved": 293,
+      "dryRunUnchanged": true,
+      "repeatedApplyUnchanged": true,
+      "customPackageVersion": null
+    },
+    {
+      "name": "Boardgames 01.4",
+      "targets": 11,
+      "unlistedFilesPreserved": 203,
+      "dryRunUnchanged": true,
+      "repeatedApplyUnchanged": true,
+      "customPackageVersion": null
+    },
+    {
+      "name": "Boardgames customised",
+      "targets": 11,
+      "unlistedFilesPreserved": 204,
+      "dryRunUnchanged": true,
+      "repeatedApplyUnchanged": true,
+      "customPackageVersion": "1.2.3"
+    }
+  ],
+  "otherChecks": {
+    "unrelatedWorkingDirectoryUnchanged": true,
+    "directoryAliasesAndSpaces": true,
+    "newGuidesRendered": true,
+    "localGuideLinksResolved": 3,
+    "allUnlistedFilesRetainHashesAndModes": true
+  },
+  "browserLayout": {
+    "verified": false,
+    "note": "DOM tests cover event and data behavior. Native rendering, row heights, touch and scrollbar appearance require a browser check."
+  },
+  "scope": "Local checked package only. No release was uploaded to GitHub and no data migration or browser updater was implemented."
+}

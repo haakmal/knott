@@ -1,80 +1,99 @@
-<img src="knott/brand/wordmark.svg" width="180" height="100" alt="Description">
+# Knott 04.3.1 — Compact tables
 
-A small Git-based CMS for data-driven websites.
+Maintenance update for Knott 04.3 / core asset version 0.6.0-rc.5. The same package applies to the current Boardgame Shelf copy, including its 01.4 cleanup fix, when the listed original files match.
 
-**Release candidate 04.3 · 0.6.0-rc.5**
+**Data migration: none.** The update changes the Workbench and its guides. Full field values remain intact. Your site data, configuration, theme, saved weaves, homepage and repository documents are not replaced.
 
----
+## What changes
 
-\
-Knott emerged from an attempt at making a board game cataloging website. It turned into something modular and more freeing which I decided would be best shared with the world.
+- Long values stay on one line and scroll inside their column. This includes URLs, notes, tags and the Fields table's keys.
+- Record names and headings use ellipsis. Inspect/Edit still opens the complete record or field.
+- Only overflowing values become keyboard-focusable. Interacting with them does not unexpectedly open the detail pane.
+- Table view remains horizontally scrollable on small screens. List view and the editor keep their existing behavior.
+- Changed Workbench assets have patch-specific URLs, without changing the shared core module or draft-storage location.
+- Documentation gains **Updating Knott** and a separate **Knott 04.3.1 changes** entry, leaving your application's changelog intact.
 
-In this Git-based CMS you can edit YAML records and fields in the browser, use compilings of data in ordinary HTML, CSS and JavaScript, or publish as static pages with clean URLs. Knott's _Workbench_ provides a clean way to edit data and what I call the _Loom_ for configuring reusable components called _Weaves_.
+## Install
 
-No framework, database or package installation is required.Simply fork and follow the instructions in the `docs/`.
+This is a **checked package**, not a TAR to extract over your site. It unpacks into its own staging folder. The preview lists every target file before you apply it.
 
-## Ideology
+Use Node 24 or newer. Save open forms. Keep or export pending browser drafts; do not clear browser storage. Preserve your current code in Git before installation. If you are not using Git, make a separate copy of the project first.
 
-Knott follows a simple ideology of being data-first. All data is considered a _string_, and collections of strings make up a _knot_. These knot's form the _fabric_ of what makes the website on the other end. Knott's workbench lets you put together you strings and knotts, and the dedicated _Loom_ in the workbench lets you bring together your strings and knots into _weaves_, collections of data that make sense or have purpose, all compiled into your web pages.
+Extract the downloaded archive outside the project:
 
-This ideology is what drives the data-first approach and is what you see throughout the code. It's is all thematic through, so feel free to make it your own.
-
-## Try it locally
-
-Download the full release into an empty folder, or clone your repository. With **Node 24 or later**, run from that folder:
-
-```sh
-npm run dev
+```bash
+tar -xf ~/Downloads/knott-04.3.1-compact-tables-update.tar -C ~/Downloads
 ```
 
-Open the [Workbench](http://localhost:8000/knott/) and choose a record to edit. Don't forget to **Save** as it keeps a draft in your browser. No account or repository connection is needed to try it.
+From the root of **boardgame-shelf**, or from the root of your **Knott** repository:
 
-For a hosted copy, follow [Getting started](docs/getting-started.md) to fork the repository, enable GitHub Pages and connect your Workbench. The project menu's **Getting started** guide can be reopened whenever you need it.
+```bash
+git status --short
+node ~/Downloads/knott-04.3.1-compact-tables/update.mjs --root "$PWD"
+```
 
-## The basic workflow
+If the preview reports a conflict, no project file has changed. It names the edited or incompatible file. Review that file against the replacement under the package's `files/` folder. The installer has no force option; do not edit hashes to bypass its checks.
 
-1. In **Workbench**, choose a **String** (collection). Edit its **Knots** (records), **Fields** or **Presentation**.
-2. **Save** a browser draft. **Publish** reviews selected YAML changes, commits them to GitHub and starts the static-site build.
-3. In **Loom**, choose a Randomiser, Filtered list, Counter or Input. Configure it, try the preview and save it.
-4. Place its copied embed in your source HTML once. Later changes to that saved weave use the same Save and Publish workflow.
+When the preview is correct:
 
-Input can be a form, button, number entry, text area or toggle. These controls add records, edit fields or adjust numbers in the current browser's drafts. They do not send visitors' submissions to the site owner. The preview checks input without saving it. See [Input controls](docs/loom.md#input-forms).
-
-## Project structure
-
-| Path         | Purpose                                                  |
-| ------------ | -------------------------------------------------------- |
-| `knott/`     | CMS, data API, bundled dependencies, tests and publisher |
-| `data/`      | Your records and field definitions                       |
-| `fabric/`    | Website themes, styles, scripts, media and weaves        |
-| `docs/`      | Guides and reference                                     |
-| `knott.yaml` | Project settings and collection paths                    |
-| `index.html` | Website homepage                                         |
-
-Themes are ordinary editable files. Generated `dist/` is build output and is ignored by Git. A fork can change any part of the project; keeping site-specific work in `data/` and `fabric/` makes CMS updates easier to review.
-
-## Guides
-
-[Getting started](docs/getting-started.md) · [Workbench](docs/workbench.md) · [Loom](docs/loom.md) · [Weave recipes](docs/weave-recipes.md) · [Publishing](docs/publishing.md) · [Themes](docs/fabric.md) · [Data API](docs/api.md) · [Updates](docs/updates.md)
-
-The [docs index](docs/README.md) explains the terms. [Decisions](docs/decisions.md) describes the deliberately limited scope. Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
-
-## Before using your own content
-
-Browser drafts do not change files on disk. Publish and pull, or export drafts, before a local build. Deployed YAML and schemas are public website files, including entry-only records and collections without pages. Repository credentials stay separately in browser storage and are not included in project files or draft exports.
-
-Use a different port for each local checkout, such as `npm run dev -- --port 8123` for a fork. Reusing the same URL also reuses its browser drafts and repository connection; check the destination before publishing. [Getting started](docs/getting-started.md#fork-and-publish-a-copy) explains which changes are included when you fork.
-
-YAML form saves preserve values but normalise formatting and discard comments. HTML and CSS edits use your editor and Git; they are not pending YAML drafts in Workbench.
-
-## Development
-
-```sh
+```bash
+node ~/Downloads/knott-04.3.1-compact-tables/update.mjs --root "$PWD" --apply
 npm run check
+git diff --stat
+git diff
+git status --short
 ```
 
-This runs the tests and builds a fixture project. See [Contributing](CONTRIBUTING.md) for the source map and checks, and [Verification](docs/verification.md) for what has been tested. This is a release candidate; real-browser and fork/deployment acceptance checks remain part of release validation.
+The installer does not make Git commits, contact GitHub, ask for a token or build the site. Run the same commands from the other repository to apply the same patch there. A second apply is harmless: matching files are reported as already installed.
 
-## Licence
+### Check it locally
 
-Knott is available under the [MIT licence](LICENSE), copyright © 2026 Dr Haider Ali Akmal. Bundled components retain their own licences; see [Third-party notices](THIRD_PARTY_NOTICES.md).
+Open the existing Workbench URL once with `?v=04.3.1`, such as `/boardgames/knott/?v=04.3.1`. This requests current HTML while preserving the same project location and saved drafts. Try a long cover URL, a long category value and a multiline note. Scroll within a value, then use the record's name to open its full editor. Check Table/List switching and a narrow window.
+
+Open Documentation and choose **Updating Knott**. If its menu is cached, use `/boardgames/docs/?guide=updating-knott&v=04.3.1`, adapting the project prefix to your own URL.
+
+The tests use a simulated DOM for the Workbench. Actual scrollbar appearance and native touch behavior still need checking in your browser; thin native scrollbars follow your operating system. Their presence can add a little row height while values remain single-line.
+
+### Commit and deploy
+
+Stage the explicit update files after reviewing them:
+
+```bash
+git add knott/index.html knott/workbench/records.js \
+  knott/workbench/workbench.js knott/workbench/styles/workbench.css \
+  knott/tests/workbench.test.js knott/tests/asset-loading.test.js \
+  knott/tests/docs.test.js docs/index.html docs/guide.js \
+  docs/updating-knott.md knott/updates/04.3.1.md
+git diff --cached --stat
+git commit -m "Apply Knott 04.3.1 compact tables update"
+```
+
+Push when ready to deploy, incorporating newer remote content commits first. `npm run check` builds an isolated fixture and does not change your generated website. If your server serves `dist/`, rebuild the real site using its actual base URL as described in your Publishing guide.
+
+Rollback is a normal `git revert` of this patch commit. No reverse data migration is required.
+
+## Package contents and limits
+
+The manifest lists **11 installed files: nine replacements and two additions**. Every other project file is preserved. This includes root README, CONTRIBUTING, CHANGELOG and package metadata; all YAML and themes; `knott/project.js`; the Boardgames publisher enhancement; and application-specific tests and cleanup scripts.
+
+`update.json` contains expected original and replacement SHA-256 hashes. The runner checks the full package, target paths and installed file baselines before writing. It refuses unexpected files, symlinks within target paths, modified originals and colliding additions. It resolves the explicit project root, including a directory alias, independently of the current working directory.
+
+Writes are staged as complete files. A normal write failure triggers a rollback attempt; unexpected intervening edits are retained and reported. This is not a multi-file crash/power-loss transaction. The installer retains no permanent backup; keep your pre-update commit or project copy until verification is complete. Hash checks protect file integrity and local changes, not the identity of the package publisher.
+
+The root package and release metadata remain site-owned. The shared core asset version remains 0.6.0-rc.5, while changed assets carry `patch=04.3.1`. The installed maintenance increment is recorded in `knott/updates/04.3.1.md`.
+
+## Data migrations
+
+This maintenance installer requires `dataMigration: null`. It refuses an update that declares a migration. It does not infer conversions, modify YAML, or run arbitrary migration scripts.
+
+The installed **Updating Knott** guide sets out the required process for a future saved-format change: compatibility declaration, preservation of disk files and browser drafts, a conversion preview, validation of the actual project, a combined code/data update, and a documented rollback. A format migration must be shipped with its own implementation and instructions. There is currently no general migration screen or automatic release updater in Workbench.
+
+## Package checks
+
+The archive includes the installer's isolated tests. They use temporary fixtures and do not need a copy of your site:
+
+```bash
+node --test ~/Downloads/knott-04.3.1-compact-tables/update.test.mjs
+```
+
+See `verification.json` for this package's recorded checks. The public Knott and Boardgame Shelf test suites are run separately using `npm run check` in their respective projects.
