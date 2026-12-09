@@ -1,6 +1,6 @@
-import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.5';
+import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.6';
 import { parse, stringify } from '../core/yaml.js';
-import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.5';
+import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.6';
 import { createRepositorySession } from '../core/repository-session.js';
 import { monitorPublication } from '../core/publishing.js';
 import { referenceEditor, visibilityEditor } from './reference-editor.js?v=04.5';
@@ -8,6 +8,7 @@ import { validateConditions } from '../core/conditions.js';
 import { assertSchema } from '../core/validation.js?v=04.5';
 import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
+import { mountConfiguration } from './configuration.js?v=04.6';
 import { createAppearance } from './appearance.js';
 import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5';
 import { recordView, fieldsTable, observeTableValues } from './records.js?v=0.6.0-rc.5&patch=04.3.2';
@@ -106,7 +107,7 @@ async function switchWorkspace(next) {
   if(next==='loom'&&!loom) {
     $('loom-view').disabled=true;
     try {
-      loomMount ||= import('./loom.js?v=0.6.0-rc.5&patch=04.5').then(({mountLoom})=>mountLoom({host:$('loom-workspace'),knott,notify,onDirty:updateStatus}));
+      loomMount ||= import('./loom.js?v=0.6.0-rc.5&patch=04.6').then(({mountLoom})=>mountLoom({host:$('loom-workspace'),knott,notify,onDirty:updateStatus}));
       loom=await loomMount;
     } catch(error) { loomMount=null;throw error; }
     finally { $('loom-view').disabled=false; }
@@ -131,6 +132,7 @@ function projectPanel(title,kind) {
   const dialog=$('project-dialog');
   if(!dialog.open)projectReturnFocus=document.activeElement;
   projectEditor={kind,dirty:false};
+  dialog.classList.toggle('configuration-dialog',kind==='configuration');
   $('project-title').textContent=title;$('project-state').textContent='';
   $('project-detail').replaceChildren();$('project-actions').replaceChildren();
   if(!dialog.open){dialog.append($('toast'));dialog.showModal();}
@@ -551,6 +553,19 @@ function newString() {
 }
 const appearancePreferences = createAppearance({ button: $('theme-toggle'), notify });
 
+async function configuration() {
+  const current = projectPanel('Configuration','configuration'); if(!current)return;
+  const mounted = await mountConfiguration({root:$('project-detail'), actions:$('project-actions'), store:knott,
+    current:()=>projectEditor===current, changed:dirty=>{if(projectEditor===current){current.dirty=dirty;$('project-state').textContent=dirty?'Unsaved':'';}},
+    notify, confirmDiscard:()=>confirm('Discard unsaved changes to this file?'),
+    save:safe(async(path,source,expected)=>{
+      if(projectEditor!==current)return;
+      if(path==='knott.yaml' && workspacesDirty())throw new Error('Save or discard unfinished Workbench and Loom forms before changing project configuration.');
+      await operation(async()=>{const previous=manifest;await knott.stageConfiguration(path,source,expected);current.dirty=false;await refreshReconciledEditors([path],previous);closeProject(true);});
+      notify(draftNotice('Configuration saved'),'success');
+    })});
+  if(mounted && projectEditor===current) current.save=mounted.submit;
+}
 function appearance() {
   const current = projectPanel('Appearance', 'appearance');
   if (!current) return;
@@ -827,7 +842,7 @@ async function reviewGitHubChanges({changes=knott.changes(),reviewState,review}=
     const resolution=formField('Resolution','',()=>{},{options:[{value:'',label:'Choose a resolution'},{value:'github',label:'Use GitHub'},{value:'draft',label:'Use edited draft'}]});
     resolution.input.name='conflict-resolution';resolution.input.dataset.path=file.path;
     for(const option of resolution.input.children)if(option.value==='github')option.disabled=file.remoteSource===null;
-    const proposed=formField('Proposed YAML',draft,value=>{draft=value;modifiedProject();},{type:'textarea',hint:'Review or edit the complete file. Use edited draft keeps this text against the reviewed GitHub version. No GitHub file changes until you publish.'});
+    const proposed=formField('Proposed source',draft,value=>{draft=value;modifiedProject();},{type:'textarea',hint:'Review or edit the complete file. Use edited draft keeps this text against the reviewed GitHub version. No GitHub file changes until you publish.'});
     proposed.input.className='source-editor';proposed.input.rows=10;proposed.input.name='conflict-source';proposed.input.dataset.path=file.path;
     resolution.input.addEventListener('change',()=>{
       const next=resolution.input.value;
@@ -916,7 +931,7 @@ $('strings').onchange=safe(async()=>{const next=$('strings').value;if(canLeave()
 $('search').oninput=renderRecords;$('list-view').onclick=()=>{view='list';renderRecords();};$('table-view').onclick=()=>{view='table';renderRecords();};
 function closeEditor(){if(uiBusy)return;if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderFieldList(editor);}catch(error){showError(error);}return;}dismiss();}
 $('close').onclick=closeEditor;$('form-tab').onclick=safe(()=>switchEditorTab('form'));$('source-tab').onclick=safe(()=>switchEditorTab('source'));
-$('appearance').onclick=safe(appearance);$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
+$('configuration').onclick=safe(configuration);$('appearance').onclick=safe(appearance);$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
 $('getting-started').onclick=openGettingStarted;
 $('connection-button').onclick=safe(openRepository);
 $('publishing-settings').onclick=safe(openPublishing);

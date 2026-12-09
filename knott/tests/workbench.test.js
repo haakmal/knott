@@ -901,7 +901,7 @@ await test('a successful commit acknowledges saved drafts without replacing unfi
   await edit('notes','Record text not included in this commit');const note=$('detail').querySelectorAll('textarea').find(node=>node.name==='notes');
   await $('loom-view').fire('click');const name=$('loom-workspace').querySelectorAll('input').find(node=>node.name==='name');
   name.value='Weave text not included in this commit';await name.fire('input');
-  const {GitHubRepository}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.5');
+  const {GitHubRepository}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.6');
   const originalCommit=GitHubRepository.prototype.commit,originalFetch=globalThis.fetch;let committed;
   GitHubRepository.prototype.commit=async files=>{committed=structuredClone(files);return {sha:'d'.repeat(40)};};
   globalThis.fetch=async(url,options)=>String(url).startsWith('https://api.github.com/')?{ok:true,status:200,json:async()=>({object:{sha:'c'.repeat(40)}})}:originalFetch(url,options);
@@ -926,7 +926,7 @@ await test('a successful commit acknowledges saved drafts without replacing unfi
   restored.checked=true;await restored.fire('change');await click($('project-actions'),'Save');
 });
 const {parse:parseYAML,stringify:stringifyYAML}=await import('../core/yaml.js');
-const {GitHubRepository,GitConflictError}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.5');
+const {GitHubRepository,GitConflictError}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.6');
 const settleUI=async()=>{for(let index=0;index<10;index++)await new Promise(resolve=>setImmediate(resolve));};
 async function withRepositoryUI(overrides,action){
   const originals=Object.fromEntries(['connect','review','commit','publication'].map(name=>[name,GitHubRepository.prototype[name]]));
@@ -1086,4 +1086,18 @@ await test('an empty project can create a fresh string after saving settings',as
   await click($('records'),'New string');
   const inputs=$('detail').querySelectorAll('input');inputs[0].value='Recipes';await inputs[0].fire('input');await click($('inspector-actions'),'Create string');
   assert.equal($('strings').value,'recipes');assert.equal($('strings').disabled,false);assert.equal($('bench-fields').attributes['aria-pressed'],'true');assert.ok((await knott.config()).strings.recipes);
+});
+
+await test('Configuration opens existing theme source, retains unsaved edits, validates and saves through drafts',async()=>{
+  const path='fabric/themes/editorial/settings.js', original='export const settings = {title: "Original"};\n';
+  fixtureOverrides.set(path,original);
+  await $('configuration').fire('click');
+  assert.equal($('project-title').textContent,'Configuration');
+  await click($('project-detail'),'editorial/settings.js');
+  const source=$('configuration-source'); assert.equal(source.value,original);
+  source.value='export const =';await source.fire('input');
+  await click($('project-actions'),'Save');assert.equal($('toast').dataset.kind,'error');assert.equal(source.value,'export const =');
+  confirmAnswer=false;await $('project-close').fire('click');assert.equal($('project-dialog').open,true);confirmAnswer=true;
+  const edited='// Preserve comments\nexport const settings = {title: "New"};\n';source.value=edited;await source.fire('input');
+  await click($('project-actions'),'Save');assert.equal($('project-dialog').open,false);assert.equal(await knott.readFile(path),edited);assert.ok(knott.changes().some(file=>file.path===path));
 });

@@ -213,3 +213,7 @@ An optional `visibleWhen` list on any schema field uses the fixed-value conditio
 ```
 
 The `expansion` checkbox must exist in the same schema. `knott/core/visibility.js` exports `fieldVisible(field, record, schema)` for editor-like presentation. Core validation uses it for conditional requiredness but continues validating all retained values. Conditions use the current record's data, treat missing checkboxes as false, require all rules to match, and reject circular/self/missing dependencies and contextual page values. Visibility does not remove data, restrict API reads or writes, or change page templates. Older versions do not interpret `visibleWhen`; remove/restore compatible schemas and ensure formerly conditional required fields are valid before rolling back.
+
+### Restricted configuration source (04.6)
+
+`await knott.configurationFiles()` lists `knott.yaml` and an existing settings module for the active theme. `await knott.stageConfiguration(path, source, expectedSource)` validates the permitted source, checks it against the opened version, and stages it through the ordinary draft store. `readFile`, `changes`, draft export and Git reconciliation retain JavaScript bytes. This API cannot create arbitrary source files. JavaScript syntax validation does not execute a module or guarantee its runtime semantics. Existing YAML data APIs are unchanged.

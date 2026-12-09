@@ -91,3 +91,12 @@ test('detail reference fields override per-String maps while older caller maps r
   const missing = renderKnotDetails(structure, record, { references, referenceFields: { editor: {} } });
   assert.match(missing, /data-field="editor"><dt>editor<\/dt><dd>ada<\/dd>/);
 });
+
+test('detail omits blank values and hidden fields, but renders missing booleans as No and keeps zero',()=>{
+  const structure={fields:[{name:'title',type:'text'},{name:'notes',type:'textarea'},{name:'tags',type:'list'},{name:'expansion',type:'boolean'},{name:'base',type:'reference',string:'games',visibleWhen:[{field:'expansion',operator:'eq',value:true}]},{name:'count',type:'number'}]};
+  const html=renderKnotDetails(structure,{id:'a',title:'A',notes:'  ',tags:[],base:'b',count:0});
+  assert.doesNotMatch(html,/data-field="(?:notes|tags|base)"/);
+  assert.match(html,/data-field="expansion"[^]*?<dd>No<\/dd>/); assert.match(html,/>0<\/span>/);
+  assert.match(renderKnotDetails(structure,{id:'a',title:'A',expansion:true,base:'b'}),/data-field="base"/);
+  assert.equal(renderFieldValue({type:'boolean'},undefined),'No');
+});

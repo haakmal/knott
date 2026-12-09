@@ -4,7 +4,8 @@ import { assertSchema, assertRecords, isObject, validKey } from './validation.js
 import { isEntryOnly, knotSlug, slugify, stringPath } from './routes.js';
 import { relocatePath, relocateManifest, sameData } from './layout.js';
 import { fieldDefaults } from './field-values.js';
-import { assertThemeList } from './themes.js?v=0.6.0-rc.5';
+import { isThemeSettings, themeSettingsPath, parseManagedSource, assertConfigurationLayout } from './configuration.js';
+import { assertThemeList, checkTheme } from './themes.js?v=0.6.0-rc.5';
 
 const copy = value => structuredClone(value);
 const newId = () => globalThis.crypto?.randomUUID?.() || `knot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -27,7 +28,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       safePath(entry.path);
       if (next.has(entry.path) || typeof entry.source !== 'string' || !(entry.base === null || typeof entry.base === 'string')) throw new Error('Invalid draft');
       if (entry.previous !== undefined && (!Array.isArray(entry.previous) || entry.previous.some(source => source !== null && typeof source !== 'string'))) throw new Error('Invalid acknowledged-source history');
-      parse(entry.source); next.set(entry.path, entry);
+      parseManagedSource(entry.path, entry.source); next.set(entry.path, entry);
     }
     return next;
   }
@@ -200,7 +201,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
   async function stageMany(entries, topic) {
     const next = new Map(snapshots);
     for (const { path, source } of entries) {
-      safePath(path); parse(source);
+      safePath(path); parseManagedSource(path, source);
       const existing = next.get(path);
       const original = existing ? existing.base : await published(path, false, true);
       const origin = existing && Object.hasOwn(existing, 'origin') ? existing.origin : original;
@@ -220,8 +221,45 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (found) throw new Error(`This knot is referenced by ${other} (${found.id}). Remove or change that reference first.`);
     }
   }
+  async function validateConfiguration(previous, next, getRecords = get) {
+    assertConfigurationLayout(previous, next);
+    if (next.project !== undefined && (!isObject(next.project) || (next.project.name !== undefined && typeof next.project.name !== 'string'))) throw new Error('Project settings must be a mapping with a text name.');
+    if (next.publishing !== undefined) assertPublishing(next.publishing);
+    if (next.fabric !== undefined) {
+      if (!isObject(next.fabric)) throw new Error('Website settings must be a mapping.');
+      if (next.fabric.theme !== undefined && !validKey(next.fabric.theme)) throw new Error('Use a simple theme folder name.');
+      if (next.fabric.themes !== undefined) assertThemeList(next.fabric.themes);
+      if (next.fabric.string !== undefined && !Object.hasOwn(next.strings, next.fabric.string)) throw new Error('Choose an existing home string.');
+      if ((next.fabric.theme || 'index') !== (previous.fabric?.theme || 'index')) await checkTheme({readFile}, next.fabric.theme || 'index');
+    }
+    for (const [name, def] of Object.entries(next.strings)) {
+      if (!validKey(name) || !isObject(def)) throw new Error('Invalid String definition.');
+      if (def.label !== undefined && typeof def.label !== 'string') throw new Error('String labels must be text.');
+      if (def.publish !== undefined && (!isObject(def.publish) || (def.publish.enabled !== undefined && typeof def.publish.enabled !== 'boolean'))) throw new Error('Invalid page publishing settings.');
+      safePath(def.data); safePath(def.schema);
+    }
+    await assertPageRoutes(next, null, null, getRecords);
+  }
+  async function configurationFiles() {
+    const manifest = await config(), path = themeSettingsPath(manifest);
+    const files = ['knott.yaml'];
+    if (await readFile(path, {optional:true}) !== null) files.push(path);
+    return files;
+  }
+  async function stageConfiguration(path, source, expected) {
+    return locked(async () => {
+      if (!(await configurationFiles()).includes(path)) throw new Error('Only knott.yaml and the existing active theme settings.js can be edited here.');
+      const current = await readFile(path, {fresh:true});
+      if (expected !== undefined && expected !== current) throw new Error('This configuration changed since it was opened. Reopen it before saving.');
+      const value = parseManagedSource(path, source);
+      if (path === 'knott.yaml') await validateConfiguration(await config(), value);
+      await stageMany([{path, source}], '*');
+      return source;
+    });
+  }
   async function stageFile(path, source) {
     return locked(async () => {
+      if (isThemeSettings(path)) throw new Error('Use the Configuration editor to edit theme settings.');
       if (!(await trackedPaths()).has(path)) throw new Error('This file is not managed by Knott. Create a string through the workbench first.');
       const value = parse(source), manifest = await config(); let topic = '*';
       if (path === 'knott.yaml') throw new Error('Edit project settings through the workbench or the configuration API.');
@@ -420,8 +458,8 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
         paths.add(entry.path);
         if (typeof entry.source !== 'string' || !(entry.base === null || typeof entry.base === 'string')) throw new Error('Every resolution needs the reviewed local source and base.');
         if (!(entry.remoteSource === null || typeof entry.remoteSource === 'string')) throw new Error('Every resolution needs the reviewed GitHub source, or null for a missing file.');
-        if (typeof entry.resolvedSource !== 'string') throw new Error('A resolution must contain YAML text. File deletion is not implicit.');
-        parse(entry.resolvedSource);
+        if (typeof entry.resolvedSource !== 'string') throw new Error('A resolution must contain source text. File deletion is not implicit.');
+        parseManagedSource(entry.path, entry.resolvedSource);
         return { path: entry.path, source: entry.source, base: entry.base, remoteSource: entry.remoteSource, resolvedSource: entry.resolvedSource };
       });
       const checkDrafts = () => {
@@ -455,6 +493,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       }));
       await Promise.all([...records].map(([name, data]) => assertRecords(data, schemas.get(name), other => records.get(other))));
       await assertPageRoutes(manifest, null, null, name => records.get(name));
+      if (resolved.has('knott.yaml')) await validateConfiguration(await config(), manifest, name => records.get(name));
       if (manifest.weaves !== undefined && typeof manifest.weaves !== 'string') throw new Error('The weaves setting must be a repository path.');
       const weavePath = manifest.weaves || 'fabric/weaves/saved.yaml', weaves = await candidate(weavePath, true);
       if (weaves !== null && !Array.isArray(weaves)) throw new Error('Saved weaves must be a list.');
@@ -491,7 +530,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     try { adoptExternal(storage.getItem(key)); }
     catch { storageWarning = 'Another tab supplied unreadable drafts. Export current work before reloading.'; }
   });
-  return Object.freeze({ config, get, schema, refresh, add, update, remove, setSchema, createString, removeString, setPublishing, setFabric, setStringPublishing, readFile, stageFile, files, changes, status, subscribe, resetDrafts, reconcileChanges, acceptChanges });
+  return Object.freeze({ config, get, schema, refresh, add, update, remove, setSchema, createString, removeString, setPublishing, setFabric, setStringPublishing, readFile, stageFile, configurationFiles, stageConfiguration, files, changes, status, subscribe, resetDrafts, reconcileChanges, acceptChanges });
 }
 
 export const knott = createKnott();

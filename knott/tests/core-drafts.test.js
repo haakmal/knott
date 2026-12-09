@@ -278,7 +278,7 @@ test('missing remote files can be restored, while malformed, stale and implicit-
   await k.update('things', 'one', { title: 'Draft' }); const expected = k.changes()[0];
   const entry = { ...expected, remoteSource: null, resolvedSource: expected.source };
   for (const [entries, pattern] of [
-    [[{ ...entry, resolvedSource: null }], /YAML text/],
+    [[{ ...entry, resolvedSource: null }], /source text/],
     [[{ ...entry, resolvedSource: '- id: [invalid' }], /flow|end|closed|sequence|Unexpected/i],
     [[{ ...entry, resolvedSource: 'not: records\n' }], /list of knots/],
     [[entry, entry], /Repeated/],
@@ -315,4 +315,36 @@ test('storage failures reject saves and keep the previous draft', async () => {
   await assert.rejects(k.reconcileChanges([{ ...expected, remoteSource: expected.base, resolvedSource: expected.base }]), /storage/);
   assert.deepEqual(k.changes(), [expected]);
   assert.equal(k.status().storageAvailable, false);
+});
+
+test('restricted configuration drafts preserve JavaScript bytes, never execute them, survive reload, reconcile and acknowledge', async () => {
+  const f=fixture(), path='fabric/themes/index/settings.js', base='export const settings = { title: "old" };\n';
+  f.sources.set(path,base);
+  const k=f.make(); assert.deepEqual(await k.configurationFiles(),['knott.yaml',path]);
+  const source='// exact source\nexport const settings = { title: "new" };\nthrow new Error("must not execute");\n';
+  await k.stageConfiguration(path,source,base);
+  assert.equal(await f.make().readFile(path),source);
+  assert.deepEqual(k.changes(),[{path,source,base}]);
+  await assert.rejects(k.stageConfiguration(path,'export const ='),/Unexpected token/);
+  await assert.rejects(k.stageConfiguration(path,base,base),/changed since/);
+  await assert.rejects(k.stageConfiguration('fabric/themes/other/settings.js',base),/active theme/);
+  await assert.rejects(k.stageConfiguration('knott/core/knott.js',base),/active theme/);
+  await assert.rejects(k.stageFile(path,base),/Configuration editor/);
+  assert.equal((await k.files()).find(file=>file.path===path).source,source);
+  const remote='export const settings = { title: "remote" };\n';
+  await k.reconcileChanges([{...k.changes()[0],remoteSource:remote,resolvedSource:source}]);
+  assert.equal(k.changes()[0].base,remote);
+  await k.acceptChanges(k.changes()); assert.equal(k.changes().length,0);
+  assert.equal(await f.make().readFile(path),source);
+});
+test('raw manifest editor preserves comments but refuses changing data locations or malformed configuration',async()=>{
+  const k=fixture().make(), base=await k.readFile('knott.yaml');
+  const manifest=await k.config(); manifest.project.name='Renamed';
+  const source='# Keep this comment\n'+stringify(manifest);
+  await k.stageConfiguration('knott.yaml',source,base); assert.equal(await k.readFile('knott.yaml'),source);
+  manifest.strings.things.data='different.yaml';
+  await assert.rejects(k.stageConfiguration('knott.yaml',stringify(manifest)),/migration/);
+  manifest.strings.things.data='strings/things.yaml'; manifest.fabric={theme:'../escape'};
+  await assert.rejects(k.stageConfiguration('knott.yaml',stringify(manifest)),/theme folder/);
+  assert.equal(await k.readFile('knott.yaml'),source);
 });
