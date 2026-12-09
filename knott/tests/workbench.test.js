@@ -1095,6 +1095,20 @@ await test('Configuration opens existing theme source, retains unsaved edits, va
   assert.equal($('project-title').textContent,'Configuration');
   await click($('project-detail'),'editorial/settings.js');
   const source=$('configuration-source'); assert.equal(source.value,original);
+  const detail=$('project-detail'), gutter=detail.querySelector('.configuration-gutter'), highlight=detail.querySelector('.configuration-highlight');
+  const mirror=detail.querySelector('.configuration-highlight-window'), gutterWindow=detail.querySelector('.configuration-gutter-window');
+  assert.match(highlight.innerHTML,/syntax-keyword/); assert.match(highlight.innerHTML,/syntax-string/);
+  source.value=Array.from({length:80},(_,i)=>`// line ${i+1}`).join('\n');
+  source.clientWidth=320; source.clientHeight=210; source.scrollLeft=35; source.scrollTop=630;
+  await source.fire('input'); await source.fire('scroll');
+  assert.equal(gutter.textContent.split('\n').length,80);
+  assert.equal(gutter.style.transform,'translateY(-630px)');
+  assert.equal(highlight.style.transform,'translate(-35px, -630px)');
+  assert.equal(mirror.style.width,'320px'); assert.equal(gutterWindow.style.height,'210px');
+  assert.equal(mirror.style.height,'210px');
+  source.scrollLeft=0; source.scrollTop=0; await source.fire('scroll');
+  assert.equal(gutter.style.transform,'translateY(0px)');
+
   source.value='export const =';await source.fire('input');
   await click($('project-actions'),'Save');assert.equal($('toast').dataset.kind,'error');assert.equal(source.value,'export const =');
   confirmAnswer=false;await $('project-close').fire('click');assert.equal($('project-dialog').open,true);confirmAnswer=true;

@@ -6,11 +6,11 @@ import { parse } from '../core/yaml.js';
 // is escaped before it becomes markup; the actual input is a native textarea.
 export function highlightSource(source, language) {
   const pattern = language === 'js'
-    ? /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:export|import|from|const|let|var|return|true|false|null|undefined|function|default)\b|\b\d+(?:\.\d+)?\b/g
-    : /#[^\n]*|"(?:\\.|[^"\\])*"|'(?:''|[^'])*'|[\w-]+(?=\s*:)|\b(?:true|false|null|\d+(?:\.\d+)?)\b/g;
+    ? /(?<comment>\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*)|(?<string>"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|`(?:\\.|[^`\\])*`?)|(?<keyword>\b(?:export|import|from|const|let|var|return|function|default|new|if|else|async|await)\b)|(?<literal>\b(?:true|false|null|undefined|\d+(?:\.\d+)?)\b)|(?<key>\b[A-Za-z_$][\w$]*(?=\s*:))/g
+    : /(?<comment>(?:^|(?<=\s))#[^\n]*)|(?<string>"(?:\\.|[^"\\\n])*"?|'(?:''|[^'\n])*'?)|(?<key>[\w.-]+(?=[ \t]*:(?:[ \t]|$)))|(?<literal>\b(?:true|false|null|yes|no|\d+(?:\.\d+)?)\b)|(?<anchor>[&*][\w.-]+)/gm;
   let output = '', index = 0;
   for (const match of source.matchAll(pattern)) {
-    const token = match[0], kind = /^(?:#|\/\/|\/\*)/.test(token) ? 'comment' : /^["'`]/.test(token) ? 'string' : 'keyword';
+    const token = match[0], kind = Object.keys(match.groups).find(key => match.groups[key] !== undefined);
     output += escapeHTML(source.slice(index, match.index)) + `<span class="syntax-${kind}">${escapeHTML(token)}</span>`;
     index = match.index + token.length;
   }
@@ -24,24 +24,38 @@ export async function mountConfiguration({root, actions, store, current, changed
   const layout = el('div', null, 'configuration-layout'), nav = el('div', null, 'configuration-nav'), main = el('div', null, 'configuration-main');
   layout.append(nav, main); root.append(layout);
   const title = el('label', path, 'field-label'); title.htmlFor = 'configuration-source';
-  const gutter = el('pre', null, 'configuration-gutter'); gutter.setAttribute('aria-hidden','true');
-  const surface = el('div', null, 'configuration-source-wrap'), preview = el('pre', null, 'configuration-highlight'), source = el('textarea', null, 'configuration-source');
+  const gutterWindow = el('div', null, 'configuration-gutter-window'), gutter = el('pre', null, 'configuration-gutter'); gutterWindow.setAttribute('aria-hidden','true'); gutterWindow.append(gutter);
+  const surface = el('div', null, 'configuration-source-wrap'), highlightWindow = el('div', null, 'configuration-highlight-window'), preview = el('pre', null, 'configuration-highlight'), source = el('textarea', null, 'configuration-source');
   preview.setAttribute('aria-hidden','true'); source.id = 'configuration-source'; source.spellcheck = false; source.wrap = 'off'; source.setAttribute('aria-label','Configuration source');
-  surface.append(preview, source); const editor = el('div', null, 'configuration-code'); editor.append(gutter, surface);
+  highlightWindow.setAttribute('aria-hidden','true'); highlightWindow.append(preview); surface.append(highlightWindow, source); const editor = el('div', null, 'configuration-code'); editor.append(gutterWindow, surface);
   const hint = el('p', null, 'hint'); main.append(title, editor, hint);
   const weaveRow = el('div', null, 'configuration-weaves'), select = el('select'); select.setAttribute('aria-label','Saved weave ID');
   const manifest = await store.config(); const saved = parse(await store.readFile(manifest.weaves || 'fabric/weaves/saved.yaml', {optional:true}) || '[]');
-  for (const weave of Array.isArray(saved) ? saved : []) { const option = el('option', `${weave.title || weave.label || weave.id} (${weave.id})`); option.value = weave.id; select.append(option); }
+  for (const weave of Array.isArray(saved) ? saved : []) { const option = el('option', `${weave.name || weave.title || weave.label || weave.id} (${weave.id})`); option.value = weave.id; select.append(option); }
   const copyID = button('Copy ID', async () => { try { if (select.value) { await navigator.clipboard.writeText(select.value); notify('Weave ID copied.','success'); } } catch { notify('Clipboard unavailable. Select the ID in the dropdown and copy it manually.','error'); } }, 'quiet', 'copy');
   weaveRow.append(select,copyID); main.append(weaveRow);
   const saveButton = button('Save', () => save(path, source.value, original), 'primary', 'floppy-disk');
   const discard = button('Discard edits', () => { source.value = original; sync(); }, 'quiet');
   actions.append(el('span', null, 'grow'), discard, saveButton);
   const buttons = new Map();
+  function syncScroll() {
+    // The textarea alone owns the scroll. The two inert layers follow its exact
+    // offsets, including at the bottom when a horizontal scrollbar is present.
+    const x = source.scrollLeft || 0, y = source.scrollTop || 0;
+    gutter.style.transform = `translateY(${-y}px)`;
+    preview.style.transform = `translate(${-x}px, ${-y}px)`;
+    if (source.clientWidth > 0) highlightWindow.style.width = `${source.clientWidth}px`;
+    if (source.clientHeight > 0) {
+      highlightWindow.style.height = `${source.clientHeight}px`;
+      gutterWindow.style.height = `${source.clientHeight}px`;
+    }
+  }
   function sync() {
-    preview.innerHTML = highlightSource(source.value, path.endsWith('.js') ? 'js' : 'yaml') + '\n';
-    gutter.textContent = source.value.split('\n').map((_,i)=>i+1).join('\n') + '\n';
-    preview.scrollTop = gutter.scrollTop = source.scrollTop; preview.scrollLeft = source.scrollLeft;
+    preview.innerHTML = highlightSource(source.value, path.endsWith('.js') ? 'js' : 'yaml') + ' ';
+    const lines = source.value.split('\n');
+    gutter.textContent = lines.map((_,i)=>i+1).join('\n');
+    gutterWindow.style.width = `calc(${Math.max(2, String(lines.length).length)}ch + 21px)`;
+    syncScroll();
     dirty = source.value !== original; changed(dirty); saveButton.disabled = discard.disabled = !dirty;
   }
   async function open(next) {
@@ -59,7 +73,12 @@ export async function mountConfiguration({root, actions, store, current, changed
       sync();
     } catch (error) { notify(error.message,'error'); } finally { if (current() && ticket===request) { source.disabled=false; saveButton.disabled=discard.disabled=!dirty; } }
   }
-  source.addEventListener('input',sync); source.addEventListener('scroll',()=>{preview.scrollTop=gutter.scrollTop=source.scrollTop;preview.scrollLeft=source.scrollLeft;});
+  source.addEventListener('input',sync); source.addEventListener('scroll',syncScroll);
+  // Resize follows layout and native scrollbar changes; no global listener.
+  if (typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(() => { if (current()) syncScroll(); else observer.disconnect(); });
+    observer.observe(source);
+  }
   for (const file of files) { const node=button(file==='knott.yaml'?file:`${file.split('/')[2]}/settings.js`,()=>open(file),'quiet'); buttons.set(file,node);nav.append(node); }
   await open(path);
   return { submit: () => { if(dirty) return save(path,source.value,original); } };

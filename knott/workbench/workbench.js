@@ -8,7 +8,7 @@ import { validateConditions } from '../core/conditions.js';
 import { assertSchema } from '../core/validation.js?v=04.5';
 import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
-import { mountConfiguration } from './configuration.js?v=04.6';
+import { mountConfiguration } from './configuration.js?v=04.6.1';
 import { createAppearance } from './appearance.js';
 import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5';
 import { recordView, fieldsTable, observeTableValues } from './records.js?v=0.6.0-rc.5&patch=04.3.2';
