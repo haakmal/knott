@@ -251,3 +251,5 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; background:v
 .configuration-weaves select { min-width:0; flex:1; }
 @media(max-width:600px) { .configuration-layout { grid-template-columns:minmax(0,1fr); } .configuration-nav { flex-direction:row; border-right:0; padding:0; } }
 @media(forced-colors:active) { .configuration-highlight-window { visibility:hidden; } .configuration-source { background:Canvas; color:CanvasText; -webkit-text-fill-color:CanvasText; caret-color:CanvasText; } }
+.relation-editor-list { margin:4px 0; padding-inline-start:20px; font-size:var(--font-size); }
+.relation-editor-list li { padding-block:2px; }

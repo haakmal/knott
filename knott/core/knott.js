@@ -1,8 +1,9 @@
 // Ordinary arrays, readable YAML, explicit drafts and commits.
 import { parse, stringify, validateData } from './yaml.js';
-import { assertSchema, assertRecords, isObject, validKey } from './validation.js?v=04.5';
+import { assertSchema, assertRecords, isObject, validKey } from './validation.js?v=04.7';
 import { isEntryOnly, knotSlug, slugify, stringPath } from './routes.js';
 import { relocatePath, relocateManifest, sameData } from './layout.js';
+import { assertRelationSchemas, resolveRelations } from './relations.js';
 import { fieldDefaults } from './field-values.js';
 import { isThemeSettings, themeSettingsPath, parseManagedSource, assertConfigurationLayout } from './configuration.js';
 import { assertThemeList, checkTheme } from './themes.js?v=0.6.0-rc.5';
@@ -265,7 +266,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (path === 'knott.yaml') throw new Error('Edit project settings through the workbench or the configuration API.');
       for (const [name, def] of Object.entries(manifest.strings)) {
         if (def.data === path) { await validateRecords(name, value); await assertReferencesRetained(name, await get(name), value); topic = name; }
-        if (def.schema === path) { assertSchema(value); await validateRecords(name, await get(name), value); topic = name; }
+        if (def.schema === path) { assertSchema(value); await validateRecords(name, await get(name), value); await assertRelationSchemas(Object.keys(manifest.strings),other=>other===name?value:schema(other)); topic = name; }
       }
       if ((path === 'fabric/weaves/saved.yaml' || path === manifest.weaves) && !Array.isArray(value)) throw new Error('Saved weaves must be a list.');
       await stageMany([{ path, source }], topic); return copy(value);
@@ -277,7 +278,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       const structure = await schema(name);
       const record = { ...fieldDefaults(structure), ...copy(data), id: data.id || newId() }, existing = await get(name);
       if ((await definition(name)).publish?.enabled && !isEntryOnly(record) && !record.slug) {
-        const candidate = slugify(record[structure.presentation?.primary || structure.fields[0]?.name] || record.id) || slugify(record.id);
+        const candidate = slugify(record[structure.presentation?.primary || structure.fields.find(field=>field.type!=='relation')?.name] || record.id) || slugify(record.id);
         const occupied = new Set(existing.filter(item => !isEntryOnly(item)).map(knotSlug));
         let slug = candidate, suffix = 2;
         while (occupied.has(slug)) slug = `${candidate}-${suffix++}`;
@@ -336,6 +337,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
   async function setSchema(name, structure) {
     return locked(async () => {
       assertSchema(structure); await validateRecords(name, await get(name), structure);
+      await assertRelationSchemas(Object.keys((await config()).strings),other=>other===name?structure:schema(other));
       await stageMany([{ path: (await definition(name)).schema, source: stringify(structure) }], name); return copy(structure);
     });
   }
@@ -344,8 +346,9 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (!validKey(id)) throw new Error('Use a lowercase string key beginning with a letter, followed by letters, digits, _ or -.');
       const manifest = await config();
       if (Object.hasOwn(manifest.strings, id)) throw new Error(`String already exists: ${id}.`);
-      const structure = { presentation: { primary: fields[0]?.name || 'id', secondary: [] }, fields: copy(fields) }; assertSchema(structure);
+      const structure = { presentation: { primary: fields.find(field=>field.type!=='relation')?.name || 'id', secondary: [] }, fields: copy(fields) }; assertSchema(structure);
       for (const field of fields) if (field.type === 'reference' && field.string !== id && !Object.hasOwn(manifest.strings, field.string)) throw new Error(`Unknown reference string: ${field.string}.`);
+      await assertRelationSchemas([...Object.keys(manifest.strings),id],other=>other===id?structure:schema(other));
       const def = { label: String(label || id), schema: `data/schemas/${id}.yaml`, data: `data/strings/${id}.yaml` };
       if (snapshots.has(def.schema) || snapshots.has(def.data) || await published(def.schema, false, true) !== null || await published(def.data, false, true) !== null) throw new Error('Files already exist for that string key, including any retained drafts. Restore the string definition in knott.yaml or choose a different key.');
       manifest.strings[id] = def;
@@ -362,7 +365,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       for (const other of Object.keys(manifest.strings)) {
         if (other === name) continue;
         const structure = await schema(other); assertSchema(structure);
-        const field = structure.fields.find(field => field.type === 'reference' && field.string === name);
+        const field = structure.fields.find(field => ['reference','relation'].includes(field.type) && field.string === name);
         if (field) throw new Error(`This string is referenced by ${manifest.strings[other].label || other} (${field.label || field.name}). Change or remove that reference field first.`);
       }
       const weavePath = safePath(manifest.weaves || 'fabric/weaves/saved.yaml');
@@ -491,6 +494,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
         for (const field of structure.fields) if (field.type === 'reference' && !Object.hasOwn(manifest.strings, field.string)) throw new Error(`Unknown reference string: ${field.string}.`);
         records.set(name, data); schemas.set(name, structure);
       }));
+      await assertRelationSchemas([...schemas.keys()],name=>schemas.get(name));
       await Promise.all([...records].map(([name, data]) => assertRecords(data, schemas.get(name), other => records.get(other))));
       await assertPageRoutes(manifest, null, null, name => records.get(name));
       if (resolved.has('knott.yaml')) await validateConfiguration(await config(), manifest, name => records.get(name));
@@ -530,7 +534,8 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     try { adoptExternal(storage.getItem(key)); }
     catch { storageWarning = 'Another tab supplied unreadable drafts. Export current work before reloading.'; }
   });
-  return Object.freeze({ config, get, schema, refresh, add, update, remove, setSchema, createString, removeString, setPublishing, setFabric, setStringPublishing, readFile, stageFile, configurationFiles, stageConfiguration, files, changes, status, subscribe, resetDrafts, reconcileChanges, acceptChanges });
+  async function relations(name, {basePath='/'}={}) { return resolveRelations({config,get,schema},name,await schema(name),{basePath}); }
+  return Object.freeze({ config, relations, get, schema, refresh, add, update, remove, setSchema, createString, removeString, setPublishing, setFabric, setStringPublishing, readFile, stageFile, configurationFiles, stageConfiguration, files, changes, status, subscribe, resetDrafts, reconcileChanges, acceptChanges });
 }
 
 export const knott = createKnott();

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from './core/yaml.js';
 import { assertRecords, isObject, validKey } from './core/validation.js';
+import { assertRelationSchemas } from './core/relations.js';
 import { normalizeBasePath, knotSlug, stringPath, isEntryOnly } from './core/routes.js';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -57,6 +58,7 @@ async function loadProject(root) {
     });
     for (const field of schema.fields) if (field.type === 'reference' && !Object.hasOwn(records, field.string)) throw new Error(`${name}: unknown reference string ${field.string}.`);
   }
+  await assertRelationSchemas(Object.keys(schemas),name=>schemas[name]);
   if (config.weaves !== undefined) {
     if (typeof config.weaves !== 'string') throw new Error('The weaves setting must be a repository path.');
     const source = await readSource(root, config.weaves);
@@ -117,10 +119,24 @@ export function renderTemplate(source, values, { templatePath = 'index.html', ba
   if (requireContent && !hasContent) throw new Error(`${templatePath}: add a knott:content slot before publishing this template.`);
   const supplied = { ...values, base: escapeHTML(basePath) };
   let hasHead = false;
-  const result = template.replace(/<!--\s*knott:(title|content|head|string|backHref)\s*-->[\s\S]*?<!--\s*\/knott:\1\s*-->|\{\{(title|content|base|head|string|backHref)\}\}/g, (match, slot, token) => {
-    const key = slot || token;
+  const slots = /<!--\s*knott:(title|content|head|string|backHref)\s*-->[\s\S]*?<!--\s*\/knott:\1\s*-->|\{\{(title|content|base|head|string|backHref)\}\}/gi;
+  const slotValue = (match, slot, token) => {
+    const name = (slot || token).toLowerCase(), key = name === 'backhref' ? 'backHref' : name;
     if (key === 'head') hasHead = true;
     return supplied[key] ?? '';
+  };
+  // Comments inside <title> are visible text in an unbuilt page. A marked
+  // element keeps a plain source fallback and receives its title when built.
+  const titles = /(<title(?=\s|>)(?:[^"'<>]|"[^"]*"|'[^']*')*>)([\s\S]*?)(<\/title\s*>)/;
+  const substitutions = new RegExp(`${slots.source}|${titles.source}`, 'gi');
+  const result = template.replace(substitutions, (match, slot, token, opening, fallback, closing) => {
+    if (!opening) return slotValue(match, slot, token);
+    const attributes = opening.matchAll(/\s+([^\s"'<>/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'`=<>]+))?/g);
+    const marked = [...attributes].some(([, name]) => name.toLowerCase() === 'data-knott-title');
+    // These substitutions touch only original template fragments. Inserted
+    // record text, including {{title}} or HTML-like text, is never parsed again.
+    return opening.replace(slots, slotValue)
+      + (marked ? supplied.title ?? '' : fallback.replace(slots, slotValue)) + closing;
   });
   if (hasHead) return result;
   if (!/<\/head\s*>/i.test(result)) throw new Error(`${templatePath}: an HTML head element is required.`);
@@ -235,7 +251,7 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
         const slug = knotSlug(record), recordPath = `${relative}${slug}/`;
         const title = model.rows[index]?.[0] ?? record.id;
         const content = renderKnotDetails(schemas[name], record, {
-          basePath, references: model.references, referenceFields: model.referenceFields
+          basePath, references: model.references, referenceFields: model.referenceFields, relations: model.relations
         });
         addPage(`${recordPath}index.html`, renderTemplate(knotTemplate, values(title, content, recordPath, model.title, `${basePath}${relative}`, record), { templatePath: `${themePath}/knot.html`, basePath, requireContent: true }));
         knotCount += 1;

@@ -348,3 +348,20 @@ test('raw manifest editor preserves comments but refuses changing data locations
   await assert.rejects(k.stageConfiguration('knott.yaml',stringify(manifest)),/theme folder/);
   assert.equal(await k.readFile('knott.yaml'),source);
 });
+
+test('native relations follow stable reference IDs, preserve entry-only data and reject broken source schemas',async()=>{
+  const f=fixture(), k=f.make(), structure=await k.schema('things');
+  structure.fields.push({name:'related',type:'relation',string:'visits',reference:'thing',display:'date',perKnot:true});
+  await k.setSchema('things',structure);
+  assert.deepEqual((await k.relations('things')).get('related').get('one').map(x=>x.label),['2026-12-06']);
+  assert.equal((await k.relations('things')).get('related').get('one')[0].href,null);
+  const added=await k.add('things',{title:'Two',quantity:1});await k.update('visits','v1',{thing:added.id});
+  assert.equal((await k.relations('things')).get('related').get('one'),undefined);
+  assert.deepEqual((await k.relations('things')).get('related').get(added.id).map(x=>x.id),['v1']);
+  assert.equal((await k.get('things',added.id)).related,undefined);
+  await assert.rejects(k.update('things',added.id,{related:['v1']}),/computed/);
+  const source=await k.schema('visits');source.fields=source.fields.filter(field=>field.name!=='thing');
+  await assert.rejects(k.setSchema('visits',source),/reference field/);
+  await assert.rejects(k.removeString('visits'),/referenced/);
+  await k.update('things',added.id,{relationVisibility:{related:false}});assert.equal((await k.get('things',added.id)).relationVisibility.related,false);
+});

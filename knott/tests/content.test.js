@@ -100,3 +100,12 @@ test('detail omits blank values and hidden fields, but renders missing booleans 
   assert.match(renderKnotDetails(structure,{id:'a',title:'A',expansion:true,base:'b'}),/data-field="base"/);
   assert.equal(renderFieldValue({type:'boolean'},undefined),'No');
 });
+
+test('native related lists escape labels, respect visibility and per-knot display and omit empty lists',()=>{
+ const relation={name:'expansions',type:'relation',string:'games',reference:'base_game',perKnot:true,visibleWhen:[{field:'expansion',operator:'eq',value:false}]};
+ const structure={fields:[{name:'title',type:'text'},{name:'expansion',type:'boolean'},relation]};
+ const relations=new Map([['expansions',new Map([['azul',[{id:'mosaic',label:'Mosaic <&>',href:null},{id:'other',label:'Other',href:'/shelf/games/other/'}]]])]]);
+ const render=record=>renderKnotDetails(structure,record,{relations});
+ const html=render({id:'azul',title:'Azul'}); assert.match(html,/Mosaic &lt;&amp;&gt;/);assert.match(html,/href="\/shelf\/games\/other\/">Other/);assert.equal((html.match(/<a /g)||[]).length,1);
+ for(const record of [{id:'azul',expansion:true},{id:'azul',relationVisibility:{expansions:false}},{id:'root'}])assert.doesNotMatch(render(record),/data-field="expansions"/);
+});

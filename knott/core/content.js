@@ -1,4 +1,5 @@
 // Small, shared presentation helpers. Values are escaped; templates stay editable HTML.
+import { showRelation } from './relations.js';
 import { fieldVisible } from './visibility.js';
 import { normalizeBasePath } from './routes.js';
 
@@ -127,13 +128,20 @@ export function renderFieldValue(field, value, { basePath = '/', referenceLabel,
   return `<span class="plain-value">${escapeHTML(value)}</span>`;
 }
 
-export function renderKnotDetails(schema, record, { basePath = '/', references = {}, referenceFields = {} } = {}) {
-  const primary = schema.presentation?.primary || schema.fields[0]?.name || 'id';
+export function renderKnotDetails(schema, record, { basePath = '/', references = {}, referenceFields = {}, relations = new Map() } = {}) {
+  const primary = schema.presentation?.primary || schema.fields.find(field=>field.type!=='relation')?.name || 'id';
   const keys = schema.presentation?.detail ?? schema.fields.filter(field => field.name !== primary).map(field => field.name);
   const definitions = new Map(schema.fields.map(field => [field.name, field]));
   definitions.set('id', { name: 'id', label: 'ID', type: 'text' });
   return `<dl class="knot-fields">${keys.map(key => {
     const field = definitions.get(key); if (!field || !fieldVisible(field, record, schema)) return '';
+    if (field.type==='relation') {
+      if (!showRelation(field,record,schema)) return '';
+      const items=relations.get(key)?.get(record.id)||[];
+      if (!items.length && field.hideEmpty!==false) return '';
+      const content=items.length?`<ul class="value-list relation-list">${items.map(item=>`<li>${renderFieldValue({type:'reference'},item.id,{referenceLabel:item.label,referenceHref:item.href})}</li>`).join('')}</ul>`:'<span class="empty-value">No related knots.</span>';
+      return `<div class="knot-field" data-field="${escapeHTML(key)}"><dt>${escapeHTML(field.label||key)}</dt><dd>${content}</dd></div>`;
+    }
     const value = record[key];
     if (field.type !== 'boolean' && (value == null || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.some(item => item != null && String(item).trim())))) return '';
     const reference = field.type === 'reference'
