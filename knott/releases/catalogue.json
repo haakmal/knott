@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "releases": [
+    {
+      "version": "04.17",
+      "baseRelease": "04.16.1",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Read-only update discovery and optional notifications.",
+      "tag": "v04.17",
+      "archive": "knott-04.17-update-discovery-update.tar",
+      "manifest": "knott-04.17-update-discovery-manifest.json"
+    }
+  ]
+}
