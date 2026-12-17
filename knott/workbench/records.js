@@ -68,7 +68,7 @@ function tableFrame(label, title, columns, className, sort, onSort) {
 
 function activateRow(row, onOpen) {
   row.addEventListener('click', event => {
-    if (!event.target.closest('button') && !event.target.closest('.table-cell-value.is-overflowing') && !window.getSelection?.()?.toString()) onOpen();
+    if (!event.target.closest('button') && !event.target.closest('.table-cell-value.is-overflowing') && !window.getSelection?.()?.toString()) onOpen(event);
   });
 }
 
@@ -190,7 +190,7 @@ export function updateRecordSelection(root, selected) {
 
 /** Render supplied records; the Workbench owns filtering, selection and editing. */
 export function recordView({
-  schema, records, selected, view, fullDetails, label, fieldValue, onOpen, sort, onSort, referenceSummary
+  schema, records, selected, view, fullDetails, label, fieldValue, onOpen, sort, onSort, referenceSummary, multi=null
 }) {
   const columns = recordColumns(schema,fullDetails);
   const primary = columns[0];
@@ -206,17 +206,18 @@ export function recordView({
       const row = el('tr');
       const primaryParts=referenceSummary?.(knot,primary);
       const recordLabel = primaryParts?summaryText(primaryParts):fieldValue(knot, primary);
-      row.classList.toggle('active', selected === knot.id);
+      row.classList.toggle('active', multi ? multi.has(knot) : selected === knot.id);
       columns.forEach((name, index) => {
         const cell = el('td');
         cell.dataset.label = labelOf(name);
         cell.dataset.field = name;
         if (index === 0) {
-          const select = button(recordLabel, () => onOpen(knot));
+          const select = button(recordLabel, event => multi ? multi.toggle(knot,event) : onOpen(knot));
           select.title = recordLabel;
           if(primaryParts){select.replaceChildren();for(const part of primaryParts)select.append(el('span',part.text,part.kind==='reference'?'table-reference':part.kind==='missing'?'table-reference-missing':''));}
           select.setAttribute('aria-label', `Inspect ${recordLabel}`);
-          if (selected === knot.id) select.setAttribute('aria-current', 'true');
+          if(multi)multi.decorate(select,knot,recordLabel);
+          else if (selected === knot.id) select.setAttribute('aria-current', 'true');
           cell.append(select);
           rows.set(knot.id,{row,control:select});
         } else {
@@ -224,7 +225,7 @@ export function recordView({
         }
         row.append(cell);
       });
-      activateRow(row, () => onOpen(knot));
+      activateRow(row, event => multi ? multi.toggle(knot,event) : onOpen(knot));
       body.append(row);
     }
     selections.set(wrapper,{rows,selected});
@@ -234,11 +235,11 @@ export function recordView({
   // List is explicit. Table retains its columns at every viewport width.
   const list = el('div', null, 'record-list');
   for (const knot of records) {
-    const row = button('', () => onOpen(knot), `record${selected === knot.id ? ' active' : ''}`);
+    const row = button('', event => multi ? multi.toggle(knot,event) : onOpen(knot), `record${(multi ? multi.has(knot) : selected === knot.id) ? ' active' : ''}`);
     const recordLabel=fieldValue(knot,primary);
     row.setAttribute('aria-label', `Inspect ${recordLabel}`);
     rows.set(knot.id,{row,control:row});
-    if (selected === knot.id) row.setAttribute('aria-current', 'true');
+    if (!multi && selected === knot.id) row.setAttribute('aria-current', 'true');
     const text = el('span', null, 'record-content');
     text.append(el('strong', recordLabel));
     const values = el('span', null, 'record-fields');
@@ -250,6 +251,7 @@ export function recordView({
     }
     if (columns.length > 1) text.append(values);
     row.append(text);
+    if(multi)multi.decorate(row,knot,recordLabel);
     list.append(row);
   }
   selections.set(list,{rows,selected});

@@ -545,3 +545,20 @@ button:is(.destructive,#project-sign-out,:has(>.icon[data-icon="trash"]),:has(>.
 .processing-status progress::-moz-progress-bar { background:currentColor; }
 @keyframes processing-turn { to { transform:rotate(360deg); } }
 @media(prefers-reduced-motion:reduce) { .processing-status[data-state="working"] > .icon { animation:none; } }
+
+/* 04.18: opt-in collection selection. The existing table columns remain intact. */
+.selection-bar { display:flex; flex:none; align-items:center; flex-wrap:wrap; gap:var(--space-2); padding:0 var(--gutter) var(--space-3); }
+.selection-bar>span { margin-right:auto; }
+.selection-bar button { font-size:12px; min-height:30px; }
+.selection-control { display:flex; align-items:center; gap:var(--space-2); text-align:left; }
+.data-table td button.selection-control { display:flex; align-items:center; white-space:nowrap; }
+.selection-mark { display:inline-flex; flex:0 0 16px; width:16px; height:16px; align-items:center; justify-content:center; border:1px solid var(--strong-border); border-radius:2px; font-size:12px; line-height:1; }
+.selection-control[aria-checked=true] .selection-mark { background:var(--text); color:var(--surface); border-color:var(--text); }
+.unfinished-row.selection-control { justify-content:flex-start; }
+.unfinished-row.selection-control>span:last-child { margin-left:auto; }
+.unfinished-row.selection-control[aria-checked=true] { background:var(--selected); }
+#select-mode[aria-pressed=true] { background:var(--selected); border-color:var(--strong-border); }
+.selection-review { display:grid; border-top:1px solid var(--border); }
+.selection-review-row { display:flex; justify-content:space-between; gap:var(--space-2); padding:var(--space-2) 0; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
+.selection-review-row>span:last-child { flex:none; }
+@media(max-width:820px){#select-mode>span:last-child{display:none;} #select-mode{padding-inline:5px;} .browser-actions:has(#select-mode:not([hidden])) #new-label{display:none;} #inspector-actions:has(.selection-delete){flex-wrap:wrap;}}

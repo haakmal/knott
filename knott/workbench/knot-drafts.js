@@ -21,11 +21,18 @@ export function createKnotDraftStore(storage, scope) {
     storage().setItem(key, JSON.stringify({version:1,drafts:[...drafts.filter(d=>d.id!==entry.id), next]}));
     return next;
   }
-  function remove(id, revision) {
-    const drafts=read(), current=drafts.find(d=>d.id===id);
-    if (!current || current.revision!==revision) throw new Error('This draft changed in another tab. Reopen it before discarding.');
-    storage().setItem(key, JSON.stringify({version:1,drafts:drafts.filter(d=>d.id!==id)}));
+  function removeMany(entries) {
+    const drafts=read(), ids=new Set();
+    for(const {id,revision} of entries){
+      if(ids.has(id))throw new Error('Duplicate draft selection.');
+      ids.add(id);
+      const current=drafts.find(d=>d.id===id);
+      if(!current||current.revision!==revision)throw new Error('A selected draft changed in another tab. Review the selection again before discarding.');
+    }
+    if(ids.size)storage().setItem(key,JSON.stringify({version:1,drafts:drafts.filter(d=>!ids.has(d.id))}));
+    return ids.size;
   }
+  function remove(id,revision){return removeMany([{id,revision}]);}
   function previewRecovery(backup,strings){return planDraftRecovery(backup,scope,read(),strings);}
   function restore(backup,strings,expected){
     const drafts=read(), plan=planDraftRecovery(backup,scope,drafts,strings);
@@ -35,5 +42,5 @@ export function createKnotDraftStore(storage, scope) {
     storage().setItem(key,JSON.stringify({version:1,drafts:[...drafts,...restored]}));
     return restored.length;
   }
-  return {key,read,save,remove,previewRecovery,restore};
+  return {key,read,save,remove,removeMany,previewRecovery,restore};
 }

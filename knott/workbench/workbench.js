@@ -1,8 +1,9 @@
 import {processingStatus} from './processing.js?v=04.17.3';
 import {fetchUpdatePackage,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.17.3';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.17.3';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.18';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
-import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.16.1';
+import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18';
+import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
 import {mountHelpPopups} from './help-popups.js?v=04.16';
 import {sameData} from '../core/layout.js';
 import {createReferenceSummaries,summaryText} from './reference-summary.js?v=04.14.2';
@@ -27,7 +28,7 @@ import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=04.9.4';
 import { createAppearance } from './appearance.js';
 import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=04.16';
-import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.14.2';
+import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.18';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.16';
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js?v=04.14.1';
@@ -55,6 +56,7 @@ let projectEditor = null, projectReturnFocus = null, pendingProjectFocus = null;
 let connectionAttempt = 0, connecting = false;
 let stopObservingTable = () => {};
 let recordSnapshot = null, renderedKnots = null, editorialFilter='all', readyBaseCache=null;
+let selectionMode=false, selectionScope=null, selectionKeys=new Set(), selectionAnchor=null, selectionItems=new Map();
 const workspaceFocus = { workbench: null, loom: null };
 const projectRoot = new URL('../../', import.meta.url).href;
 const updateChecks=updatePreference(projectRoot);
@@ -341,6 +343,7 @@ function panel(title, tabs = false) {
 }
 function dismiss(force = false) {
   if (!force && !canLeave()) return;
+  resetSelection();
   editor = null; selected = null; $('inspector').hidden = true; $('structure-state').hidden=true;
   bench = 'knots'; markNav(); renderRecords();
 }
@@ -356,6 +359,8 @@ function markNav() {
   $('new-label').textContent=$('new').title;
   $('workspace-hint').textContent=bench==='strings'?'Fields define the selected string. Choose a field to edit it. Order arranges fields for every knot. Save stages the whole structure.':'A string is a collection, such as Games or Recipes. Open a knot to edit it. Columns controls the table layout; Page fields is in String actions.';
   $('view-menu').hidden = bench === 'strings';
+  $('select-mode').hidden=bench!=='knots'||!schema;
+  $('select-mode').setAttribute('aria-pressed',String(selectionMode));
   $('structure-state').hidden = !(editor?.kind==='schema' && editor.dirty && $('inspector').hidden);
   $('bench-knots').disabled = !schema; $('bench-fields').disabled = !schema; $('columns').disabled = !schema; $('field-order').disabled = !schema; $('page-fields').disabled = !schema; $('new').disabled = !schema;
   $('export-string').disabled = !stringName;
@@ -421,6 +426,7 @@ async function referenceMap(name, structure, records) {
 }
 function fieldValue(record, name) { if(relationLabels.has(name))return (relationLabels.get(name).get(record.id)||[]).map(item=>item.label).join(' · ')||'—';const field=schema?.fields.find(field=>field.name===name);if(field?.type==='structured-list')return structuredText(field,record[name],referenceLabels)||'—';return referenceLabels[name]?.[record[name]] ?? display(orderedList(field,record[name])); }
 function emptyWorkspace() {
+  resetSelection();
   request++;editor=null;selected=null;stringName=null;schema=null;knots=[];referenceLabels={};relationLabels=new Map();bench='knots';
   $('inspector').hidden=true;$('structure-state').hidden=true;$('new').hidden=true;$('toolbar').hidden=true;
   markNav();renderRecords();updateStatus();
@@ -432,7 +438,7 @@ async function selectString(name, {initial = false} = {}) {
   if (ticket !== request) return;
   const [labels,relations]=await Promise.all([referenceMap(name,structure,records),resolveRelations(knott,name,structure,{records})]);
   if(ticket!==request)return;
-  editor = null; selected = null; $('inspector').hidden = true;
+  resetSelection();editor = null; selected = null; $('inspector').hidden = true;
   stringName = name; editorialFilter='all'; schema = structure; knots = records; referenceLabels=labels;relationLabels=relations;
   $('new').hidden = false; $('toolbar').hidden = false; $('search').value = '';searchState(false);
   markNav(); renderRecords(); updateStatus();
@@ -451,7 +457,88 @@ function replaceRecords(...nodes) {
   root.replaceChildren(...nodes);
   stopObservingTable = observeTableValues(root);
 }
+function resetSelection(){
+  selectionMode=false;selectionScope=null;selectionKeys=new Set();selectionAnchor=null;selectionItems=new Map();
+  $('selection-bar').hidden=true;$('select-mode').setAttribute('aria-pressed','false');
+}
+function selectionContext(){return JSON.stringify([stringName,editorialScope()]);}
+function visibleSelectionKeys(){return [...$('records').querySelectorAll('.selection-control')].map(node=>node.dataset.selectionKey);}
+function decorateSelection(node,key,label){
+  node.classList.toggle('selection-control',true);node.dataset.selectionKey=key;
+  node.setAttribute('role','checkbox');node.setAttribute('aria-checked',String(selectionKeys.has(key)));node.setAttribute('aria-label',`Select ${label}`);
+  const mark=el('span',selectionKeys.has(key)?'✓':'','selection-mark');mark.setAttribute('aria-hidden','true');node.prepend(mark);
+}
+function selectionChanged(focusKey=null){
+  const before=$('records').querySelector('.table-wrap'),left=before?.scrollLeft||0,top=before?.scrollTop||0,outer=$('records').scrollTop||0;
+  if(!selectionKeys.size&&editor?.kind==='selection'){editor=null;$('inspector').hidden=true;}
+  if(selectionKeys.size&&(editor?.kind==='selection'||window.innerWidth>820))openSelection();else renderRecords();
+  const after=$('records').querySelector('.table-wrap');if(after){after.scrollLeft=left;after.scrollTop=top;}$('records').scrollTop=outer;
+  if(focusKey)[...$('records').querySelectorAll('.selection-control')].find(node=>node.dataset.selectionKey===focusKey)?.focus({preventScroll:true});
+}
+function toggleSelection(key,event={}){
+  if(!selectionMode||uiBusy)return;
+  selectionKeys=changeSelection(selectionKeys,visibleSelectionKeys(),key,selectionAnchor,event.shiftKey===true);
+  selectionAnchor=key;selectionChanged(key);
+}
+function toggleSelectionMode(){
+  if(uiBusy||!schema||bench!=='knots')return;
+  if(selectionMode){dismiss(true);return;}
+  if(!canLeave())return;
+  editor=null;selected=null;$('inspector').hidden=true;selectionMode=true;selectionScope=selectionContext();markNav();renderRecords();
+}
+function renderSelectionBar(){
+  const host=$('selection-bar');host.hidden=!selectionMode;if(!selectionMode)return;
+  const visible=visibleSelectionKeys(), hidden=[...selectionKeys].filter(key=>!visible.includes(key)).length;
+  const all=visible.length>0&&visible.every(key=>selectionKeys.has(key));
+  const selectAll=button(all?'Deselect visible':'Select visible',()=>{for(const key of visible)all?selectionKeys.delete(key):selectionKeys.add(key);selectionAnchor=null;selectionChanged();},'quiet');selectAll.disabled=!visible.length;
+  const clear=button('Clear',()=>{selectionKeys.clear();selectionAnchor=null;selectionChanged();},'quiet');clear.disabled=!selectionKeys.size;
+  const review=button('Review selection',()=>{openSelection();$('inspector-title').focus();},'quiet');review.disabled=!selectionKeys.size;
+  const count=el('span',`${selectionKeys.size} selected${hidden?` · ${hidden} hidden`:''}`,'small');count.setAttribute('aria-live','polite');
+  host.replaceChildren(count,selectAll,clear,review);
+}
+function openSelection(){
+  if(!selectionMode||!selectionKeys.size||uiBusy)return;
+  const items=[...selectionKeys].map(key=>selectionItems.get(key)).filter(Boolean);
+  const current={kind:'selection',dirty:false,scope:selectionContext(),string:stringName,items:structuredClone(items)};
+  editor=current;selected=null;panel(`${items.length} selected`);
+  const records=items.filter(item=>item.kind==='record'),drafts=items.filter(item=>item.kind==='draft');
+  $('detail').append(el('p',`${records.length} knots · ${drafts.length} unfinished drafts`,'muted'),el('p','Review the selected entries before removing them. Knot removals are staged for publication; discarding drafts affects browser storage only.','hint'));
+  const list=el('div',null,'selection-review');for(const item of items){const line=el('div',null,'selection-review-row');line.append(el('span',titleOf(item.kind==='record'?item.record:item.draft.data)),el('span',item.kind==='record'?(recordIsReady(item.record)?'Ready':'Published'):'Draft','small muted'));list.append(line);}$('detail').append(list);
+  const del=button(`Delete ${records.length} selected knot${records.length===1?'':'s'}`,safe(()=>deleteSelected(current)),'quiet destructive selection-delete','trash');del.disabled=!records.length;
+  const discard=button(`Discard ${drafts.length} selected draft${drafts.length===1?'':'s'}`,safe(()=>discardSelected(current)),'quiet destructive selection-delete','trash');discard.disabled=!drafts.length;
+  $('inspector-actions').append(discard,del);
+}
+function checkSelectionReview(current){
+  if(editor!==current||!selectionMode||selectionContext()!==current.scope||current.items.length!==selectionKeys.size||current.items.some(item=>!selectionKeys.has(item.key)))throw new Error('Selection changed. Review it again.');
+}
+async function deleteSelected(current){
+  checkSelectionReview(current);const records=current.items.filter(item=>item.kind==='record');if(!records.length)return;
+  if(!confirm(`Stage deletion of ${records.length} selected knot(s)? Unfinished drafts are not discarded. Publish remains separate.`))return;
+  await operation(async()=>{
+    checkSelectionReview(current);
+    // A single managed file operation validates all remaining records and incoming references.
+    const path=manifest.strings[current.string].data, expected=await knott.readFile(path,{fresh:true});
+    const drafts=editorialDrafts();if(editorialWarning)throw new Error(editorialWarning);
+    const next=planKnotDeletion(parse(expected),records.map(item=>item.record),drafts.filter(d=>d.string===current.string));
+    await knott.stageFile(path,stringify(next),{expected});
+    for(const item of records)selectionKeys.delete(item.key);
+    editor=null;$('inspector').hidden=true;await reloadCollection();
+  });
+  notify(draftNotice(`${records.length} knot removal(s) staged`),'success');
+}
+async function discardSelected(current){
+  checkSelectionReview(current);const drafts=current.items.filter(item=>item.kind==='draft');if(!drafts.length)return;
+  const scopes=new Set(drafts.map(item=>item.draft.scope));
+  if(scopes.size!==1)throw new Error('Select drafts from one repository scope at a time. Unassigned and connected drafts use separate browser storage.');
+  const scope=drafts[0].draft.scope;if(!visibleEditorialScope(scope))throw new Error('The repository changed. Review again.');
+  if(!confirm(`Discard ${drafts.length} unfinished draft(s)? Ready and published versions will remain unchanged.`))return;
+  await operation(async()=>{
+    checkSelectionReview(current);editorialStore(scope).removeMany(drafts.map(item=>item.draft));
+    for(const item of drafts)selectionKeys.delete(item.key);editor=null;$('inspector').hidden=true;renderRecords();
+  });notify(`${drafts.length} unfinished draft(s) discarded.`,'success');
+}
 function renderRecords() {
+  if(selectionMode&&(bench!=='knots'||selectionContext()!==selectionScope)){resetSelection();if(editor?.kind==='selection'){editor=null;$('inspector').hidden=true;}}
   updateViewControl();
   $('knot-status-filter').hidden=true;
   if (!schema) {
@@ -480,12 +567,16 @@ function renderRecords() {
   const local=editorialDrafts().filter(d=>d.string===stringName);
   const baseline=readyBase();const readyIds=new Set(baseline?knots.filter(record=>recordIsReady(record,baseline)).map(record=>record.id):[]);
   renderEditorialFilter(local.length,readyIds.size,knots.length-readyIds.size);
-  const draftKey=local.map(d=>[d.scope,d.id,d.revision]);
-  const key=JSON.stringify([stringName,query,view,label,sort,editorialFilter,[...readyIds],draftKey,editorialWarning,columns.map(name=>[name,layout.fields.find(f=>f.name===name)?.label||name,layout.fields.find(f=>f.name===name)?.type])]);
+  const draftVersions=local.map(d=>[d.scope,d.id,d.revision]);
+  if(selectionMode){
+    selectionItems=new Map([...knots.map(record=>({key:recordKey(record.id),kind:'record',record})),...local.map(draft=>({key:draftKey(draft),kind:'draft',draft}))].map(item=>[item.key,item]));
+    for(const key of selectionKeys)if(!selectionItems.has(key))selectionKeys.delete(key);
+  }
+  const key=JSON.stringify([stringName,query,view,label,sort,editorialFilter,[...readyIds],draftVersions,editorialWarning,selectionMode,[...selectionKeys],columns.map(name=>[name,layout.fields.find(f=>f.name===name)?.label||name,layout.fields.find(f=>f.name===name)?.type])]);
   if (renderedKnots?.snapshot===recordSnapshot && renderedKnots.key===key) {
-    if (renderedKnots.root) updateRecordSelection(renderedKnots.root,selected);
-    for(const row of $('records').querySelectorAll('.unfinished-row'))row.setAttribute('aria-current',String(row.dataset.draftId===editor?.draftId));
-    return;
+    if (renderedKnots.root&&!selectionMode) updateRecordSelection(renderedKnots.root,selected);
+    if(!selectionMode)for(const row of $('records').querySelectorAll('.unfinished-row'))row.setAttribute('aria-current',String(row.dataset.draftId===editor?.draftId));
+    renderSelectionBar();return;
   }
   const records=editorialFilter==='drafts'?[]:recordSnapshot.index.filter(query).filter(record=>editorialFilter==='all'||(editorialFilter==='ready'?readyIds.has(record.id):!readyIds.has(record.id)));
   const unfinished=el('section',null,'unfinished-knots');
@@ -495,18 +586,18 @@ function renderRecords() {
     const heading=el('div',null,'unfinished-heading');heading.append(el('h3','Drafts'),el('span',String(visibleDrafts.length),'small muted'));unfinished.append(heading);
     for(const draft of visibleDrafts){
       const label=titleOf(draft.data)==='—'?'Untitled knot':titleOf(draft.data);
-      const row=button(label,safe(()=>openEditorial(draft)),'unfinished-row');row.append(el('span',draft.scope===localEditorialScope&&draft.scope!==editorialScope()?'Unassigned':draft.originalId?'Draft revision':'Draft','small muted'));
-      row.dataset.draftId=draft.id;row.setAttribute('aria-current',String(editor?.draftId===draft.id));unfinished.append(row);
+      const row=button(label,selectionMode?event=>toggleSelection(draftKey(draft),event):safe(()=>openEditorial(draft)),'unfinished-row');row.append(el('span',draft.scope===localEditorialScope&&draft.scope!==editorialScope()?'Unassigned':draft.originalId?'Draft revision':'Draft','small muted'));
+      row.dataset.draftId=draft.id;if(selectionMode)decorateSelection(row,draftKey(draft),label);else row.setAttribute('aria-current',String(editor?.draftId===draft.id));unfinished.append(row);
     }
   }
   const draftsNodes=unfinished.children.length?[unfinished]:[];
   if (!records.length) {
     const empty=el('div',null,'empty');empty.append(el('h3',query?'No matches':editorialFilter==='drafts'?'No unfinished drafts':editorialFilter==='ready'?'No ready knots':editorialFilter==='published'?'No published knots':'No knots'));
-    replaceRecords(...draftsNodes,...(visibleDrafts.length?[]:[empty]));renderedKnots={snapshot:recordSnapshot,key,root:null};return;
+    replaceRecords(...draftsNodes,...(visibleDrafts.length?[]:[empty]));renderedKnots={snapshot:recordSnapshot,key,root:null};renderSelectionBar();return;
   }
   const root=recordView({schema:layout,records,selected,view,fullDetails,label,
-    fieldValue:recordSnapshot.index.value,referenceSummary:recordSnapshot.summary,onOpen:safe(openRecord),sort,onSort:changeSort});
-  replaceRecords(...draftsNodes,root);renderedKnots={snapshot:recordSnapshot,key,root};
+    fieldValue:recordSnapshot.index.value,referenceSummary:recordSnapshot.summary,onOpen:safe(openRecord),sort,onSort:changeSort,multi:selectionMode?{has:record=>selectionKeys.has(recordKey(record.id)),toggle:(record,event)=>toggleSelection(recordKey(record.id),event),decorate:(node,record,label)=>decorateSelection(node,recordKey(record.id),label)}:null});
+  replaceRecords(...draftsNodes,root);renderedKnots={snapshot:recordSnapshot,key,root};renderSelectionBar();
 }
 
 function defaults() {
@@ -539,7 +630,7 @@ function renderEditorialFilter(drafts,ready,published){
     const control=button(`${label} (${count})`,()=>{editorialFilter=value;renderRecords();},'quiet');control.setAttribute('aria-pressed',String(editorialFilter===value));return control;
   }));
 }
-function newRecord() { return openRecord(defaults(), true); }
+function newRecord() { if(selectionMode)resetSelection();return openRecord(defaults(), true); }
 async function openRecord(record, isNew = false, skipGuard = false) {
   if (!skipGuard && !canLeave()) return;
   if(!isNew){const saved=editorialDrafts().find(d=>d.string===stringName&&d.originalId===record.id);if(saved)return openEditorial(saved,true);}
@@ -848,13 +939,14 @@ async function renderStructure(current,ticket) {
 }
 async function openStructure({skipGuard=false}={}) {
   if(!skipGuard && !canLeave())return;
-  bench='strings'; markNav(); $('search').value='';searchState(false);
+  resetSelection();bench='strings'; markNav(); $('search').value='';searchState(false);
   selected=null;editor={kind:'schema',data:structuredClone(schema),dirty:false,tab:'form',source:null,originalKeys:new Set(schema.fields.map(f=>f.name)),openField:null};$('inspector').hidden=true;renderRecords();
 }
 async function openLayout(mode) {
   if(uiBusy||!schema)return;
   if(editor?.kind!=='schema') {
     if(!canLeave())return;
+    resetSelection();
     selected=null;editor={kind:'schema',data:structuredClone(schema),dirty:false,tab:'form',source:null,originalKeys:new Set(schema.fields.map(f=>f.name)),openField:null};
   }
   applySource();editor.tab='form';editor.openField=mode;
@@ -1472,7 +1564,8 @@ try{setInspectorWidth(localStorage.getItem(inspectorWidthKey)==='wide');}catch{s
 $('inspector-width').onclick=()=>setInspectorWidth($('inspector-width').getAttribute('aria-pressed')!=='true');
 $('mobile-commit').onclick=showCommit;
 $('list-view').onclick=()=>{view='list';renderRecords();};$('table-view').onclick=()=>{view='table';renderRecords();};
-function closeEditor(){if(uiBusy)return;if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderRecords();}catch(error){showError(error);}return;}dismiss();}
+$('select-mode').onclick=toggleSelectionMode;
+function closeEditor(){if(uiBusy)return;if(editor?.kind==='selection'){editor=null;$('inspector').hidden=true;renderRecords();return;}if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderRecords();}catch(error){showError(error);}return;}dismiss();}
 $('close').onclick=closeEditor;$('form-tab').onclick=safe(()=>switchEditorTab('form'));$('source-tab').onclick=safe(()=>switchEditorTab('source'));
 $('publishing-menu').onclick=safe(openRepository);$('settings-menu').onclick=safe(appearance);
 $('configuration').onclick=safe(configuration);$('appearance').onclick=safe(appearance);$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
@@ -1498,6 +1591,7 @@ document.addEventListener('keydown',event=>{
     const menus=[...document.querySelectorAll('details[open].menu,details[open].field-help')];
     if(menus.length){event.preventDefault();menus.forEach(menu=>menu.open=false);return;}
     if(projectEditor){event.preventDefault();closeProject();return;}
+    if(activeWorkspace==='workbench'&&selectionMode){event.preventDefault();dismiss(true);return;}
     if(activeWorkspace==='workbench'&&!$('inspector').hidden)closeEditor();
   }
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
