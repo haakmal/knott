@@ -1,7 +1,7 @@
-import {editableFields,draftData,sharedValue,planBulk} from './bulk-edit.js?v=04.18.1';
+import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=04.17.3';
 import {fetchUpdatePackage,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.17.3';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.18.1';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.18.2';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -82,7 +82,7 @@ function persistEditorial(current){
 function saveEditorial(){
   if(uiBusy||editor?.kind!=='record')return;
   const first=!editor.draftId;persistEditorial(editor);
-  if(first){$('record-menu').hidden=false;$('record-actions').replaceChildren(button('Discard draft',safe(discardEditorial),'quiet','trash'));}
+  if(first){$('record-menu').hidden=false;$('record-actions').replaceChildren(button('Discard draft',safe(discardEditorial),'quiet','file-x'));}
   renderRecords();notify('Unfinished knot saved in this browser. It is not ready to publish.','success');
 }
 function discardEditorial(){
@@ -505,57 +505,73 @@ function openSelection(){
   const records=items.filter(item=>item.kind==='record'),drafts=items.filter(item=>item.kind==='draft');
   $('detail').append(el('p',`${records.length} knots · ${drafts.length} unfinished drafts`,'muted'),el('p','Enable only the fields you want to change. Other values stay untouched. Changes are saved locally until publication.','hint'));
   const list=el('div',null,'selection-review');for(const item of items){const line=el('div',null,'selection-review-row');line.append(el('span',titleOf(item.kind==='record'?item.record:item.draft.data)),el('span',item.kind==='record'?(recordIsReady(item.record)?'Ready':'Published'):'Draft','small muted'));list.append(line);}$('detail').append(list);
-  const del=button(`Delete ${records.length} selected knot${records.length===1?'':'s'}`,safe(()=>deleteSelected(current)),'quiet destructive selection-delete','trash');del.disabled=!records.length;
-  const discard=button(`Discard ${drafts.length} selected draft${drafts.length===1?'':'s'}`,safe(()=>discardSelected(current)),'quiet destructive selection-delete','trash');discard.disabled=!drafts.length;
-  $('inspector-actions').append(discard,del);
-  mountBulkEditor(current);
+  const menu=el('details',null,'menu bulk-actions-menu'), trigger=el('summary','Actions','button');trigger.prepend(icon('ellipsis'));trigger.setAttribute('aria-label','Bulk actions');
+  const actions=el('div',null,'menu-popover');menu.append(trigger,actions);$('inspector-actions').append(menu);
+  const del=button(`Delete ${records.length} selected knot${records.length===1?'':'s'}`,safe(()=>deleteSelected(current)),'destructive selection-delete','trash');del.disabled=!records.length;
+  const discard=button(`Discard ${drafts.length} selected draft${drafts.length===1?'':'s'}`,safe(()=>discardSelected(current)),'destructive selection-delete','file-x');discard.disabled=!drafts.length;
+  mountBulkEditor(current,actions);
+  if(actions.children.length)actions.append(el('hr',null,'project-menu-divider'));
+  actions.append(discard,del);
+  for(const action of actions.querySelectorAll('button'))action.addEventListener('click',()=>{menu.open=false;if(editor===current)trigger.focus({preventScroll:true});});
 }
-function mountBulkEditor(current){
+function mountBulkEditor(current,actions){
   let values;try{values=current.items.map(item=>item.kind==='record'?item.record:draftData(item.draft));}catch(error){$('detail').append(el('p',error.message,'hint'));return;}
   const fields=editableFields(current.schema), root=el('div',null,'bulk-fields');$('detail').append(root);
-  const save=button('Save drafts',safe(()=>applyBulkSelection(current,false)),'quiet bulk-action','floppy-disk');
-  const ready=button('Mark ready',safe(()=>applyBulkSelection(current,true)),'primary bulk-action','check');
-  $('inspector-actions').append(save,ready);
-  const sync=()=>{const active=Object.keys(current.changes);current.dirty=active.length>0;$('edit-state').textContent=current.dirty?'Unsaved':'';const blocked=!active.length||current.loading.size>0||active.some(name=>current.changes[name].mode==='set'&&current.changes[name].value===undefined);save.disabled=ready.disabled=blocked;};
+  const save=button('Save drafts',safe(()=>applyBulkSelection(current,false)),'bulk-action','floppy-disk');
+  const ready=button('Mark ready',safe(()=>applyBulkSelection(current,true)),'bulk-action','check');
+  actions.append(save,ready);
+  const sync=()=>{const active=Object.keys(current.changes);current.dirty=active.length>0;$('edit-state').textContent=current.dirty?'Unsaved':'';const blocked=!active.length||current.loading.size>0||active.some(name=>!bulkOperandReady(fields.find(f=>f.name===name),current.changes[name]));save.disabled=ready.disabled=blocked;};
   sync();
   for(const field of fields){
     const initial=sharedValue(values,field.name), wrapper=el('section',null,'bulk-field'), head=el('div',null,'bulk-field-head'), label=el('label',field.label||field.name), enabled=el('input');enabled.type='checkbox';enabled.name=`bulk-enable-${field.name}`;enabled.setAttribute('aria-label',`Edit ${field.label||field.name}`);label.prepend(enabled);head.append(label,el('span',field.type,'small muted'));wrapper.append(head);
     const summary=el('p',initial.mixed?'Mixed values':(initial.value===undefined?'Not set':field.type==='structured-list'?`${initial.value?.length||0} items`:display(initial.value)),'bulk-field-value');wrapper.append(summary);
-    const controls=el('div',null,'bulk-field-editor');controls.hidden=true;wrapper.append(controls);root.append(wrapper);
-    let generation=0;
+    const wide=['textarea','markdown','list','structured-list'].includes(field.type),controls=el('div',null,`bulk-field-editor${wide?' bulk-field-editor-wide':''}`);controls.hidden=true;wrapper.append(controls);root.append(wrapper);
+    let generation=0, modeValues=new Map();
     enabled.addEventListener('change',safe(async()=>{
-      const ticket=++generation;
+      ++generation;modeValues=new Map();
       if(!enabled.checked){delete current.changes[field.name];current.loading.delete(field.name);controls.hidden=true;controls.replaceChildren();summary.hidden=false;sync();return;}
-      const draft=initial.mixed?{}:{[field.name]:structuredClone(initial.value)};
-      current.changes[field.name]={mode:'set',value:initial.mixed?undefined:structuredClone(initial.value)};current.loading.add(field.name);sync();summary.hidden=true;controls.hidden=false;controls.replaceChildren(el('p','Loading field…','muted'));
-      try{
-        const f={...field};delete f.visibleWhen; // Per-record visibility is validated on Mark ready.
-        const form=await recordFields({...current.schema,fields:[f]},draft,knott,()=>{
+      summary.hidden=true;controls.hidden=false;
+      const host=el('div',null,'bulk-operand');
+      const action=formField('Operation','set',safe(async value=>renderOperand(value)),{options:bulkOperations(field)});
+      action.input.setAttribute('aria-label',`Operation for ${field.label||field.name}`);action.input.name=`bulk-operation-${field.name}`;
+      controls.replaceChildren(action.wrapper,host);
+      async function renderOperand(mode){
+        const ticket=++generation;
+        if(!modeValues.has(mode))modeValues.set(mode,mode==='set'&&!initial.mixed?structuredClone(initial.value):undefined);
+        const draft={[field.name]:modeValues.get(mode)};
+        const change=()=>{if(editor!==current||ticket!==generation)return;modeValues.set(mode,structuredClone(draft[field.name]));current.changes[field.name]={mode,value:modeValues.get(mode)};sync();};
+        current.changes[field.name]={mode,value:modeValues.get(mode)};
+        if(mode==='clear'){current.loading.delete(field.name);host.hidden=true;host.replaceChildren();controls.classList.toggle('bulk-clear',true);sync();return;}
+        host.hidden=false;controls.classList.toggle('bulk-clear',false);current.loading.add(field.name);sync();host.replaceChildren(el('p','Loading field…','muted'));
+        try{
+          const f={...field,label:mode==='increase'||mode==='decrease'?'Amount':'Value'};delete f.visibleWhen;
+          if(mode!=='set'){delete f.min;delete f.max;f.required=false;}
+          const form=await recordFields({...current.schema,fields:[f]},draft,knott,change,{source:current.string});
           if(editor!==current||ticket!==generation)return;
-          current.changes[field.name]={mode:'set',value:structuredClone(draft[field.name])};sync();
-        },{source:current.string});
-        if(editor!==current||ticket!==generation)return;
-        const action=formField('Operation','set',value=>{current.changes[field.name]={mode:value,value:structuredClone(draft[field.name])};form.hidden=value==='clear';sync();},{options:[{value:'set',label:'Replace'},{value:'clear',label:'Clear'}]});
-        // A mixed boolean must be set explicitly, even if the desired value is false.
-        if(field.type==='boolean'){
-          const control=formField('Value',initial.mixed?'':String(initial.value??false),value=>{draft[field.name]=value===''?undefined:value==='true';current.changes[field.name]={mode:'set',value:draft[field.name]};sync();},{options:[{value:'',label:'Choose…'},{value:'true',label:'True'},{value:'false',label:'False'}]});
-          form.replaceChildren(control.wrapper);if(!initial.mixed&&initial.value===undefined)control.input.value='';
-        }
-        controls.replaceChildren(action.wrapper,form);
-      }catch(error){if(editor===current&&ticket===generation){enabled.checked=false;delete current.changes[field.name];controls.hidden=true;summary.hidden=false;throw error;}}
-      finally{if(editor===current&&ticket===generation){current.loading.delete(field.name);sync();}}
+          if(field.type==='boolean'){
+            const control=formField('Value',draft[field.name]===undefined?'':String(draft[field.name]),value=>{draft[field.name]=value===''?undefined:value==='true';change();},{options:[{value:'',label:'Choose…'},{value:'true',label:'True'},{value:'false',label:'False'}]});
+            form.replaceChildren(control.wrapper);
+          }
+          host.replaceChildren(form);
+          const help=mode==='increase'||mode==='decrease'?'Enter a positive amount. Every selected knot must already have a number.':field.type==='list'&&mode==='append'?'Existing items are kept; exact duplicates are skipped.':field.type==='list'&&mode==='remove'?'Remove exact matching items only.':field.type==='structured-list'&&mode==='append'?'Existing items are kept. Item IDs must not collide.':mode==='append'||mode==='prepend'?'Text is joined exactly as entered, including spaces and line breaks.':'';
+          if(help)host.append(el('p',help,'small muted bulk-operation-hint'));
+        }catch(error){if(editor===current&&ticket===generation){enabled.checked=false;delete current.changes[field.name];controls.hidden=true;summary.hidden=false;throw error;}}
+        finally{if(editor===current&&ticket===generation){current.loading.delete(field.name);sync();}}
+      }
+      await renderOperand('set');
     }));
   }
 }
 async function applyBulkSelection(current,ready){
   checkSelectionReview(current);if(current.loading.size)return;
   if(!Object.keys(current.changes).length)throw new Error('Enable at least one field.');
+  if(Object.entries(current.changes).some(([name,change])=>!bulkOperandReady(current.schema.fields.find(f=>f.name===name),change)))throw new Error('Complete all enabled operations before continuing.');
   const draftScopes=new Set(current.items.filter(i=>i.kind==='draft').map(i=>i.draft.scope));
   if(draftScopes.size>1)throw new Error('Select drafts from one storage scope at a time.');
   const scope=[...draftScopes][0]||editorialScope();
   if(!visibleEditorialScope(scope))throw new Error('The repository changed. Review the selection again.');
   if(scope!==editorialScope()&&current.items.some(i=>i.kind==='record'))throw new Error('Edit unassigned drafts separately from connected knots.');
-  const fields=Object.keys(current.changes).map(name=>{const change=current.changes[name];return `${current.schema.fields.find(f=>f.name===name)?.label||name}: ${change.mode==='clear'?'Clear':JSON.stringify(change.value)}`;});
+  const fields=Object.keys(current.changes).map(name=>{const change=current.changes[name];return `${current.schema.fields.find(f=>f.name===name)?.label||name}: ${bulkOperations(current.schema.fields.find(f=>f.name===name)).find(o=>o.value===change.mode)?.label||change.mode}${change.mode==='clear'?'':` ${JSON.stringify(change.value)}`}`;});
   const names=current.items.map(i=>titleOf(i.kind==='record'?i.record:i.draft.data));
   if(!confirm(`${ready?'Mark ready':'Save drafts for'} ${current.items.length} selected entries?\n\nFields: ${fields.join(', ')}\nEntries: ${names.join(', ')}${ready&&scope!==editorialScope()?'\nUnassigned drafts will be staged for the connected repository.':''}\n\nOther values remain unchanged. Publish is separate.`))return;
   let warning='';
@@ -797,7 +813,7 @@ async function renderEditor() {
     }),'quiet','copy'));
   }
   if(isRecord){
-    if(current.draftId){$('record-menu').hidden=false;$('record-actions').append(button('Discard draft',safe(discardEditorial),'quiet','trash'));}
+    if(current.draftId){$('record-menu').hidden=false;$('record-actions').append(button('Discard draft',safe(discardEditorial),'quiet','file-x'));}
     if(current.originalId&&recordIsReady(current.base||current.data))$('detail').append(el('p','An earlier approved revision is pending publication. Saving unfinished edits does not withdraw it. Mark ready again to replace it.','field-hint'));
     const draft=button('Save draft',safe(saveEditorial),'quiet','floppy-disk');draft.title='Keep incomplete work in this browser';actions.append(draft);
     const ready=button('Mark ready',safe(saveEditor),'primary','check');ready.title='Validate and stage this knot for publication';actions.append(ready);

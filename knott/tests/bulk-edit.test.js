@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyBulk,planBulk,sharedValue,draftData} from '../workbench/bulk-edit.js';
+import {applyBulk,planBulk,sharedValue,draftData,bulkOperations,bulkOperandReady} from '../workbench/bulk-edit.js';
 const schema={fields:[{name:'title',type:'text',required:true},{name:'count',type:'number'},{name:'tags',type:'list',order:'alphabetical'},{name:'available',type:'boolean',default:true},{name:'computed',type:'relation'}]};
 const records=[{id:'one',title:'One',count:0,tags:['Z'],available:false},{id:'two',title:'Two',count:3,tags:['A']}];
 const item=record=>({kind:'record',record});
@@ -36,4 +36,33 @@ test('reject stale records, conflicting drafts, wrong scopes and invalid YAML be
 });
 test('explicit clear does not reinsert defaults for new drafts',()=>{
  const draft=makeDraft();const plan=planBulk([{kind:'draft',draft}],records,[draft],schema,{available:{mode:'clear'}},{...opts,ready:true});assert.equal(Object.hasOwn(plan.records.at(-1),'available'),false);
+});
+
+test('contextual operations preserve exact text, existing list order, and scalar references',()=>{
+ const extended={fields:[...schema.fields,{name:'link',type:'reference',string:'games'},{name:'notes',type:'markdown'}]};
+ const row={...records[0],tags:['Z','Z','A'],notes:'Existing'};
+ const next=applyBulk(row,extended,{title:{mode:'prepend',value:'A: '},notes:{mode:'append',value:'\n\nNew'},tags:{mode:'append',value:['A','B','B']},count:{mode:'increase',value:2}});
+ assert.equal(next.title,'A: One');assert.equal(next.notes,'Existing\n\nNew');assert.deepEqual(next.tags,['A','B','Z','Z']);assert.equal(next.count,2);assert.deepEqual(row.tags,['Z','Z','A']);
+ assert.deepEqual(applyBulk(row,extended,{tags:{mode:'remove',value:['Z']}}).tags,['A']);
+ assert.equal(applyBulk(records[1],extended,{count:{mode:'decrease',value:1}}).count,2);
+ assert.equal(applyBulk({},extended,{notes:{mode:'append',value:'new'}}).notes,'new');
+ assert.equal(Object.hasOwn(applyBulk({},extended,{tags:{mode:'remove',value:['A']}}),'tags'),false);
+ assert.deepEqual(bulkOperations(extended.fields.find(f=>f.name==='link')).map(o=>o.value),['set','clear']);
+ assert.throws(()=>applyBulk(row,extended,{link:{mode:'append',value:'abc'}}),/operation/);
+});
+test('relative numbers require existing finite numbers and positive explicit amounts',()=>{
+ const field=schema.fields.find(f=>f.name==='count');
+ for(const value of [undefined,null,0,-1,NaN,Infinity,'1'])assert.equal(bulkOperandReady(field,{mode:'increase',value}),false);
+ assert.equal(bulkOperandReady(field,{mode:'increase',value:1}),true);
+ assert.throws(()=>applyBulk({},schema,{count:{mode:'increase',value:1}}),/existing number/);
+ assert.throws(()=>applyBulk({count:Number.MAX_VALUE},schema,{count:{mode:'increase',value:Number.MAX_VALUE}}),/not finite/);
+ assert.throws(()=>planBulk([item(records[0]),item({...records[1],count:null})],[records[0],{...records[1],count:null}],[],schema,{count:{mode:'increase',value:1}},opts),/Two:.*existing number/);
+});
+test('structured appends preserve existing stable item IDs and reject collisions',()=>{
+ const field={name:'ingredients',type:'structured-list',fields:[{name:'ingredient',type:'reference',string:'ingredients'}]};
+ const extended={fields:[...schema.fields,field]},row={...records[0],ingredients:[{id:'original',ingredient:'butter'}]},value=[{id:'new',ingredient:'salt'}];
+ assert.deepEqual(applyBulk(row,extended,{ingredients:{mode:'append',value}}).ingredients,[...row.ingredients,...value]);
+ assert.deepEqual(row.ingredients,[{id:'original',ingredient:'butter'}]);
+ assert.throws(()=>applyBulk(row,extended,{ingredients:{mode:'append',value:[{id:'original',ingredient:'salt'}]}}),/distinct IDs/);
+ assert.throws(()=>applyBulk(row,extended,{ingredients:{mode:'append',value:[...value,...value]}}),/distinct IDs/);
 });
