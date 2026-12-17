@@ -202,11 +202,13 @@ export function recordView({
 
   if (view === 'table') {
     const { wrapper, body } = tableFrame(`${label} table`, 'Knots', columns.map(key=>({key,label:labelOf(key)})), 'data-table', activeSort, onSort);
+    if(multi){const table=wrapper.querySelector('table');table.classList.toggle('multi-table',true);const heading=el('th',null,'selection-column');heading.scope='col';heading.setAttribute('aria-label','Selection');table.querySelector('thead').children[0].prepend(heading);}
     for (const knot of records) {
       const row = el('tr');
       const primaryParts=referenceSummary?.(knot,primary);
       const recordLabel = primaryParts?summaryText(primaryParts):fieldValue(knot, primary);
       row.classList.toggle('active', multi ? multi.has(knot) : selected === knot.id);
+      if(multi){const cell=el('td',null,'selection-column'), control=button('',event=>multi.toggle(knot,event));multi.decorate(control,knot,recordLabel);cell.append(control);row.append(cell);}
       columns.forEach((name, index) => {
         const cell = el('td');
         cell.dataset.label = labelOf(name);
@@ -216,7 +218,7 @@ export function recordView({
           select.title = recordLabel;
           if(primaryParts){select.replaceChildren();for(const part of primaryParts)select.append(el('span',part.text,part.kind==='reference'?'table-reference':part.kind==='missing'?'table-reference-missing':''));}
           select.setAttribute('aria-label', `Inspect ${recordLabel}`);
-          if(multi)multi.decorate(select,knot,recordLabel);
+          if(multi){select.tabIndex=-1;select.setAttribute('aria-label',recordLabel);}
           else if (selected === knot.id) select.setAttribute('aria-current', 'true');
           cell.append(select);
           rows.set(knot.id,{row,control:select});

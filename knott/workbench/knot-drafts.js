@@ -13,14 +13,19 @@ export function createKnotDraftStore(storage, scope) {
     if (value.version !== 1 || !Array.isArray(value.drafts) || value.drafts.some(d => !d || typeof d.id !== 'string' || typeof d.string !== 'string' || typeof d.revision !== 'string' || !d.data || typeof d.data !== 'object' || Array.isArray(d.data))) throw new Error('Unfinished drafts could not be read. Browser storage is unchanged.');
     return value.drafts;
   }
-  function save(entry, expected = null) {
-    const drafts = read(), current = drafts.find(d => d.id === entry.id);
-    if ((current?.revision ?? null) !== expected) throw new Error('This draft changed in another tab. Reopen the saved draft before editing.');
-    if (entry.originalId && drafts.some(d => d.id !== entry.id && d.string === entry.string && d.originalId === entry.originalId)) throw new Error('A draft for this knot already exists. Resume that draft instead.');
-    const next = {...structuredClone(entry), revision:crypto.randomUUID(), modified:new Date().toISOString()};
-    storage().setItem(key, JSON.stringify({version:1,drafts:[...drafts.filter(d=>d.id!==entry.id), next]}));
-    return next;
+  function saveMany(entries) {
+    let drafts=read(); const saved=[], ids=new Set();
+    for(const {entry,expected=null} of entries){
+      if(ids.has(entry.id))throw new Error('Duplicate draft selection.');ids.add(entry.id);
+      const current=drafts.find(d=>d.id===entry.id);
+      if((current?.revision??null)!==expected)throw new Error('This draft changed in another tab. Reopen the saved draft before editing.');
+      if(entry.originalId&&drafts.some(d=>d.id!==entry.id&&d.string===entry.string&&d.originalId===entry.originalId))throw new Error('A draft for this knot already exists. Resume that draft instead.');
+      const next={...structuredClone(entry),revision:crypto.randomUUID(),modified:new Date().toISOString()};
+      drafts=[...drafts.filter(d=>d.id!==entry.id),next];saved.push(next);
+    }
+    if(saved.length)storage().setItem(key,JSON.stringify({version:1,drafts}));return saved;
   }
+  function save(entry,expected=null){return saveMany([{entry,expected}])[0];}
   function removeMany(entries) {
     const drafts=read(), ids=new Set();
     for(const {id,revision} of entries){
@@ -42,5 +47,5 @@ export function createKnotDraftStore(storage, scope) {
     storage().setItem(key,JSON.stringify({version:1,drafts:[...drafts,...restored]}));
     return restored.length;
   }
-  return {key,read,save,remove,removeMany,previewRecovery,restore};
+  return {key,read,save,saveMany,remove,removeMany,previewRecovery,restore};
 }
