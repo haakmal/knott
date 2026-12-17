@@ -31,6 +31,17 @@
       "archive": "knott-04.17.2-update-panel-maintenance-update.tar",
       "manifest": "knott-04.17.2-update-panel-maintenance-manifest.json",
       "browserSha256": "ab5d2199b84d20f764ac753eeb8f81f3c34af777f1d06bdbca0ce9a14c85f1c3"
+    },
+    {
+      "version": "04.17.3",
+      "baseRelease": "04.17.2",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Circular processing indicators, measured review progress and persistent update error feedback.",
+      "tag": "v04.17.3",
+      "archive": "knott-04.17.3-processing-feedback-update.tar",
+      "manifest": "knott-04.17.3-processing-feedback-manifest.json",
+      "browserSha256": "ccb0fb468e2ff02c18b9c18a40a1452398611e7f370d2e9e863040e5e2496be8"
     }
   ]
 }
