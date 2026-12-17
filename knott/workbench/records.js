@@ -261,32 +261,34 @@ export function recordView({
 }
 
 /** The Fields table uses the same accessible frame as the Knots table. */
-export function fieldsTable({ fields, query, label, selected, onOpen, sort, onSort }) {
+export function fieldsTable({ fields, query, label, selected, onOpen, sort, onSort, multi=null }) {
   const { wrapper, body } = tableFrame(`${label} fields table`, 'Fields', [{key:'label',label:'Field'},{key:'type',label:'Type'},{key:'name',label:'Key'}], 'data-table fields-table',sort,onSort);
+  if(multi){const table=wrapper.querySelector('table');table.classList.toggle('multi-table',true);const heading=el('th',null,'selection-column');heading.scope='col';heading.setAttribute('aria-label','Selection');table.querySelector('thead').children[0].prepend(heading);}
   const indexed=fields.map((field,index)=>({field,index}));
   sortItems(indexed,sort,({field},key)=>key==='label'?field.label||field.name:field[key]).forEach(({field,index}) => {
     if (!`${field.label || ''} ${field.name} ${field.type}`.toLowerCase().includes(query)) return;
     const label = field.label || field.name;
     const row = el('tr');
     const name = el('td');
-    const select = button(label, () => onOpen(index));
+    const select = button(label, event => multi?multi.toggle(field,event):onOpen(index));
     select.title = label;
-    row.classList.toggle('active', selected === index);
+    row.classList.toggle('active', multi?multi.has(field):selected === index);
+    if(multi){const cell=el('td',null,'selection-column'),control=button('',event=>multi.toggle(field,event));multi.decorate(control,field,label);cell.append(control);row.append(cell);select.tabIndex=-1;}
     select.setAttribute('aria-label', `Edit ${label}`);
-    if (selected === index) select.setAttribute('aria-current', 'true');
+    if (!multi&&selected === index) select.setAttribute('aria-current', 'true');
     name.append(select);
     const type = el('td', null, 'field-list-type'), key = el('td', null, 'field-list-key');
     type.append(tableValue(field.type, `Type for ${label}`));
     key.append(tableValue(field.name, `Key for ${label}`));
     row.append(name, type, key);
-    activateRow(row, () => onOpen(index));
+    activateRow(row, event => multi?multi.toggle(field,event):onOpen(index));
     body.append(row);
   });
 
   if (!body.children.length) {
     const row = el('tr');
     const cell = el('td', query ? 'No matching fields' : 'No fields', 'empty');
-    cell.colSpan = 3;
+    cell.colSpan = multi?4:3;
     row.append(cell);
     body.append(row);
   }

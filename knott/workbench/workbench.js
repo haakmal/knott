@@ -1,7 +1,8 @@
+import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bulk-fields.js?v=04.18.3';
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=04.17.3';
 import {fetchUpdatePackage,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.17.3';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.18.2';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.18.3';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -29,7 +30,7 @@ import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=04.9.4';
 import { createAppearance } from './appearance.js';
 import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=04.16';
-import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.18.1';
+import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.18.3';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.16';
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js?v=04.14.1';
@@ -360,7 +361,8 @@ function markNav() {
   $('new-label').textContent=$('new').title;
   $('workspace-hint').textContent=bench==='strings'?'Fields define the selected string. Choose a field to edit it. Order arranges fields for every knot. Save stages the whole structure.':'A string is a collection, such as Games or Recipes. Open a knot to edit it. Columns controls the table layout; Page fields is in String actions.';
   $('view-menu').hidden = bench === 'strings';
-  $('select-mode').hidden=bench!=='knots'||!schema;
+  $('select-mode').hidden=!schema;
+  $('select-mode').title=bench==='strings'?'Select fields':'Select knots';$('select-mode').setAttribute('aria-label',$('select-mode').title);$('selection-bar').setAttribute('aria-label',bench==='strings'?'Field selection':'Knot selection');
   $('select-mode').setAttribute('aria-pressed',String(selectionMode));
   $('structure-state').hidden = !(editor?.kind==='schema' && editor.dirty && $('inspector').hidden);
   $('bench-knots').disabled = !schema; $('bench-fields').disabled = !schema; $('columns').disabled = !schema; $('field-order').disabled = !schema; $('page-fields').disabled = !schema; $('new').disabled = !schema;
@@ -462,7 +464,10 @@ function resetSelection(){
   selectionMode=false;selectionScope=null;selectionKeys=new Set();selectionAnchor=null;selectionItems=new Map();
   $('selection-bar').hidden=true;$('select-mode').setAttribute('aria-pressed','false');
 }
-function selectionContext(){return JSON.stringify([stringName,editorialScope()]);}
+function selectionContext(){return JSON.stringify([bench,stringName,editorialScope()]);}
+function isSelectionEditor(){return ['selection','field-selection'].includes(editor?.kind);}
+function schemaListEditor(){return {kind:'schema',data:structuredClone(schema),dirty:false,tab:'form',source:null,originalKeys:new Set(schema.fields.map(f=>f.name)),openField:null};}
+function leaveSelection(){if(!canLeave())return;if(bench==='strings'){resetSelection();editor=schemaListEditor();$('inspector').hidden=true;markNav();renderRecords();}else dismiss(true);}
 function visibleSelectionKeys(){return [...$('records').querySelectorAll('.selection-control')].map(node=>node.dataset.selectionKey);}
 function decorateSelection(node,key,label){
   node.classList.toggle('selection-control',true);node.dataset.selectionKey=key;
@@ -471,8 +476,8 @@ function decorateSelection(node,key,label){
 }
 function selectionChanged(focusKey=null){
   const before=$('records').querySelector('.table-wrap'),left=before?.scrollLeft||0,top=before?.scrollTop||0,outer=$('records').scrollTop||0;
-  if(!selectionKeys.size&&editor?.kind==='selection'){editor=null;$('inspector').hidden=true;}
-  if(selectionKeys.size&&(editor?.kind==='selection'||window.innerWidth>820))openSelection();else renderRecords();
+  if(!selectionKeys.size&&isSelectionEditor()){editor=bench==='strings'?schemaListEditor():null;$('inspector').hidden=true;}
+  if(selectionKeys.size&&(isSelectionEditor()||window.innerWidth>820))openSelection();else renderRecords();
   const after=$('records').querySelector('.table-wrap');if(after){after.scrollLeft=left;after.scrollTop=top;}$('records').scrollTop=outer;
   if(focusKey)[...$('records').querySelectorAll('.selection-control')].find(node=>node.dataset.selectionKey===focusKey)?.focus({preventScroll:true});
 }
@@ -482,8 +487,8 @@ function toggleSelection(key,event={}){
   selectionAnchor=key;selectionChanged(key);
 }
 function toggleSelectionMode(){
-  if(uiBusy||!schema||bench!=='knots')return;
-  if(selectionMode){dismiss();return;}
+  if(uiBusy||!schema)return;
+  if(selectionMode){leaveSelection();return;}
   if(!canLeave())return;
   editor=null;selected=null;$('inspector').hidden=true;selectionMode=true;selectionScope=selectionContext();markNav();renderRecords();
 }
@@ -493,12 +498,13 @@ function renderSelectionBar(){
   const all=visible.length>0&&visible.every(key=>selectionKeys.has(key));
   const selectAll=button(all?'Deselect visible':'Select visible',()=>{if(!canLeave())return;for(const key of visible)all?selectionKeys.delete(key):selectionKeys.add(key);selectionAnchor=null;selectionChanged();},'quiet');selectAll.disabled=!visible.length;
   const clear=button('Clear',()=>{if(!canLeave())return;selectionKeys.clear();selectionAnchor=null;selectionChanged();},'quiet');clear.disabled=!selectionKeys.size;
-  const review=button('Review selection',()=>{if(editor?.kind!=='selection'||$('inspector').hidden)openSelection();$('inspector-title').focus();},'quiet');review.disabled=!selectionKeys.size;
+  const review=button('Review selection',()=>{if(!isSelectionEditor()||$('inspector').hidden)openSelection();$('inspector-title').focus();},'quiet');review.disabled=!selectionKeys.size;
   const count=el('span',`${selectionKeys.size} selected${hidden?` · ${hidden} hidden`:''}`,'small');count.setAttribute('aria-live','polite');
   host.replaceChildren(count,selectAll,clear,review);
 }
 function openSelection(){
   if(!selectionMode||!selectionKeys.size||uiBusy)return;
+  if(bench==='strings')return openFieldSelection();
   const items=[...selectionKeys].map(key=>selectionItems.get(key)).filter(Boolean);
   const current={kind:'selection',dirty:false,scope:selectionContext(),string:stringName,items:structuredClone(items),schema:structuredClone(schema),changes:Object.create(null),loading:new Set()};
   editor=current;selected=null;panel(`${items.length} selected`);
@@ -626,7 +632,7 @@ async function discardSelected(current){
   });notify(`${drafts.length} unfinished draft(s) discarded.`,'success');
 }
 function renderRecords() {
-  if(selectionMode&&(bench!=='knots'||selectionContext()!==selectionScope)){resetSelection();if(editor?.kind==='selection'){editor=null;$('inspector').hidden=true;}}
+  if(selectionMode&&selectionContext()!==selectionScope){resetSelection();if(isSelectionEditor()){editor=bench==='strings'?schemaListEditor():null;$('inspector').hidden=true;}}
   updateViewControl();
   $('knot-status-filter').hidden=true;
   if (!schema) {
@@ -636,6 +642,7 @@ function renderRecords() {
     replaceRecords(...nodes);
     return;
   }
+  if(bench==='strings'&&selectionMode){renderSelectedFields();return;}
   if (bench === 'strings' && editor?.kind === 'schema') { renderFieldList(editor); return; }
   // Only the active collection is retained. New data, schemas or resolved labels
   // replace the snapshot, so search and display never reuse an old revision.
@@ -863,6 +870,66 @@ async function reloadCollection() {
   }
   updateStatus();
 }
+function renderSelectedFields(){
+  selectionItems=new Map(schema.fields.map(field=>[fieldKey(field.name),{key:fieldKey(field.name),field}]));
+  for(const key of selectionKeys)if(!selectionItems.has(key))selectionKeys.delete(key);
+  if(!selectionKeys.size&&editor?.kind==='field-selection'){editor=schemaListEditor();$('inspector').hidden=true;}
+  replaceRecords(fieldsTable({fields:schema.fields,query:$('search').value.trim().toLowerCase(),label:manifest.strings[stringName]?.label||stringName,sort:sortPreference(),onSort:changeSort,multi:{has:field=>selectionKeys.has(fieldKey(field.name)),toggle:(field,event)=>toggleSelection(fieldKey(field.name),event),decorate:(node,field,label)=>decorateSelection(node,fieldKey(field.name),label)}}));
+  renderSelectionBar();
+}
+function openFieldSelection(){
+  const items=[...selectionKeys].map(key=>selectionItems.get(key)).filter(Boolean);
+  const current={kind:'field-selection',scope:selectionContext(),string:stringName,items:structuredClone(items),schema:structuredClone(schema),changes:Object.create(null),dirty:false};
+  editor=current;selected=null;panel(`${items.length} fields selected`);
+  $('detail').append(el('p','Edit shared schema properties. Field keys and types stay unchanged. Stored Knot values are never removed by field deletion.','hint'));
+  const list=el('div',null,'selection-review');for(const {field} of items){const line=el('div',null,'selection-review-row');line.append(el('span',field.label||field.name),el('span',field.type,'small muted'));list.append(line);}$('detail').append(list);
+  const menu=el('details',null,'menu bulk-actions-menu'),trigger=el('summary','Actions','button'),actions=el('div',null,'menu-popover');trigger.prepend(icon('ellipsis'));trigger.setAttribute('aria-label','Bulk field actions');menu.append(trigger,actions);$('inspector-actions').append(menu);
+  const save=button('Save field changes',safe(()=>applyFieldSelection(current,'edit')),'bulk-action','floppy-disk');save.disabled=true;
+  const first=button('Move selected to start',safe(()=>applyFieldSelection(current,'first')),'bulk-action','arrow-up'),last=button('Move selected to end',safe(()=>applyFieldSelection(current,'last')),'bulk-action','arrow-down');
+  const remove=button(`Delete ${items.length} selected field${items.length===1?'':'s'}`,safe(()=>applyFieldSelection(current,'delete')),'destructive selection-delete','trash');
+  actions.append(save,first,last,el('hr',null,'project-menu-divider'),remove);
+  for(const action of actions.querySelectorAll('button'))action.addEventListener('click',()=>{menu.open=false;if(editor===current)trigger.focus({preventScroll:true});});
+  const root=el('div',null,'bulk-fields');$('detail').append(root);
+  const fields=items.map(i=>i.field),enabled=new Set();current.enabled=enabled;const sync=()=>{current.dirty=enabled.size>0;save.disabled=!enabled.size||[...enabled].some(key=>!Object.hasOwn(current.changes,key));$('edit-state').textContent=current.dirty?'Unsaved':'';};
+  for(const prop of fieldProperties(fields)){
+    const section=el('section',null,'bulk-field'),head=el('div',null,'bulk-field-head'),label=el('label',prop.label),enable=el('input');enable.type='checkbox';enable.name=`field-bulk-enable-${prop.key}`;enable.setAttribute('aria-label',`Edit ${prop.label}`);label.prepend(enable);head.append(label);section.append(head);root.append(section);
+    const values=fields.map(f=>f[prop.key]??(prop.type==='boolean'?false:prop.type==='order'?'manual':'')),mixed=values.some(v=>!sameData(v,values[0]));
+    const summary=el('p',mixed?'Mixed values':display(values[0]),'bulk-field-value'),host=el('div',null,'bulk-field-editor bulk-field-editor-wide');host.hidden=true;section.append(summary,host);
+    enable.addEventListener('change',()=>{
+      if(!enable.checked){enabled.delete(prop.key);delete current.changes[prop.key];host.hidden=true;summary.hidden=false;host.replaceChildren();sync();return;}
+      enabled.add(prop.key);const options=prop.type==='boolean'?[{value:'',label:'Choose…'},{value:'true',label:'Yes'},{value:'false',label:'No'}]:prop.type==='order'?[{value:'',label:'Choose…'},{value:'manual',label:'As entered'},{value:'alphabetical',label:'Alphabetical'}]:null;
+      const value=mixed?'':String(values[0]);const set=v=>{if(options&&v==='')delete current.changes[prop.key];else current.changes[prop.key]=prop.type==='boolean'?v==='true':v;sync();};
+      const control=formField('Value',value,set,options?{options}:{type:'textarea'});control.input.name=`field-bulk-value-${prop.key}`;host.replaceChildren(control.wrapper);host.hidden=false;summary.hidden=true;
+      // Mixed text is not silently cleared merely by enabling the control.
+      if(!mixed)set(value);else sync();
+      if(prop.type==='text')host.append(button('Clear help text',()=>{control.input.value='';set('');},'quiet'));
+    });
+  }
+}
+async function applyFieldSelection(current,mode){
+  checkSelectionReview(current);if(mode==='edit'&&(!current.enabled.size||[...current.enabled].some(key=>!Object.hasOwn(current.changes,key))))throw new Error('Choose a value for every enabled property, or disable it.');
+  if(mode!=='edit'&&!canLeave())return;
+  if(mode==='delete'&&loom?.isDirty())throw new Error('Save or discard the unfinished Loom form before removing fields.');
+  await operation(async()=>{
+    checkSelectionReview(current);
+    const config=await knott.config(),definition=config.strings[current.string];if(!definition)throw new Error('String no longer exists.');
+    const expected=await knott.readFile(definition.schema,{fresh:true}),previous=parse(expected);
+    if(!sameData(previous,current.schema))throw new Error('The schema changed. Reopen the selection before editing.');
+    const fields=current.items.map(item=>item.field);
+    if(mode==='delete'){
+      const schemas=Object.fromEntries(await Promise.all(Object.entries(config.strings).map(async([name,def])=>[name,parse(await knott.readFile(def.schema,{fresh:true}))])));
+      const records=parse(await knott.readFile(definition.data,{fresh:true})),source=await knott.readFile(config.weaves||'fabric/weaves/saved.yaml',{fresh:true,optional:true}),weaves=source===null?[]:parse(source);
+      if(!Array.isArray(weaves))throw new Error('Saved Weaves could not be checked.');
+      const drafts=editorialDrafts();if(editorialWarning)throw new Error(editorialWarning);
+      const review=reviewFieldRemoval({source:current.string,schema:previous,selected:fields,schemas,records,drafts:drafts.filter(d=>d.string===current.string),weaves,fabric:config.fabric});
+      if(review.blockers.length){$('detail').querySelector('.field-removal-review')?.remove();const block=el('section',null,'field-removal-review');block.append(el('p','Field deletion blocked. Resolve these dependencies first.'));for(const warning of review.blockers)block.append(el('p',warning,'hint'));$('detail').append(block);throw new Error(review.blockers[0]);}
+      if(!confirm(`Remove ${fields.length} selected field(s) from the schema? ${review.storedValues} stored value(s) across ${review.affectedRecords} knot(s) will remain in YAML. Custom themes and page-local Threads are not automatically checked; review them before publishing. Continue?`))return;
+    }else if(!confirm(mode==='edit'?`Save schema property changes to ${fields.length} selected field(s)? Existing knots must remain valid.`:`Move ${fields.length} selected field(s) to the ${mode==='first'?'start':'end'} of the stored field order?`))return;
+    const next=planFieldChange(previous,fields,current.changes,mode);
+    await knott.stageFile(definition.schema,stringify(next),{expected});
+    current.dirty=false;selectionKeys.clear();selectionAnchor=null;editor=schemaListEditor();$('inspector').hidden=true;await reloadCollection();editor=schemaListEditor();renderRecords();notify(draftNotice('Field changes saved'),'success');
+  });
+}
 function renderFieldList(current) {
   const onOpen = safe(async index => {
     const name=current.data.fields[index]?.name;
@@ -883,6 +950,7 @@ function renderFieldList(current) {
 }
 
 async function addField() {
+  if(selectionMode){if(!canLeave())return;resetSelection();editor=schemaListEditor();markNav();}
   if(editor?.kind!=='schema')return;
   applySource();editor.tab='form';
   const fields=editor.data.fields;let index=1;while(fields.some(f=>f.name===`field_${index}`))index++;
@@ -1032,16 +1100,17 @@ async function openStructure({skipGuard=false}={}) {
 }
 async function openLayout(mode) {
   if(uiBusy||!schema)return;
-  if(editor?.kind!=='schema') {
+  if(selectionMode||editor?.kind!=='schema') {
     if(!canLeave())return;
     resetSelection();
     selected=null;editor={kind:'schema',data:structuredClone(schema),dirty:false,tab:'form',source:null,originalKeys:new Set(schema.fields.map(f=>f.name)),openField:null};
   }
-  applySource();editor.tab='form';editor.openField=mode;
+  applySource();editor.tab='form';editor.openField=mode;markNav();
   await renderEditor();
 }
 async function switchBench(next) {
   if(uiBusy||!schema)return;
+  if(selectionMode&&next==='strings'&&bench==='strings')return;
   if(next==='strings'&&editor?.kind==='schema') {
     applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderFieldList(editor);return;
   }
@@ -1653,7 +1722,7 @@ $('inspector-width').onclick=()=>setInspectorWidth($('inspector-width').getAttri
 $('mobile-commit').onclick=showCommit;
 $('list-view').onclick=()=>{view='list';renderRecords();};$('table-view').onclick=()=>{view='table';renderRecords();};
 $('select-mode').onclick=toggleSelectionMode;
-function closeEditor(){if(uiBusy)return;if(editor?.kind==='selection'){if(!canLeave())return;editor=null;$('inspector').hidden=true;renderRecords();return;}if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderRecords();}catch(error){showError(error);}return;}dismiss();}
+function closeEditor(){if(uiBusy)return;if(isSelectionEditor()){if(!canLeave())return;editor=bench==='strings'?schemaListEditor():null;$('inspector').hidden=true;renderRecords();return;}if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderRecords();}catch(error){showError(error);}return;}dismiss();}
 $('close').onclick=closeEditor;$('form-tab').onclick=safe(()=>switchEditorTab('form'));$('source-tab').onclick=safe(()=>switchEditorTab('source'));
 $('publishing-menu').onclick=safe(openRepository);$('settings-menu').onclick=safe(appearance);
 $('configuration').onclick=safe(configuration);$('appearance').onclick=safe(appearance);$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
@@ -1679,7 +1748,7 @@ document.addEventListener('keydown',event=>{
     const menus=[...document.querySelectorAll('details[open].menu,details[open].field-help')];
     if(menus.length){event.preventDefault();menus.forEach(menu=>menu.open=false);return;}
     if(projectEditor){event.preventDefault();closeProject();return;}
-    if(activeWorkspace==='workbench'&&selectionMode){event.preventDefault();dismiss();return;}
+    if(activeWorkspace==='workbench'&&selectionMode){event.preventDefault();leaveSelection();return;}
     if(activeWorkspace==='workbench'&&!$('inspector').hidden)closeEditor();
   }
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
@@ -1689,6 +1758,7 @@ document.addEventListener('keydown',event=>{
     if(activeWorkspace==='loom')return safe(()=>loom?.save())();
     if(editor?.kind==='record')return safe(saveEditorial)();
     if(editor?.kind==='selection'&&editor.dirty)return safe(()=>applyBulkSelection(editor,false))();
+    if(editor?.kind==='field-selection'&&editor.dirty)return safe(()=>applyFieldSelection(editor,'edit'))();
     if(editor?.kind==='schema')return safe(saveEditor)();
   }
 });
