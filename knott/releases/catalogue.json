@@ -10,6 +10,27 @@
       "tag": "v04.17",
       "archive": "knott-04.17-update-discovery-update.tar",
       "manifest": "knott-04.17-update-discovery-manifest.json"
+    },
+    {
+      "version": "04.17.1",
+      "baseRelease": "04.17",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Reviewed browser updates with checked core files and explicit Git commit approval.",
+      "tag": "v04.17.1",
+      "archive": "knott-04.17.1-reviewed-updates-update.tar",
+      "manifest": "knott-04.17.1-reviewed-updates-manifest.json"
+    },
+    {
+      "version": "04.17.2",
+      "baseRelease": "04.17.1",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Clarifies core-only update scope in Settings and advances the release version.",
+      "tag": "v04.17.2",
+      "archive": "knott-04.17.2-update-panel-maintenance-update.tar",
+      "manifest": "knott-04.17.2-update-panel-maintenance-manifest.json",
+      "browserSha256": "ab5d2199b84d20f764ac753eeb8f81f3c34af777f1d06bdbca0ce9a14c85f1c3"
     }
   ]
 }
