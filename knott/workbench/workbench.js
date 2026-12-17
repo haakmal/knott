@@ -1,8 +1,9 @@
+import {queueItems,focusedChanges,queueProgress} from './sequential-edit.js?v=04.18.4';
 import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bulk-fields.js?v=04.18.3';
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=04.17.3';
 import {fetchUpdatePackage,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.17.3';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.18.3';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.18.4';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -35,7 +36,7 @@ import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js?v=04.14.1';
 import { orderedList } from '../core/list-order.js';
-import { recordFields, fieldTypes } from './fields.js?v=04.14.3';
+import { recordFields, fieldTypes } from './fields.js?v=04.18.4';
 import { createToast } from '../core/toast.js?v=04.9';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
@@ -465,7 +466,7 @@ function resetSelection(){
   $('selection-bar').hidden=true;$('select-mode').setAttribute('aria-pressed','false');
 }
 function selectionContext(){return JSON.stringify([bench,stringName,editorialScope()]);}
-function isSelectionEditor(){return ['selection','field-selection'].includes(editor?.kind);}
+function isSelectionEditor(){return ['selection','field-selection','sequence'].includes(editor?.kind);}
 function schemaListEditor(){return {kind:'schema',data:structuredClone(schema),dirty:false,tab:'form',source:null,originalKeys:new Set(schema.fields.map(f=>f.name)),openField:null};}
 function leaveSelection(){if(!canLeave())return;if(bench==='strings'){resetSelection();editor=schemaListEditor();$('inspector').hidden=true;markNav();renderRecords();}else dismiss(true);}
 function visibleSelectionKeys(){return [...$('records').querySelectorAll('.selection-control')].map(node=>node.dataset.selectionKey);}
@@ -516,9 +517,92 @@ function openSelection(){
   const del=button(`Delete ${records.length} selected knot${records.length===1?'':'s'}`,safe(()=>deleteSelected(current)),'destructive selection-delete','trash');del.disabled=!records.length;
   const discard=button(`Discard ${drafts.length} selected draft${drafts.length===1?'':'s'}`,safe(()=>discardSelected(current)),'destructive selection-delete','file-x');discard.disabled=!drafts.length;
   mountBulkEditor(current,actions);
+  actions.append(button('Edit sequentially',safe(()=>openSequence(current)),'bulk-action','list-checks'));
   if(actions.children.length)actions.append(el('hr',null,'project-menu-divider'));
   actions.append(discard,del);
   for(const action of actions.querySelectorAll('button'))action.addEventListener('click',()=>{menu.open=false;if(editor===current)trigger.focus({preventScroll:true});});
+}
+// A sequential session is an in-memory queue; saved revisions retain the existing
+// editorial storage and publication lifecycle. No queue action writes directly to Git.
+function checkSequence(current){
+  if(editor!==current||!selectionMode||selectionContext()!==current.scope||!sameData(schema,current.schema))throw new Error('The String, schema or repository changed. Return to the selection and start again.');
+}
+function openSequence(selection){
+  checkSelectionReview(selection);if(!canLeave())return;
+  const fields=editableFields(selection.schema);if(!fields.length)throw new Error('There are no editable fields in this String.');
+  const drafts=editorialDrafts();if(editorialWarning)throw new Error(editorialWarning);
+  const items=queueItems(selection.items,visibleSelectionKeys(),drafts.filter(d=>d.string===selection.string));
+  const current={kind:'sequence',scope:selection.scope,string:selection.string,schema:selection.schema,items,fields:new Set(),index:0,results:new Map(),dirty:false,phase:'setup',generation:0};
+  editor=current;panel('Sequential editing');
+  const root=el('div',null,'sequence-setup');$('detail').append(el('p',`${items.length} selected entries · Choose the fields to edit on each knot. Values are saved individually, not applied to every knot.`,'hint'),root);
+  const start=button('Start editing',safe(async()=>{checkSequence(current);if(!current.fields.size)return;current.phase='edit';await renderSequence(current);}), 'primary','check');start.disabled=true;
+  for(const field of fields){const control=el('input');control.type='checkbox';control.name=`sequence-field-${field.name}`;control.setAttribute('aria-label',`Include ${field.label||field.name}`);const label=el('label',field.label||field.name,'sequence-choice');label.prepend(control);label.append(el('span',field.type,'small muted'));root.append(label);control.addEventListener('change',()=>{control.checked?current.fields.add(field.name):current.fields.delete(field.name);start.disabled=!current.fields.size;});}
+  $('inspector-actions').append(button('Back',safe(()=>returnToSelection(current)),'quiet'),start);
+}
+function returnToSelection(current){checkSequence(current);if(!canLeave())return;current.dirty=false;openSelection();}
+async function sequenceNavigate(current,index,skip=false){
+  checkSequence(current);if(!canLeave())return;
+  if(skip&&current.index<current.items.length&&!current.results.has(current.index))current.results.set(current.index,'skipped');
+  current.index=index;current.dirty=false;await renderSequence(current);
+}
+async function renderSequence(current){
+  checkSequence(current);const ticket=++current.generation;current.dirty=false;current.changes=Object.create(null);current.data=null;current.form=null;
+  const total=current.items.length,done=queueProgress(current.results,total);
+  panel('Sequential editing');const detail=$('detail'),actions=$('inspector-actions');
+  const header=el('div',null,'sequence-header'),row=el('div',null,'sequence-position');
+  row.append(el('span',current.index<total?`${current.index+1} of ${total}`:'Queue complete'),el('span',`${done.handled} of ${total} handled`,'small muted'));header.append(row);
+  const progress=el('progress');progress.setAttribute('max',String(total));progress.setAttribute('value',String(done.handled));progress.setAttribute('aria-label','Entries handled');header.append(progress);detail.append(header);
+  if(current.index>=total){
+    detail.append(el('p',`${done.drafts} drafts saved · ${done.ready} marked ready · ${done.skipped} skipped`,'hint'),el('p','Changes remain local until you publish. You can return to any entry or go back to the selection.','muted'));
+    actions.append(button('Previous',safe(()=>sequenceNavigate(current,total-1)),'quiet'),button('Done',safe(()=>returnToSelection(current)),'primary','check'));return;
+  }
+  const item=current.items[current.index], label=titleOf(item.kind==='record'?item.record:item.draft.data);
+  detail.append(el('h3',label==='—'?'Untitled knot':label,'sequence-title'),el('p',`${item.kind==='draft'?'Unfinished draft':recordIsReady(item.record)?'Ready':'Published'}${current.results.has(current.index)?` · ${current.results.get(current.index)==='draft'?'Draft saved':current.results.get(current.index)==='ready'?'Marked ready':'Skipped'}`:''}`,'small muted'));
+  const nav=el('div',null,'sequence-nav'),previous=button('Previous',safe(()=>sequenceNavigate(current,current.index-1)),'quiet'),skip=button('Skip',safe(()=>sequenceNavigate(current,current.index+1,true)),'quiet');
+  previous.disabled=current.index===0;nav.append(previous,skip);detail.append(nav);
+  const menu=el('details',null,'menu bulk-actions-menu'),trigger=el('summary','Actions','button'),options=el('div',null,'menu-popover');trigger.prepend(icon('ellipsis'));trigger.setAttribute('aria-label','Sequential actions');menu.append(trigger,options);actions.append(menu);
+  const save=button('Save draft & next',safe(()=>saveSequence(current,false)),'bulk-action','floppy-disk'),ready=button('Mark ready & next',safe(()=>saveSequence(current,true)),'bulk-action','check');save.disabled=ready.disabled=true;
+  options.append(save,ready,el('hr',null,'project-menu-divider'),button('Return to selection',safe(()=>returnToSelection(current)),'bulk-action'));
+  for(const action of options.querySelectorAll('button'))action.addEventListener('click',()=>{menu.open=false;if(editor===current)trigger.focus({preventScroll:true});});
+  const host=el('div',null,'sequence-form');host.append(el('p','Loading fields…','muted'));detail.append(host);
+  try{
+    current.baseline=structuredClone(item.kind==='record'?item.record:draftData(item.draft));current.data=structuredClone(current.baseline);
+    const sync=()=>{if(editor!==current||ticket!==current.generation)return;current.changes=focusedChanges(current.baseline,current.data,current.fields);current.dirty=Object.keys(current.changes).length>0;$('edit-state').textContent=current.dirty?'Unsaved':'';save.disabled=ready.disabled=!current.dirty;};
+    const form=await recordFields(current.schema,current.data,knott,sync,{source:current.string,only:current.fields});
+    if(editor!==current||ticket!==current.generation)return;
+    current.form=form;host.replaceChildren(form);sync();
+    host.append(el('p','Only the chosen fields are shown. Conditional fields still follow the full schema; Mark ready validates the entire knot.','small muted'));
+  }catch(error){if(editor===current&&ticket===current.generation)host.replaceChildren(el('p',error.message,'hint'),el('p','Skip this entry or return to the selection to repair it individually.','muted'));}
+}
+async function saveSequence(current,ready){
+  checkSequence(current);if(uiBusy||!current.dirty||!current.form)return;
+  const index=current.index,item=current.items[index],scope=item.kind==='draft'?item.draft.scope:editorialScope();
+  if(!visibleEditorialScope(scope))throw new Error('The repository or branch changed. Reopen the selection.');
+  if(ready&&scope!==editorialScope()&&!confirm('Mark this unassigned draft ready for the connected repository?'))return;
+  let warning='';
+  $('edit-state').textContent=ready?'Marking ready…':'Saving draft…';
+  try{await operation(async()=>{
+    checkSequence(current);const definition=manifest.strings[current.string],path=definition.data;
+    const [expected,liveSchema]=await Promise.all([knott.readFile(path,{fresh:true}),knott.readFile(definition.schema,{fresh:true}).then(parse)]);
+    checkSequence(current);if(!sameData(liveSchema,current.schema))throw new Error('The field structure changed. Reopen the selection.');
+    const drafts=editorialDrafts();if(editorialWarning)throw new Error(editorialWarning);
+    const plan=planBulk([item],parse(expected),drafts,liveSchema,current.changes,{string:current.string,scope,ready,pages:definition.publish?.enabled===true});
+    const store=editorialStore(scope);let replacement;
+    if(ready){
+      const targets=new Map([[current.string,Promise.resolve(plan.records)]]),getTarget=name=>{if(!targets.has(name))targets.set(name,knott.get(name));return targets.get(name);};
+      await assertRecords(plan.affected,liveSchema,getTarget);
+      await knott.stageFile(path,stringify(plan.records),{expected});
+      try{store.removeMany(plan.entries.filter(x=>x.expected!==null).map(x=>({id:x.entry.id,revision:x.expected})));}catch(error){warning=`Marked ready, but draft cleanup failed. Do not mark the same draft ready again: ${error.message}`;}
+      const record=plan.affected[0];replacement={key:recordKey(record.id),kind:'record',record};
+    }else{
+      const draft={...store.saveMany(plan.entries)[0],scope};replacement={key:draftKey(draft),kind:'draft',draft};
+    }
+    // Record the successful write before refreshing. Never repeat it if refresh fails.
+    current.items[index]=replacement;current.results.set(index,ready?'ready':'draft');current.dirty=false;current.changes=Object.create(null);current.form=null;
+    selectionKeys.delete(item.key);selectionKeys.add(replacement.key);selectionAnchor=null;current.index=index+1;
+    try{await reloadCollection();}catch(error){warning=[warning,`Saved, but refreshing failed: ${error.message}`].filter(Boolean).join(' ');}
+  });}catch(error){if(editor===current)$('edit-state').textContent=current.dirty?'Unsaved':'Saved';throw error;}
+  if(editor===current){await renderSequence(current);notify(warning||(ready?draftNotice('Knot marked ready'):'Draft saved in this browser.'),warning?'error':'success');}
 }
 function mountBulkEditor(current,actions){
   let values;try{values=current.items.map(item=>item.kind==='record'?item.record:draftData(item.draft));}catch(error){$('detail').append(el('p',error.message,'hint'));return;}
@@ -1757,6 +1841,7 @@ document.addEventListener('keydown',event=>{
     if(projectEditor)return projectEditor.save?.();
     if(activeWorkspace==='loom')return safe(()=>loom?.save())();
     if(editor?.kind==='record')return safe(saveEditorial)();
+    if(editor?.kind==='sequence'&&editor.dirty)return safe(()=>saveSequence(editor,false))();
     if(editor?.kind==='selection'&&editor.dirty)return safe(()=>applyBulkSelection(editor,false))();
     if(editor?.kind==='field-selection'&&editor.dirty)return safe(()=>applyFieldSelection(editor,'edit'))();
     if(editor?.kind==='schema')return safe(saveEditor)();
