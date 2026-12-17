@@ -42,6 +42,17 @@
       "archive": "knott-04.17.3-processing-feedback-update.tar",
       "manifest": "knott-04.17.3-processing-feedback-manifest.json",
       "browserSha256": "ccb0fb468e2ff02c18b9c18a40a1452398611e7f370d2e9e863040e5e2496be8"
+    },
+    {
+      "version": "04.18.4",
+      "baseRelease": "04.17.3",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Multi-selection for Knots and Fields, bulk removal and draft actions, field-specific transformations, schema dependency checks and sequential editing. Consolidates the five verified 04.18 development checkpoints.",
+      "tag": "v04.18.4",
+      "archive": "knott-04.18.4-multi-select-update.tar",
+      "manifest": "knott-04.18.4-multi-select-manifest.json",
+      "browserSha256": "68ef418bf6822520baca4aa07da690f383ae4275846632e47f76c7dfb800a4c5"
     }
   ]
 }
