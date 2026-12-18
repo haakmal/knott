@@ -53,6 +53,17 @@
       "archive": "knott-04.18.4-multi-select-update.tar",
       "manifest": "knott-04.18.4-multi-select-manifest.json",
       "browserSha256": "68ef418bf6822520baca4aa07da690f383ae4275846632e47f76c7dfb800a4c5"
+    },
+    {
+      "version": "04.18.5",
+      "baseRelease": "04.18.4",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Close completed Knot and Field editors, highlight saved rows, add Back to top, align structured-list controls, and provide a Markdown quick-reference modal.",
+      "tag": "v04.18.5",
+      "archive": "knott-04.18.5-workbench-feedback-update.tar",
+      "manifest": "knott-04.18.5-workbench-feedback-manifest.json",
+      "browserSha256": "c989c0d8e1ed72c7bf772746e22846acc49924e550ab7c14cb0b74194f7c541b"
     }
   ]
 }
