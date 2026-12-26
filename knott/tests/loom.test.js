@@ -16,7 +16,7 @@ class NodeList {
 class Element {
   constructor(tag = 'div') {
     this.tagName = tag.toUpperCase(); this.children = []; this.dataset = {}; this.attributes = {}; this.events = {};
-    this.value = ''; this.checked = false; this.hidden = false; this.disabled = false; this.className = ''; this._text = ''; this.ownerDocument = globalThis.document;
+    this.style = { values: {}, setProperty(key,value){this.values[key]=value;} }; this.value = ''; this.checked = false; this.hidden = false; this.disabled = false; this.className = ''; this._text = ''; this.ownerDocument = globalThis.document;
   }
   get textContent() { return this._text + this.children.map(node => node.textContent).join(''); }
   set textContent(value) { this._text = String(value ?? ''); this.children = []; }
@@ -28,7 +28,7 @@ class Element {
   getAttribute(key) { return this.attributes[key] ?? null; }
   addEventListener(key, listener) { (this.events[key] ??= []).push(listener); }
   removeEventListener(key, listener) { this.events[key] = (this.events[key] || []).filter(item => item !== listener); }
-  async fire(key) { if (this.disabled) return; for (const listener of this.events[key] || []) await listener({ target: this, preventDefault() {} }); }
+  async fire(key, init={}) { if (this.disabled) return; for (const listener of this.events[key] || []) await listener({ target: this, preventDefault() {}, ...init }); }
   querySelectorAll(query) {
     const selectors = query.split(',').map(value => value.trim());
     const matches = node => selectors.some(selector => selector[0] === '.' ? node.className.split(' ').includes(selector.slice(1)) : selector[0] === '#' ? node.id === selector.slice(1) : node.tagName === selector.toUpperCase());
@@ -1062,7 +1062,7 @@ await test('Loom authors and previews a complete Record play Chain, then stages 
   const click=async(host,label)=>{const b=btn(host,label);assert.ok(b,`Missing ${label}`);assert.equal(b.disabled,false,`${label} disabled`);await b.fire('click');await settle();};
   const change=async(host,label,value,event='change')=>{const n=control(host,label);assert.ok(n,label);assert.equal(n.disabled,false,label);n.value=value;await n.fire(event);await settle();};
   const check=async label=>{const n=[...panel().querySelectorAll('label')].find(n=>n.textContent===label)?.querySelector('input');assert.ok(n,label);n.checked=true;await n.fire('change');await settle();};
-  const toggle=v.byId('loom-chains-toggle');assert.equal(toggle.querySelector('.icon').dataset.icon,'waypoints');assert.equal(toggle.parent.children[0],toggle);assert.equal(toggle.parent.children[1].querySelector('select'),v.byId('loom-weave'));
+  const toggle=v.byId('loom-chains-toggle');assert.equal(toggle.querySelector('.icon').dataset.icon,'waypoints');assert.equal(toggle.parent.children[0],toggle);assert.equal(toggle.parent.children[3].querySelector('select'),v.byId('loom-weave'));
   await toggle.fire('click');await click(panel(),'New Chain');await v.edit('chain-name','Record a play','change');await click(panel(),'Add input');await v.edit('new-chain-stage-name','Players','change');await click(panel(),'Add stage');await click(panel(),'Add input');await v.edit('new-chain-stage-name','Date played','change');await change(panel(),'Input type','date');await click(panel(),'Add stage');
   await click(panel(),'Add saved Weave');await change(panel(),'Add saved Weave','eligible');await click(panel(),'Add stage');await click(panel(),'Configure Eligible games');await change(panel(),'Connect players','input.value');await click(panel(),'Done');
   await click(panel(),'Add saved Weave');await change(panel(),'Add saved Weave','draw');await click(panel(),'Add stage');await click(panel(),'Configure Draw games');await check('Connect collection output');await change(panel(),'Connect collection','eligible-games.records');await click(panel(),'Done');
@@ -1079,3 +1079,30 @@ await test('Loom authors and previews a complete Record play Chain, then stages 
 
 await test('Condition removal is visible at the card head and persists',async()=>{const v=await setup();await v.click('Add condition');const card=v.host.querySelector('.loom-rule');assert.equal(card.children[0].className,'loom-rule-head');const remove=card.querySelector('button');assert.equal(remove.textContent,'Remove condition');assert.equal(remove.querySelector('.icon').dataset.icon,'trash');await remove.fire('click');await settle();assert.equal(v.host.querySelectorAll('.loom-rule').length,1);await v.click('Save');assert.equal((await v.saved())[0].filters.length,1);v.controller.destroy();});
 await test('Cancelled stage creation leaves the Chain overview untouched',async()=>{const v=await setup();const click=async text=>{await [...v.host.querySelectorAll('button')].find(b=>b.textContent===text).fire('click');await settle();};await v.byId('loom-chains-toggle').fire('click');await click('New Chain');await click('Add input');await v.edit('new-chain-stage-name','Cancelled stage','change');assert.equal(v.host.querySelectorAll('.loom-chain-row').length,0);await click('Cancel');assert.equal(v.host.querySelector('dialog'),null);assert.equal(v.host.querySelectorAll('.loom-chain-row').length,0);v.controller.destroy();});
+
+await test('Adaptive Loom hides panes without discarding unsaved Weave edits and restores the last local layout',async()=>{
+  const storage=new Map(),previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage');Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}});
+  let v;
+  try{
+    v=await setup();const chain=v.byId('loom-chains-toggle'),weave=v.byId('loom-weaves-toggle'),preview=v.byId('loom-preview-toggle'),body=v.host.querySelector('.loom-body');
+    assert.equal(body.dataset.panelCount,'2');assert.match(body.style.values['--loom-grid'],/60fr.*40fr/);
+    await v.edit('name','Unfinished Weave');assert.equal(v.controller.isDirty(),true);confirmation=false;
+    await weave.fire('click');assert.equal(v.byId('loom-config').hidden,true);assert.equal(v.input('name').value,'Unfinished Weave');assert.equal(v.controller.isDirty(),true);assert.equal(preview.disabled,true);
+    await chain.fire('click');await preview.fire('click');assert.equal(body.dataset.panelCount,'1');assert.equal(chain.disabled,true);assert.equal(v.byId('loom-test').hidden,true);
+    await weave.fire('click');assert.equal(v.input('name').value,'Unfinished Weave');assert.equal(v.controller.isDirty(),true);assert.match(body.style.values['--loom-grid'],/40fr.*60fr/);
+    const handle=[...body.querySelectorAll('.loom-resize')].find(n=>!n.hidden);assert.equal(handle.getAttribute('role'),'separator');body.getBoundingClientRect=()=>({width:1000});
+    await handle.fire('keydown',{key:'ArrowRight'});assert.match(body.style.values['--loom-grid'],/42fr.*58fr/);
+    await handle.fire('pointerdown',{button:0,pointerId:1,clientX:400});await handle.fire('pointermove',{pointerId:1,clientX:480});await handle.fire('pointerup',{pointerId:1});assert.ok(Number(handle.getAttribute('aria-valuenow'))>42);
+    const resized=body.style.values['--loom-grid'];v.controller.destroy();v.controller=await mountLoom({host:v.host,knott:v.knott});assert.equal(v.byId('loom-test').hidden,true);assert.equal(v.byId('loom-chain-panel').hidden,false);assert.equal(v.host.querySelector('.loom-body').style.values['--loom-grid'],resized);assert.deepEqual(v.knott.changes(),[]);
+  }finally{v?.controller.destroy();if(previous)Object.defineProperty(globalThis,'localStorage',previous);else delete globalThis.localStorage;confirmation=true;}
+});
+await test('Adaptive Loom preserves the selected stage and Chain execution session across region toggles',async()=>{
+  const items=[...initial,{id:'eligible',name:'Eligible games',type:'filter',source:'games',filters:[{field:'min_players',operator:'lte',context:'players'}]}];const v=await setup({items}),panel=()=>v.byId('loom-chain-panel');
+  const btn=(host,label)=>[...host.querySelectorAll('button')].find(n=>n.textContent===label||n.getAttribute('aria-label')===label);
+  const click=async(host,label)=>{const b=btn(host,label);assert.ok(b,label);assert.equal(b.disabled,false,label);await b.fire('click');await settle();};
+  const select=async(label,value)=>{const s=[...panel().querySelectorAll('select')].find(n=>n.getAttribute('aria-label')===label);s.value=value;await s.fire('change');await settle();};
+  await v.byId('loom-chains-toggle').fire('click');await click(panel(),'New Chain');await click(panel(),'Add input');await v.edit('new-chain-stage-name','Players','change');await click(panel(),'Add stage');await click(panel(),'Add saved Weave');await select('Add saved Weave','eligible');await click(panel(),'Add stage');await click(panel(),'Configure Eligible games');await select('Connect players','input.value');await click(panel(),'Done');
+  await v.edit('name','Edited stage');confirmation=false;await v.byId('loom-chains-toggle').fire('click');assert.equal(panel().hidden,true);assert.equal(v.input('name').value,'Edited stage');assert.equal(v.controller.isDirty(),true);await v.byId('loom-chains-toggle').fire('click');assert.equal(v.input('name').value,'Edited stage');await v.byId('loom-save').fire('click');await settle();await click(panel(),'Save Chain');
+  await v.byId('loom-preview-toggle').fire('click');assert.equal(v.byId('loom-test').hidden,true);await click(panel(),'Preview Chain');assert.equal(v.byId('loom-test').hidden,false);const preview=v.byId('loom-chain-preview');const input=[...preview.querySelectorAll('input')].find(n=>n.getAttribute('aria-label')==='Players');input.value='3';await input.fire('input');await settle();const run=[...preview.querySelectorAll('button')].find(n=>n.textContent==='Run');await run.fire('click');await settle();const before=preview.textContent;
+  await v.byId('loom-preview-toggle').fire('click');await v.byId('loom-chains-toggle').fire('click');await v.byId('loom-preview-toggle').fire('click');assert.equal(preview.hidden,false);assert.equal(preview.textContent,before);assert.equal([...preview.querySelectorAll('input')].find(n=>n.getAttribute('aria-label')==='Players').value,'3');assert.equal(v.controller.isDirty(),false);v.controller.destroy();confirmation=true;
+});
