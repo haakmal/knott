@@ -130,6 +130,17 @@
       "archive": "knott-04.19.3-readable-references-update.tar",
       "manifest": "knott-04.19.3-readable-references-manifest.json",
       "browserSha256": "7c838d84707d22b554d9a8cbba658432e01f42d45dcd7f3692fa92a4fa01025e"
+    },
+    {
+      "version": "04.19.4",
+      "baseRelease": "04.19.3",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Optional inline reference editing with contextual part menus, lossless Markdown source projection and a compact left-aligned fallback picker.",
+      "tag": "v04.19.4",
+      "archive": "knott-04.19.4-inline-references-update.tar",
+      "manifest": "knott-04.19.4-inline-references-manifest.json",
+      "browserSha256": "31602d62cf0b87a189ecfd6812a34705f4245e4833fe947827c335e6048bad25"
     }
   ]
 }
