@@ -682,3 +682,7 @@ button:is(.destructive,#project-sign-out,:has(>.icon[data-icon="trash"]),:has(>.
 .update-release-list ul { margin:8px 0 0; padding-left:18px; }
 .update-release-list li+li { margin-top:8px; }
 .update-release-list p { margin:2px 0 0; }
+
+/* Contextual creation remains subordinate to the reference selector. */
+.reference-quick-add { display:flex; justify-content:flex-start; margin-top:var(--space-1); }
+.reference-quick-add .quick-add-trigger { max-width:100%; text-align:left; }

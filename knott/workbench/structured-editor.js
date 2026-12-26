@@ -51,7 +51,7 @@ export async function structuredRecordEditor(field,data,knott,changed,{source,qu
       const label=quickAdd.labels[child.string]||child.string;
       const suffix=field.fields.filter(f=>f.type==='reference'&&f.string===child.string).length>1?` (${child.label||child.name})`:'';
       const control=button(`Add to ${label}${suffix}`,()=>quickAdd.open(field,child,control),'quiet quick-add-trigger','plus');
-      control.setAttribute('aria-haspopup','dialog');add.append(control);
+      control.dataset.quickAddField=field.name;control.dataset.quickAddReference=child.name;control.setAttribute('aria-haspopup','dialog');add.append(control);
     }
   }
   section.body.append(list,add,status,el('p','Item IDs remain stable. Removing an item used in Markdown requires updating its references before Save.','muted'));render();return root;
