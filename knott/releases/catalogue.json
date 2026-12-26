@@ -196,6 +196,17 @@
       "archive": "knott-04.20.3-fabric-chains-update.tar",
       "manifest": "knott-04.20.3-fabric-chains-manifest.json",
       "browserSha256": "ca81fbc9bb8b8126efccb91b2c0ce7c378f0c17c64e1972aa077fe827b67e7b5"
+    },
+    {
+      "version": "04.20.7",
+      "baseRelease": "04.20.3",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Consolidated shared UI, dedicated Settings, adaptive Loom, Standard published Chains and headless Chain sessions.",
+      "tag": "v04.20.7",
+      "archive": "knott-04.20.7-chain-presentation-update.tar",
+      "manifest": "knott-04.20.7-chain-presentation-manifest.json",
+      "browserSha256": "7d2c5dafc392d0f0ce752e0ac6d33e692e38c56058f765864c48a844f7bb09dd"
     }
   ]
 }
