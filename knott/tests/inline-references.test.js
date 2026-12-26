@@ -93,7 +93,7 @@ test('Markdown toolbar remains available in inline mode, source and Preview roun
   button('Inline references').fire('click');assert.equal(f.input.hidden,true);assert.equal(f.input.value,source);const host=wrapper.querySelector('.inline-reference-host'),surface=host.querySelector('.inline-reference-editor');
   surface.querySelector('.inline-reference-token').fire('click');host.querySelector('.inline-reference-menu').querySelectorAll('button').at(-1).fire('click');assert.equal(wrapper.querySelector('.reference-picker').hidden,false);
   const pick=wrapper.querySelector('.reference-result');assert.ok(pick);const select=wrapper.querySelector('.reference-result-part-select');select.value='ingredients.id=flour.quantity';select.fire('change');pick.fire('click');assert.equal(f.input.value,source.replace(whole,part));
-  const previous=f.input.value,n=f.commits();button('Preview').onclick();assert.equal(host.hidden,true);assert.match(wrapper.querySelector('.markdown-preview').innerHTML,/Add .*2/);button('Edit').onclick();assert.equal(host.hidden,false);button('Inline references').fire('click');assert.equal(f.input.hidden,false);assert.equal(f.input.value,previous);assert.equal(f.commits(),n);
+  const previous=f.input.value,n=f.commits();button('Preview').onclick();assert.equal(host.hidden,true);assert.match(wrapper.querySelector('.markdown-preview').innerHTML,/Add .*2/);button('Edit').onclick();assert.equal(host.hidden,false);button('Source').fire('click');assert.equal(f.input.hidden,false);assert.equal(f.input.value,previous);assert.equal(f.commits(),n);
   f.input.value=source;refresh(true);button('Inline references').fire('click');assert.equal(surface.querySelector('.inline-reference-token').firstChild.textContent,'2 kg flour');assert.equal(f.input.value,source);
 });
 test('native composition reconciliation preserves active tokens and persists only the resulting source',t=>{
@@ -113,5 +113,18 @@ test('ordinary text edits commit through recordFields and updating a different f
   surface.fire('beforeinput',{inputType:'insertText',data:' Enjoy!'});assert.equal(data.method,'Serve [[servings]]. Enjoy!');assert.deepEqual(changes,['method']);
   surface.fire('beforeinput',{inputType:'insertParagraph'});surface.fire('beforeinput',{inputType:'insertText',data:'**Done**'});assert.equal(data.method,'Serve [[servings]]. Enjoy!\n**Done**');
   const input=form.querySelector('input');input.value='8';input.fire('input');assert.equal(data.servings,8);assert.equal(surface.querySelector('.inline-reference-value').textContent,'8');assert.equal(data.method,'Serve [[servings]]. Enjoy!\n**Done**');
-  toggle.fire('click');assert.equal(raw.value,data.method);assert.equal(raw.hidden,false);
+  form.querySelector('.markdown-source-toggle').fire('click');assert.equal(raw.value,data.method);assert.equal(raw.hidden,false);
+});
+
+
+test('source reference backgrounds retain native editing and distinguish only active tokens',t=>{
+  const doc=installDOM(t),f=fixture(doc),wrapper=doc.createElement('div');wrapper.append(f.input);const refresh=mountMarkdownEditor(wrapper,f.input,f.commit,f.refs);
+  const sourceMode=wrapper.querySelector('.markdown-source-toggle'),inlineMode=wrapper.querySelector('.inline-reference-toggle'),host=wrapper.querySelector('.markdown-source-host'),mirror=wrapper.querySelector('.markdown-source-highlight');
+  assert.equal(sourceMode.getAttribute('aria-pressed'),'true');assert.equal(inlineMode.getAttribute('aria-pressed'),'false');assert.equal(mirror.getAttribute('aria-hidden'),'true');assert.equal(host.hidden,false);
+  assert.deepEqual(mirror.querySelectorAll('mark').map(node=>node.textContent),[whole]);assert.equal(mirror.textContent,source+'\u200b');assert.equal(f.input.value,source);
+  f.input.value=source.replace(whole,part);f.input.setSelectionRange(2,4);f.input.fire('input');assert.deepEqual(mirror.querySelectorAll('mark').map(node=>node.textContent),[part]);assert.equal(f.input.selectionStart,2);assert.equal(f.input.selectionEnd,4);
+  f.input.scrollTop=25;f.input.scrollLeft=3;f.input.fire('scroll');assert.equal(mirror.scrollTop,25);assert.equal(mirror.scrollLeft,3);
+  const value=f.input.value,n=f.commits();inlineMode.fire('click');assert.equal(host.hidden,true);assert.equal(sourceMode.getAttribute('aria-pressed'),'false');assert.equal(inlineMode.getAttribute('aria-pressed'),'true');sourceMode.fire('click');assert.equal(host.hidden,false);assert.equal(f.input.value,value);assert.equal(f.commits(),n);
+  f.input.value='[[servings]]';refresh(true);assert.deepEqual(mirror.querySelectorAll('mark').map(node=>node.textContent),['[[servings]]']);
+  f.input.disabled=true;refresh();assert.equal(sourceMode.disabled,true);assert.equal(inlineMode.disabled,true);
 });

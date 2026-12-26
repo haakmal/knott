@@ -1,6 +1,6 @@
 import { el, button } from './dom.js';
 import { renderMarkdown } from '../core/content.js?v=04.14.1';
-import {mountInlineReferences} from './inline-references.js?v=04.19.4';
+import {mountInlineReferences,inlineSegments} from './inline-references.js?v=04.19.4';
 import {groupReferenceChoices,referenceAt} from './reference-editing.js?v=04.19.3';
 
 export function formatMarkdown(text,start,end,kind){
@@ -63,7 +63,27 @@ function referenceHelp(wrapper){
 export function mountMarkdownEditor(wrapper,input,commit,references){
   const toolbar=el('div',null,'markdown-toolbar');toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label','Markdown formatting');
   const preview=el('div',null,'markdown-preview markdown');preview.hidden=true;
-  let inline,inlineToggle,openPicker;
+  let inline,inlineToggle,sourceToggle,sourceHost,sourceMirror,openPicker;
+  let mirroredSource;
+  // The native textarea owns text, selection, undo and accessibility. The
+  // decorative backdrop paints only the backgrounds of active reference spans.
+  // It never accepts input or replaces any of the actual source characters.
+  function syncSourceHighlight(){
+    if(!sourceMirror)return;
+    if(mirroredSource!==input.value){
+      mirroredSource=input.value;
+      const nodes=inlineSegments(input.value).map(segment=>el(segment.token?'mark':'span',segment.text));
+      // A trailing newline in a textarea creates another visible line.
+      if(input.value.endsWith('\n'))nodes.push(el('span','\u200b'));
+      sourceMirror.replaceChildren(...nodes);
+    }
+    sourceMirror.scrollTop=input.scrollTop||0;sourceMirror.scrollLeft=input.scrollLeft||0;
+  }
+  function setInlineWanted(wanted){
+    inlineWanted=wanted;
+    sourceToggle?.setAttribute('aria-pressed',String(!wanted));
+    inlineToggle?.setAttribute('aria-pressed',String(wanted));
+  }
   const focusEditor=()=>inline?.active()?inline.focus():input.focus();
   function apply(change){if(!change||input.disabled)return;if(inline?.active()){inline.apply(change);return;}input.focus();input.setSelectionRange(change.start,change.end);
     // insertText uses the browser's native edit history where supported. Fall back to setRangeText.
@@ -122,7 +142,7 @@ export function mountMarkdownEditor(wrapper,input,commit,references){
     picker.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closePicker(true);return;}const index=buttons.indexOf(event.target);if(index<0)return;if(event.key==='ArrowDown'){event.preventDefault();buttons[Math.min(buttons.length-1,index+1)].focus();}else if(event.key==='ArrowUp'){event.preventDefault();(buttons[index-1]||search).focus();}});
     toolbar.append(picker);
   }
-  const refresh=(reset=false)=>{if(picker&&(reset===true||(!picker.hidden&&input.value!==pickerSource)))closePicker();inline?.sync(reset);if(inlineToggle)inlineToggle.disabled=input.disabled||!preview.hidden;updateReferenceCommand?.();if(!preview.hidden){const basePath=new URL('../../',import.meta.url).pathname;preview.innerHTML=renderMarkdown(input.value,{basePath,resolveReference:references?.resolveReference});}};
+  const refresh=(reset=false)=>{if(picker&&(reset===true||(!picker.hidden&&input.value!==pickerSource)))closePicker();inline?.sync(reset);syncSourceHighlight();if(inlineToggle){inlineToggle.disabled=input.disabled||!preview.hidden;sourceToggle.disabled=inlineToggle.disabled;}updateReferenceCommand?.();if(!preview.hidden){const basePath=new URL('../../',import.meta.url).pathname;preview.innerHTML=renderMarkdown(input.value,{basePath,resolveReference:references?.resolveReference});}};
   const toggle=el('button','Preview','markdown-preview-toggle');toggle.type='button';toggle.setAttribute('aria-pressed','false');
   let inlineWanted=false;
   function keyCommand(event,applyChange){if(event.isComposing||input.disabled)return false;let change;
@@ -131,21 +151,30 @@ export function mountMarkdownEditor(wrapper,input,commit,references){
     if(change){event.preventDefault();applyChange(change);return true;}return false;
   }
   function showEditor(focus=true){
-    if(!preview.hidden){inline?.disable();input.hidden=true;return;}
+    if(!preview.hidden){inline?.disable();input.hidden=true;if(sourceHost)sourceHost.hidden=true;return;}
     if(inlineWanted){
       if(!inline){inline=mountInlineReferences(input,references,{commit,onSelection:updateReferenceCommand,onPicker:openPicker,onKey:keyCommand});wrapper.append(inline.host);inline.surface.addEventListener('pointerdown',()=>{if(picker&&!picker.hidden)closePicker();});}
-      input.hidden=true;inline.enable();
-    }else{inline?.disable();input.hidden=false;if(focus)input.focus();}
+      input.hidden=true;if(sourceHost)sourceHost.hidden=true;inline.enable();
+    }else{inline?.disable();input.hidden=false;if(sourceHost)sourceHost.hidden=false;syncSourceHighlight();if(focus)input.focus();}
   }
   if(references){
-    inlineToggle=el('button','Inline references','markdown-command inline-reference-toggle');inlineToggle.type='button';inlineToggle.setAttribute('aria-pressed','false');inlineToggle.title='Switch between inline reference editing and Markdown source';
-    inlineToggle.addEventListener('click',()=>{if(input.disabled||!preview.hidden)return;if(picker)closePicker();inlineWanted=!inlineWanted;inlineToggle.setAttribute('aria-pressed',String(inlineWanted));showEditor();});toolbar.append(inlineToggle);controls.push(inlineToggle);
+    const viewSwitch=el('div',null,'editor-view-switch markdown-reference-switch');viewSwitch.setAttribute('role','group');viewSwitch.setAttribute('aria-label','Reference editing view');
+    const changeView=wanted=>{if(input.disabled||!preview.hidden||wanted===inlineWanted)return;if(picker)closePicker();setInlineWanted(wanted);showEditor();};
+    sourceToggle=button('Source',()=>changeView(false),'markdown-source-toggle','code');sourceToggle.title='Edit raw Markdown source';
+    inlineToggle=button('Inline references',()=>changeView(true),'inline-reference-toggle','link');inlineToggle.title='Edit with interactive inline references';
+    setInlineWanted(false);viewSwitch.append(sourceToggle,inlineToggle);toolbar.append(viewSwitch);controls.push(sourceToggle,inlineToggle);
   }
   toggle.onclick=()=>{const opening=preview.hidden;preview.hidden=!opening;controls.forEach(control=>control.disabled=opening);toggle.textContent=opening?'Edit':'Preview';toggle.setAttribute('aria-pressed',String(opening));if(opening){if(picker)closePicker();showEditor(false);refresh();}else showEditor();};toolbar.append(toggle,referenceHelp(wrapper));
   input.addEventListener('keydown',event=>keyCommand(event,apply));
   input.addEventListener('pointerdown',()=>{if(picker&&!picker.hidden)closePicker();});
   // Keep original textarea mounted for form state, source conversion and validation.
-  input.replaceWith(toolbar);wrapper.append(input,preview);
-  input.addEventListener('invalid',()=>{if(!preview.hidden)toggle.onclick();if(inline?.active()){inlineWanted=false;inlineToggle.setAttribute('aria-pressed','false');showEditor();}});
+  input.replaceWith(toolbar);
+  if(references){
+    sourceHost=el('div',null,'markdown-source-host');sourceMirror=el('div',null,'markdown-source-highlight');sourceMirror.setAttribute('aria-hidden','true');
+    sourceHost.append(sourceMirror,input);wrapper.append(sourceHost,preview);
+    input.addEventListener('input',syncSourceHighlight);input.addEventListener('scroll',syncSourceHighlight);
+    syncSourceHighlight();
+  }else wrapper.append(input,preview);
+  input.addEventListener('invalid',()=>{if(!preview.hidden)toggle.onclick();if(inline?.active()){setInlineWanted(false);showEditor();}});
   return refresh;
 }

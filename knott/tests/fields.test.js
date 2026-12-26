@@ -323,7 +323,8 @@ test('renaming a structured reference updates every enabled Markdown field and l
   assert.deepEqual(data.ingredients[0],{id:'sauce-cream',ingredient:'Cream',quantity:100});assert.equal(data.ingredients[1].id,'cream');
   assert.equal(data.method,'Add [[ingredients.id=sauce-cream]]. `[[ingredients.id=item-aabbccdd]]`');assert.equal(data.notes,'Use [[ingredients.id=sauce-cream.quantity]]');assert.equal(data.literal,'[[ingredients.id=item-aabbccdd]]');
   const method=form.querySelectorAll('textarea').find(n=>n.name==='method');assert.equal(method.value,data.method);assert.equal(form.querySelectorAll('textarea').find(n=>n.name==='notes').value,data.notes);
-  button(method.parentElement,'Preview').onclick();assert.match(method.parentElement.querySelector('.markdown-preview').innerHTML,/100 Cream/);assert.doesNotMatch(method.parentElement.querySelector('.markdown-preview').innerHTML,/knott-reference-missing/);
-  const row=form.querySelector('.structured-item');const quantity=row.querySelector('.structured-controls').querySelectorAll('input')[1];quantity.value='150';await quantity.fire('input');assert.match(method.parentElement.querySelector('.markdown-preview').innerHTML,/150 Cream/);
+  const methodField=method.parentElement.parentElement;assert.deepEqual(methodField.querySelectorAll('mark').map(n=>n.textContent),['[[ingredients.id=sauce-cream]]']);
+  button(methodField,'Preview').onclick();assert.match(methodField.querySelector('.markdown-preview').innerHTML,/100 Cream/);assert.doesNotMatch(methodField.querySelector('.markdown-preview').innerHTML,/knott-reference-missing/);
+  const row=form.querySelector('.structured-item');const quantity=row.querySelector('.structured-controls').querySelectorAll('input')[1];quantity.value='150';await quantity.fire('input');assert.match(methodField.querySelector('.markdown-preview').innerHTML,/150 Cream/);
   assert.ok(changes.includes('method')&&changes.includes('notes')&&changes.includes('ingredients'));assert.ok(!changes.includes('literal'));
 });
