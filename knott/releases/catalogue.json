@@ -75,6 +75,17 @@
       "archive": "knott-04.18.6-progressive-publication-update.zip",
       "manifest": "knott-04.18.6-progressive-publication-manifest.json",
       "browserSha256": "4966cc850b1f8fe9241d971bb209a0e414d94a90ebf3c9cb192792f8ab9f3c83"
+    },
+    {
+      "version": "04.18.7",
+      "baseRelease": "04.18.6",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Compact updater review table and prominent update and publication status indicators.",
+      "tag": "v04.18.7",
+      "archive": "knott-04.18.7-updater-refinement-update.tar",
+      "manifest": "knott-04.18.7-updater-refinement-manifest.json",
+      "browserSha256": "775d983ddc5c863183a34e7e834a2d2e38b9982247dfb39744fd8d1595839ff9"
     }
   ]
 }
