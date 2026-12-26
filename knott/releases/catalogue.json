@@ -207,6 +207,17 @@
       "archive": "knott-04.20.7-chain-presentation-update.tar",
       "manifest": "knott-04.20.7-chain-presentation-manifest.json",
       "browserSha256": "7d2c5dafc392d0f0ce752e0ac6d33e692e38c56058f765864c48a844f7bb09dd"
+    },
+    {
+      "version": "04.20.8",
+      "baseRelease": "04.20.7",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "In-place reference renaming, explicit Chain configuration and Weave opening, compact ordering and removal controls, optional local authoring accents.",
+      "tag": "v04.20.8",
+      "archive": "knott-04.20.8-authoring-refinements-update.tar",
+      "manifest": "knott-04.20.8-authoring-refinements-manifest.json",
+      "browserSha256": "972701defe92ab9bd2b2f5de8376055b72b78a339c59bb16f3f26f148be6bb5e"
     }
   ]
 }
