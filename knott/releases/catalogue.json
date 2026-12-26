@@ -64,6 +64,17 @@
       "archive": "knott-04.18.5-workbench-feedback-update.tar",
       "manifest": "knott-04.18.5-workbench-feedback-manifest.json",
       "browserSha256": "c989c0d8e1ed72c7bf772746e22846acc49924e550ab7c14cb0b74194f7c541b"
+    },
+    {
+      "version": "04.18.6",
+      "baseRelease": "04.18.5",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Progressive static publication, optional exact startup preloads and default content image states.",
+      "tag": "v04.18.6",
+      "archive": "knott-04.18.6-progressive-publication-update.zip",
+      "manifest": "knott-04.18.6-progressive-publication-manifest.json",
+      "browserSha256": "4966cc850b1f8fe9241d971bb209a0e414d94a90ebf3c9cb192792f8ab9f3c83"
     }
   ]
 }
