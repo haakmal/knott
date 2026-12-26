@@ -633,3 +633,41 @@ body[data-access="ready"] > #project-login-screen {display:none;}
 #columns[aria-pressed=true],#field-order[aria-pressed=true],#inspector-width[aria-pressed=true],#mobile-search[aria-expanded=true],#mobile-search.has-query { background:var(--selected); border-color:transparent; }
 
 #inspector-width-icon { width:18px; height:18px; flex-basis:18px; }
+
+/* Settings is a workspace. Only transactional reviews use the project dialog. */
+.settings-workspace { flex:1; min-height:0; min-width:0; display:grid; grid-template-columns:minmax(180px,240px) minmax(0,1fr); }
+.settings-workspace[hidden] { display:none; }
+.settings-navigation { min-height:0; overflow:auto; border-right:1px solid var(--border); padding:var(--space-6) var(--space-4); background:var(--surface); scrollbar-width:thin; }
+.settings-section-list { display:flex; flex-direction:column; gap:var(--space-1); }
+.settings-section-list>h2 { font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:var(--space-4) 0 var(--space-1); font-weight:600; }
+.settings-section-list>h2:first-child { margin-top:0; }
+.settings-section-list button { width:100%; text-align:left; justify-content:flex-start; white-space:normal; min-height:var(--control-height); padding:var(--space-2) var(--space-3); background:transparent; border:1px solid transparent; font-weight:400; }
+.settings-section-list button:hover { background:var(--hover); }
+.settings-section-list button[aria-pressed=true] { background:var(--selected); border-color:var(--border); color:var(--text); font-weight:600; }
+.settings-navigation .project-tabs { display:flex; flex-direction:column; padding:0; gap:var(--space-1); border:0; overflow:visible; }
+.settings-navigation .project-tabs button { border:1px solid transparent; border-radius:var(--radius); }
+.settings-navigation .project-tabs button[aria-pressed=true] { border-color:var(--border); }
+.settings-content-area { display:flex; flex-direction:column; min-height:0; min-width:0; }
+.settings-content-area>.inspector-head { padding:var(--space-4) var(--gutter); border-bottom:1px solid var(--border); flex:none; }
+.settings-content-area>.detail { padding:var(--space-6) var(--gutter); }
+.settings-content-area>.detail>.section-heading:first-child,.settings-form-section>.section-heading:first-child { margin-top:0; }
+.settings-content-area>.inspector-foot { flex:none; }
+.settings-website { max-width:920px; display:grid; gap:var(--space-6); }
+.settings-form-section { display:grid; gap:var(--space-4); align-content:start; max-width:920px; min-width:0; }
+.settings-form-section[hidden],.settings-website[hidden] { display:none; }
+.settings-form-section>h3,.settings-field-group>h3 { font-size:1rem; font-weight:650; margin:0; }
+.settings-field-group { display:grid; gap:var(--space-4); min-width:0; padding-block:var(--space-4); border-top:1px solid var(--border); }
+.settings-field-group:first-child { border-top:0; padding-top:0; }
+.settings-form-section .field,.settings-field-group .field { margin:0; min-width:0; max-width:var(--form-width); }
+.settings-form-section .settings-reset { justify-self:start; align-self:flex-start; min-height:var(--compact-control-height); font-size:.75rem; color:var(--muted); }
+.settings-form-section .theme-chrome-item { grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto; }
+.settings-form-section .region-editor { padding:var(--space-4); }
+@container (max-width:640px) { .settings-form-section .theme-chrome-item { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:760px) {
+  .settings-workspace { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); }
+  .settings-navigation { border-right:0; border-bottom:1px solid var(--border); padding:var(--space-2) var(--gutter); overflow-x:auto; }
+  .settings-section-list,.settings-navigation .project-tabs { flex-direction:row; align-items:center; gap:var(--space-1); width:max-content; }
+  .settings-section-list>h2 { margin:0 var(--space-2); }
+  .settings-section-list button { width:auto; white-space:nowrap; }
+  .settings-content-area>.detail { padding:var(--space-4) var(--gutter); }
+}
