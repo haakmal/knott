@@ -86,6 +86,17 @@
       "archive": "knott-04.18.7-updater-refinement-update.tar",
       "manifest": "knott-04.18.7-updater-refinement-manifest.json",
       "browserSha256": "775d983ddc5c863183a34e7e834a2d2e38b9982247dfb39744fd8d1595839ff9"
+    },
+    {
+      "version": "04.19",
+      "baseRelease": "04.18.7",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Contextual Quick Add creates a referenced Knot and appends a structured-list item without leaving the parent editor.",
+      "tag": "v04.19",
+      "archive": "knott-04.19-quick-add-update.tar",
+      "manifest": "knott-04.19-quick-add-manifest.json",
+      "browserSha256": "a7a097d75220fad793b88c6620a75fe98dc5e3e65bf9469f4cd594731a5c5b94"
     }
   ]
 }
