@@ -185,6 +185,17 @@
       "archive": "knott-04.20.2-executable-chains-update.tar",
       "manifest": "knott-04.20.2-executable-chains-manifest.json",
       "browserSha256": "09bbd04ae877e55ce1aa0519f526138c870e10b74108a4119f79cb0eb1165d6a"
+    },
+    {
+      "version": "04.20.3",
+      "baseRelease": "04.20.2",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Published Fabric Chain placements and modal stage authoring; compact item controls, condition removal and preview spacing.",
+      "tag": "v04.20.3",
+      "archive": "knott-04.20.3-fabric-chains-update.tar",
+      "manifest": "knott-04.20.3-fabric-chains-manifest.json",
+      "browserSha256": "ca81fbc9bb8b8126efccb91b2c0ce7c378f0c17c64e1972aa077fe827b67e7b5"
     }
   ]
 }
