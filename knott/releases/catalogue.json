@@ -108,6 +108,17 @@
       "archive": "knott-04.19.1-cumulative-updater-update.tar",
       "manifest": "knott-04.19.1-cumulative-updater-manifest.json",
       "browserSha256": "b22ce60d0060f2065b92cafb5311ae147df16e4ad5b6ede3985089774dd47b24"
+    },
+    {
+      "version": "04.19.2",
+      "baseRelease": "04.19.1",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Create and link referenced Knots directly from ordinary Reference fields, with the existing contextual Quick Add workflow.",
+      "tag": "v04.19.2",
+      "archive": "knott-04.19.2-reference-quick-add-update.tar",
+      "manifest": "knott-04.19.2-reference-quick-add-manifest.json",
+      "browserSha256": "cb3d06e79a4fb6f8bb310982ebb461f742f47e3f3a63067b5a3d2dba0e224128"
     }
   ]
 }
