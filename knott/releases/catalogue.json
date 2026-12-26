@@ -152,6 +152,17 @@
       "archive": "knott-04.19.5-reference-editor-polish-update.tar",
       "manifest": "knott-04.19.5-reference-editor-polish-manifest.json",
       "browserSha256": "f1fe3070e760c28a717b825a0f832fce704ec021f6f087a6572db6a534b92977"
+    },
+    {
+      "version": "04.20",
+      "baseRelease": "04.19.5",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Introduce the Chain execution context and typed Weave adapters, plus responsive icon-only Markdown reference view controls.",
+      "tag": "v04.20",
+      "archive": "knott-04.20-chain-context-update.tar",
+      "manifest": "knott-04.20-chain-context-manifest.json",
+      "browserSha256": "d8fe6a256784b2f31867789eb4f72c2cfa5da9155f5d1e70814910de510243cd"
     }
   ]
 }
