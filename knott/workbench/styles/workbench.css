@@ -487,22 +487,23 @@ button:is(.destructive,#project-sign-out,:has(>.icon[data-icon="trash"]),:has(>.
 /* Compact, non-interactive reference previews share the Workbench palette. */
 .table-reference { background:var(--selected); color:var(--text); border-radius:2px; padding-inline:2px; box-decoration-break:clone; }
 .table-reference-missing { color:var(--muted); text-decoration:underline dotted; text-underline-offset:2px; }
-.reference-picker { flex-basis:100%; min-width:0; display:grid; gap:var(--space-2); padding:var(--space-2); border-top:1px solid var(--border); }
+.reference-picker { order:10; flex-basis:100%; min-width:0; display:grid; text-align:left; gap:4px; padding:5px 2px 2px; border-top:1px solid var(--border); }
 .reference-picker[hidden] { display:none; }
-.reference-picker input { width:100%; min-width:0; }
-.reference-result-status { color:var(--muted); font-size:.8rem; margin:0; }
-.reference-results { display:grid; grid-template-columns:minmax(0,1fr); max-height:15rem; overflow:auto; border:1px solid var(--border); border-radius:var(--radius); }
+.reference-picker input { width:100%; min-width:0; min-height:28px; padding:4px 6px; font-size:.82rem; }
+.reference-result-status { color:var(--muted); font-size:.75rem; line-height:1.25; text-align:left; margin:0; }
+.reference-results { display:grid; grid-template-columns:minmax(0,1fr); max-height:12rem; align-content:start; overflow:auto; border:1px solid var(--border); border-radius:var(--radius); }
 .reference-results:empty { display:none; }
-.reference-picker-tabs { display:flex; gap:var(--space-1); flex-wrap:wrap; }
+.reference-picker-tabs { display:flex; gap:3px; flex-wrap:wrap; }
+.markdown-toolbar .reference-picker-tabs button { min-height:26px; padding:3px 6px; justify-content:flex-start; text-align:left; font-size:.78rem; }
 .reference-picker-tabs [aria-pressed="true"] { background:var(--hover); border-color:var(--text); font-weight:600; }
-.reference-choice-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(7rem,.65fr); align-items:center; gap:var(--space-2); padding:var(--space-1) var(--space-2); }
+.reference-choice-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(6rem,.6fr); align-items:center; gap:5px; padding:2px 4px; }
 .reference-choice-row + .reference-choice-row { border-top:1px solid var(--border); }
-.markdown-toolbar .reference-result { display:grid; gap:2px; min-width:0; text-align:left; width:100%; border:0; border-radius:0; padding:var(--space-1); white-space:normal; }
+.markdown-toolbar .reference-result { display:grid; gap:1px; min-width:0; min-height:0; text-align:left; width:100%; border:0; border-radius:0; padding:3px 4px; justify-content:stretch; justify-items:start; align-content:center; white-space:normal; line-height:1.25; }
 .markdown-toolbar .reference-result:hover,.markdown-toolbar .reference-result:focus-visible { background:var(--hover); }
-.reference-result-label,.reference-result-source { display:block; min-width:0; overflow-wrap:anywhere; }
+.reference-result-label,.reference-result-source { display:block; width:100%; min-width:0; overflow-wrap:anywhere; text-align:left; }
 .reference-result-label { font-size:.82rem; font-weight:600; }
 .reference-result-source { color:var(--muted); font-size:.74rem; }
-.reference-result-part-select { width:100%; min-width:0; font-size:.78rem; }
+.reference-result-part-select { width:100%; min-width:0; min-height:26px; padding:2px 4px; text-align:left; font-size:.78rem; }
 .reference-choice-row:has(> :only-child) { grid-template-columns:minmax(0,1fr); }
 .structured-reference-edit { display:grid; gap:var(--space-2); border-top:1px solid var(--border); padding-top:var(--space-2); }
 .structured-reference-edit[hidden],.structured-reference-trigger[hidden] { display:none; }
@@ -688,3 +689,21 @@ button:is(.destructive,#project-sign-out,:has(>.icon[data-icon="trash"]),:has(>.
 /* Contextual creation remains subordinate to the reference selector. */
 .reference-quick-add { display:flex; justify-content:flex-start; margin-top:var(--space-1); }
 .reference-quick-add .quick-add-trigger { max-width:100%; text-align:left; }
+
+.markdown-toolbar .inline-reference-toggle { font-size:.78rem; }
+.markdown-toolbar .inline-reference-toggle[aria-pressed="true"] { border-color:var(--text); background:var(--selected); }
+.inline-reference-host { position:relative; min-width:0; }
+.inline-reference-host[hidden],.inline-reference-menu[hidden],.inline-reference-status[hidden] { display:none; }
+.inline-reference-editor { min-height:112px; max-height:28rem; overflow:auto; resize:vertical; padding:var(--space-2) var(--space-3); border:1px solid var(--border); border-radius:var(--radius); background:var(--control); line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; cursor:text; }
+.inline-reference-editor:focus-visible { outline:2px solid var(--text); outline-offset:2px; }
+.inline-reference-token { display:inline; white-space:normal; overflow-wrap:anywhere; padding:1px 4px; border:1px solid var(--border); border-radius:3px; background:var(--selected); color:var(--text); cursor:pointer; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+.inline-reference-token .icon { display:inline-block; width:.7em; height:.7em; margin-left:.25em; vertical-align:baseline; transform:rotate(90deg); }
+.inline-reference-token:hover,.inline-reference-token[aria-expanded="true"] { border-color:var(--text); background:var(--hover); }
+.inline-reference-token:focus-visible { outline:2px solid var(--text); outline-offset:1px; }
+.inline-reference-missing { border-style:dashed; text-decoration:underline dotted; }
+.inline-reference-menu { position:absolute; z-index:5; display:grid; width:max-content; max-width:min(100%,18rem); max-height:14rem; overflow:auto; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); padding:3px; text-align:left; }
+.inline-reference-menu-title { margin:0; padding:4px 6px; font-size:.8rem; font-weight:600; overflow-wrap:anywhere; }
+.inline-reference-menu .inline-reference-option { display:grid; justify-content:stretch; justify-items:start; gap:1px; min-height:0; border-color:transparent; background:transparent; padding:4px 6px; font-size:.8rem; line-height:1.3; text-align:left; white-space:normal; overflow-wrap:anywhere; }
+.inline-reference-option .muted { font-size:.74rem; }
+.inline-reference-menu .inline-reference-option:hover,.inline-reference-menu .inline-reference-option[aria-pressed="true"] { background:var(--hover); border-color:var(--border); }
+.inline-reference-status { margin:4px 0 0; font-size:.75rem; color:var(--muted); }
