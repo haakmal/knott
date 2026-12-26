@@ -163,6 +163,17 @@
       "archive": "knott-04.20-chain-context-update.tar",
       "manifest": "knott-04.20-chain-context-manifest.json",
       "browserSha256": "d8fe6a256784b2f31867789eb4f72c2cfa5da9155f5d1e70814910de510243cd"
+    },
+    {
+      "version": "04.20.1",
+      "baseRelease": "04.20",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Introduce the Chain View in Loom: author ordered stages, edit independent Weave settings, map typed connections, inspect outputs and save project-owned definitions.",
+      "tag": "v04.20.1",
+      "archive": "knott-04.20.1-chain-view-update.tar",
+      "manifest": "knott-04.20.1-chain-view-manifest.json",
+      "browserSha256": "a6384e0eec5973cc4290b871ec1938d1afcd5da651a69d3688728d3a7c97cd81"
     }
   ]
 }
