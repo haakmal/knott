@@ -141,6 +141,17 @@
       "archive": "knott-04.19.4-inline-references-update.tar",
       "manifest": "knott-04.19.4-inline-references-manifest.json",
       "browserSha256": "31602d62cf0b87a189ecfd6812a34705f4245e4833fe947827c335e6048bad25"
+    },
+    {
+      "version": "04.19.5",
+      "baseRelease": "04.19.4",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Refine reference-picker spacing, use the shared Source / Inline references switch, and highlight active tokens in the native Markdown source editor.",
+      "tag": "v04.19.5",
+      "archive": "knott-04.19.5-reference-editor-polish-update.tar",
+      "manifest": "knott-04.19.5-reference-editor-polish-manifest.json",
+      "browserSha256": "f1fe3070e760c28a717b825a0f832fce704ec021f6f087a6572db6a534b92977"
     }
   ]
 }
