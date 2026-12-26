@@ -1,6 +1,6 @@
 import {mountLoomLayout} from './loom-layout.js?v=04.20.6';
-import {mountChainPanel,stageKind} from './loom-chains.js?v=04.20.6';
-import {mountChainPreview} from './loom-chain-preview.js?v=04.20.3';
+import {mountChainPanel,stageKind} from './loom-chains.js?v=04.20.7';
+import {mountChainPreview} from './loom-chain-preview.js?v=04.20.7';
 import { MATCHER_WEAVE, matcherFields } from '../core/reference-matcher.js?v=04.15';
 import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=04.20.5';
 import {threadChoice} from './thread-choice.js?v=04.13';

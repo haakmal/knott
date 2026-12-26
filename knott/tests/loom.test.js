@@ -1040,7 +1040,7 @@ await test('Chain view authors independent stages, maps typed inputs, reorders a
   assert.equal((await view.saved()).find(w=>w.id==='eligible').name,'Eligible games');
   const down=[...panel().querySelectorAll('button')].find(n=>n.getAttribute('aria-label')==='Move down: Players');assert.ok(down);await down.fire('click');await settle();assert.match(panel().textContent,/depends on a later stage/);
   await buttonIn('Save Chain');assert.deepEqual(view.knott.changes().map(c=>c.path),['fabric/weaves/chains.yaml']);
-  const [chain]=parse(await view.knott.readFile('fabric/weaves/chains.yaml'));assert.equal(chain.name,'Game night');assert.equal(chain.stages[0].weave.name,'Eligible games for Chain');assert.deepEqual(chain.stages[0].connections.players,{stage:'input',port:'value'});assert.equal(chain.stages[1].id,'input');assert.equal(view.controller.isDirty(),false);
+  const [chain]=parse(await view.knott.readFile('fabric/weaves/chains.yaml'));assert.equal(chain.name,'Game night');assert.equal(chain.stages[0].weave.name,'Eligible games for Chain');assert.deepEqual(chain.stages[0].connections.players,{stage:'input',port:'value'});assert.equal(chain.stages[1].id,'input');assert.equal(view.controller.isDirty(),false);assert.match([...panel().querySelectorAll('textarea')].find(n=>n.getAttribute('aria-label')==='Headless stage IDs').value,/Players: input/);
   const {createWeaveChain}=await import('../../fabric/weaves/chain.js');const context=await createWeaveChain({knott:view.knott,stages:chain.stages});context.setInput('input',{value:3});assert.ok((await context.run(chain.stages[0].id)).count>0);context.dispose();
   await view.byId('loom-chains-toggle').fire('click');await view.byId('loom-chains-toggle').fire('click');assert.match(panel().textContent,/Game night/);assert.equal(view.controller.isDirty(),false);view.controller.destroy();
 });
@@ -1105,4 +1105,20 @@ await test('Adaptive Loom preserves the selected stage and Chain execution sessi
   await v.edit('name','Edited stage');confirmation=false;await v.byId('loom-chains-toggle').fire('click');assert.equal(panel().hidden,true);assert.equal(v.input('name').value,'Edited stage');assert.equal(v.controller.isDirty(),true);await v.byId('loom-chains-toggle').fire('click');assert.equal(v.input('name').value,'Edited stage');await v.byId('loom-save').fire('click');await settle();await click(panel(),'Save Chain');
   await v.byId('loom-preview-toggle').fire('click');assert.equal(v.byId('loom-test').hidden,true);await click(panel(),'Preview Chain');assert.equal(v.byId('loom-test').hidden,false);const preview=v.byId('loom-chain-preview');const input=[...preview.querySelectorAll('input')].find(n=>n.getAttribute('aria-label')==='Players');input.value='3';await input.fire('input');await settle();const run=[...preview.querySelectorAll('button')].find(n=>n.textContent==='Run');await run.fire('click');await settle();const before=preview.textContent;
   await v.byId('loom-preview-toggle').fire('click');await v.byId('loom-chains-toggle').fire('click');await v.byId('loom-preview-toggle').fire('click');assert.equal(preview.hidden,false);assert.equal(preview.textContent,before);assert.equal([...preview.querySelectorAll('input')].find(n=>n.getAttribute('aria-label')==='Players').value,'3');assert.equal(v.controller.isDirty(),false);v.controller.destroy();confirmation=true;
+});
+
+await test('Standard published Chain has no diagnostic mode or mappings; explicit confirmation stages a record',async()=>{
+  const {mountSavedChain}=await import('../../fabric/weaves/chain-embed.js');const {saveChain}=await import('../workbench/loom-chains.js');
+  const view=await setup(),k=view.knott;
+  const input=(id,name,type,source)=>({id,name,kind:'input',outputs:{value:source?{type,source}:{type}},connections:{}});
+  const chain={id:'direct-play',name:'Direct play',stages:[input('game','Game','reference','games'),input('players','Players','number'),input('day','Date','date'),{id:'save',name:'Record play',kind:'action',weave:{type:'form',source:'plays',control:'button',mode:'create',buttonLabel:'Record play',values:{game_id:{context:'game'},date:{context:'day'},players:{context:'players'}}},connections:{game:{stage:'game',port:'value'},players:{stage:'players',port:'value'},day:{stage:'day',port:'value'}}}]};
+  await saveChain(k,chain,null);const host=new Element('section');host.setAttribute('data-knott-chain','direct-play');
+  const dispose=await mountSavedChain(host,{knott:k,writer:k});assert.ok(host.querySelector('.knott-chain-standard'));
+  assert.ok(!host.textContent.includes('Test without saving'));assert.ok(!host.textContent.includes('Staging session'));assert.ok(!host.querySelector('.loom-chain-mapped-values'));assert.equal((await k.get('plays')).length,3);
+  async function fill(){for(const [label,v,event] of [['Game','azul','change'],['Players','3','input'],['Date','2026-12-26','input']]){const n=[...host.querySelectorAll('input,select')].find(n=>n.getAttribute('aria-label')===label);assert.ok(n,label);n.value=v;await n.fire(event);}await settle();}
+  await fill();const action=()=>[...host.querySelectorAll('button')].find(n=>n.textContent==='Record play');assert.equal(action().disabled,false);
+  confirmation=false;await action().fire('click');assert.equal((await k.get('plays')).length,3);
+  confirmation=true;await action().fire('click');await settle();assert.equal((await k.get('plays')).length,4);assert.match(host.textContent,/Record saved locally/);assert.equal(action().disabled,true);dispose();
+  const noWrite=await mountSavedChain(host,{knott:k,writer:k,initialMode:'test'});await fill();assert.equal(action().disabled,true);assert.equal((await k.get('plays')).length,4);assert.match(host.textContent,/Recording unavailable/);noWrite();
+  const readOnly=await mountSavedChain(host,{knott:k});await fill();assert.equal(action().disabled,true);readOnly();view.controller.destroy();
 });
