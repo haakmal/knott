@@ -47,14 +47,14 @@ export function mountThemeConfiguration({host,knott,manifest,isCurrent,onChange,
       head.append(visibility);
       const control=formField(def.kind==='identity'?'Site name':'Link label',current().label||'',value=>{setChrome(id,def.id,'label',value.trim()?value.trim():null);updateReset();},{hint:def.description});
       control.input.placeholder=def.defaultLabel;control.input.name=`theme-chrome-${def.id}-label`;
-      reset=button('Use theme value',()=>{setChrome(id,def.id,'visible',true);setChrome(id,def.id,'label',null);render(id,contexts.get(id));},'quiet');
+      reset=button('Use theme value',()=>{setChrome(id,def.id,'visible',true);setChrome(id,def.id,'label',null);render(id,contexts.get(id));},'');
       updateReset();row.append(head,control.wrapper,reset);body.append(row);
     }
     host.append(root);
   }
   function currentContext(id,base) { return resolveThemeContext(base.contract,overrides(id),base.hint); }
   function resetControl(wrapper,id,group,def,render) {
-    const status=el('p',null,'field-hint');const reset=button('Use theme value',()=>{set(id,group,def.key,null);render();},'quiet');
+    const status=el('p',null,'field-hint');const reset=button('Use theme value',()=>{set(id,group,def.key,null);render();},'');
     function update(){const explicit=own(overrides(id)[group]||{},def.key);status.textContent=explicit?'Custom value':'';status.hidden=!explicit;reset.hidden=!explicit;}
     update();wrapper.append(status,reset);return update;
   }
@@ -125,14 +125,14 @@ export function mountThemeConfiguration({host,knott,manifest,isCurrent,onChange,
           ids.forEach((weave,index)=>{
             const row=el('div',null,'region-item'),label=el('span',savedWeaves.find(w=>w.id===weave)?.name||weave);
             const move=delta=>{const next=[...ids];[next[index],next[index+delta]]=[next[index+delta],next[index]];save(next);};
-            const up=button('Move up',()=>move(-1),'quiet','arrow-up'),down=button('Move down',()=>move(1),'quiet','arrow-down'),remove=button('Remove',()=>save(ids.filter((_,i)=>i!==index)),'quiet','xmark');
+            const up=button('Move up',()=>move(-1),'','arrow-up'),down=button('Move down',()=>move(1),'','arrow-down'),remove=button('Remove',()=>save(ids.filter((_,i)=>i!==index)),'','xmark');
             up.disabled=index===0||!!weaveError;down.disabled=index===ids.length-1||!!weaveError;remove.disabled=!!weaveError;
             for(const [control,action] of [[up,'Move up'],[down,'Move down'],[remove,'Remove']]){control.setAttribute('aria-label',`${action}: ${label.textContent}`);}
             row.append(label,up,down,remove);list.append(row);
           });
           const options=[{value:'',label:'Choose a Weave'},...savedWeaves.filter(w=>!ids.includes(w.id)).map(w=>({value:w.id,label:w.name||w.id}))];
           let choice='';const picker=formField('Add Weave','',value=>{choice=value;add.disabled=!choice||!!weaveError;},{options});picker.input.name=`theme-region-${def.id}`;
-          const add=button('Add',()=>{if(choice&&!ids.includes(choice))save([...ids,choice]);},'quiet','plus');add.disabled=true;picker.input.disabled=!!weaveError||options.length===1;addRow.append(picker.wrapper,add);
+          const add=button('Add',()=>{if(choice&&!ids.includes(choice))save([...ids,choice]);},'','plus');add.disabled=true;picker.input.disabled=!!weaveError||options.length===1;addRow.append(picker.wrapper,add);
         }
         draw();body.append(group);
       }
