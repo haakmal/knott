@@ -119,6 +119,17 @@
       "archive": "knott-04.19.2-reference-quick-add-update.tar",
       "manifest": "knott-04.19.2-reference-quick-add-manifest.json",
       "browserSha256": "cb3d06e79a4fb6f8bb310982ebb461f742f47e3f3a63067b5a3d2dba0e224128"
+    },
+    {
+      "version": "04.19.3",
+      "baseRelease": "04.19.2",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Readable editable structured-list references, grouped Markdown reference picker and contextual part selection.",
+      "tag": "v04.19.3",
+      "archive": "knott-04.19.3-readable-references-update.tar",
+      "manifest": "knott-04.19.3-readable-references-manifest.json",
+      "browserSha256": "7c838d84707d22b554d9a8cbba658432e01f42d45dcd7f3692fa92a4fa01025e"
     }
   ]
 }
