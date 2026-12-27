@@ -218,6 +218,17 @@
       "archive": "knott-04.20.8-authoring-refinements-update.tar",
       "manifest": "knott-04.20.8-authoring-refinements-manifest.json",
       "browserSha256": "972701defe92ab9bd2b2f5de8376055b72b78a339c59bb16f3f26f148be6bb5e"
+    },
+    {
+      "version": "04.20.9",
+      "baseRelease": "04.20.8",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Consistent buttons and toggles, compact Chain rows, unified Preview navigation, local accessibility preferences, reduced motion and clearer update feedback.",
+      "tag": "v04.20.9",
+      "archive": "knott-04.20.9-accessible-authoring-update.tar",
+      "manifest": "knott-04.20.9-accessible-authoring-manifest.json",
+      "browserSha256": "59a56f86f281be188cfaddc58ec0cb9b05b16d798fd714aab0a038cf7a03a002"
     }
   ]
 }
