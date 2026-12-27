@@ -229,6 +229,17 @@
       "archive": "knott-04.20.9-accessible-authoring-update.tar",
       "manifest": "knott-04.20.9-accessible-authoring-manifest.json",
       "browserSha256": "59a56f86f281be188cfaddc58ec0cb9b05b16d798fd714aab0a038cf7a03a002"
+    },
+    {
+      "version": "04.20.10",
+      "baseRelease": "04.20.9",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Three-mode appearance shortcut, mobile Settings dropdown, scoped preference resets, two-row mobile Loom toolbar, accent-aware wordmark and outline delete icon.",
+      "tag": "v04.20.10",
+      "archive": "knott-04.20.10-responsive-authoring-update.tar",
+      "manifest": "knott-04.20.10-responsive-authoring-manifest.json",
+      "browserSha256": "f258a139d607537bf80230144c45d7dff283af454d94da3f0e49b75553e9693a"
     }
   ]
 }
