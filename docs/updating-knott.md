@@ -4,7 +4,7 @@ A site keeps its own copy of Knott. Updating the main Knott repository does not 
 
 ## The current update
 
-Knott 1.0.0 follows 04.20.11 without a data migration. See [stable releases](stable-releases.md) for the one-time browser bridge and the separate stable catalogue. For older releases see [historical updates](updates.md).
+Knott 1.1.0 upgrades directly from 1.0.0 without a data migration. Install using Settings → Updates or the checked public TAR. Development checkpoint installers are not public catalogue entries. For installations still on 04.x, see [stable releases](stable-releases.md) for the one-time browser bridge and the separate stable catalogue. For older releases see [historical updates](updates.md).
 
 ## Apply the checked package
 
@@ -49,4 +49,4 @@ Before shipping a release that genuinely changes a saved format, that release mu
 
 For an incompatible format, a checked local command is the first implementation. A future Workbench update view can present **Compatibility → Changes → Apply**, with the same migration logic and validations. Neither opening the website nor a visitor using a weave should trigger a project migration.
 
-File checks cannot guarantee that arbitrary custom JavaScript still works with a new API. Release notes and a build of the real site remain necessary when a release changes the APIs or templates your theme uses. This patch changes neither.
+File checks cannot guarantee that arbitrary custom JavaScript still works with a new API. Release notes and a build of the real site remain necessary when a release changes the APIs or templates your theme uses. Review theme opt-in contracts for the new Page and navigation functionality.

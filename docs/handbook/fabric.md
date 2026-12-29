@@ -70,7 +70,7 @@ Regions are not another content store or a page builder. The designer owns surro
 
 A saved Chain can be embedded as a Standard component or executed headlessly by a theme. The website does not inherit Loom's authoring controls. See [Chains](../chains.md) for the embed and execution contract.
 
-## Independent Pages (1.1 development preview)
+## Independent Pages
 
 Fabric now has a dedicated authoring workspace. Collection Pages use a String as their source; Content Pages use one Knot. They have stable IDs and explicit URL paths, independently of generated String and Knot routes. Saving a Page stages the project manifest; publishing builds its route. Source Strings do not need their own publishing routes enabled. Removing a Page does not remove its source.
 
@@ -116,9 +116,9 @@ Add `layouts/dashboard.html` to that theme. A complete minimal template is:
 
 The publisher fills exactly one complete content slot (or `{{content}}`) with the ordered composition, resolves asset paths and adds the component stylesheet and loader if needed. Do not add a second loader or a specialised catalogue bootstrap to these templates. Existing partials and theme chrome markers can be used. Choose a compatible layout in Fabric; a layout belongs to the declaring theme, and switching to a different theme uses the neutral shell. Missing or malformed selected layouts prevent publication before replacing existing output.
 
-This checkpoint uses three standard placement regions, not arbitrary theme-defined named slots. Reusable Thread definitions and Page-specific collection context are described below. Existing theme files and generated routes remain unchanged. See `knott/updates/1.1.0-alpha.2.md` for the Page manifest example.
+Knott 1.1 uses three standard placement regions, not arbitrary theme-defined named slots. Reusable Thread definitions and Page-specific collection context are described below. Existing theme files and generated routes remain unchanged. See `knott/updates/1.1.0-alpha.2.md` for the Page manifest example.
 
-## Website navigation (1.1 development preview)
+## Website navigation
 
 In Fabric, switch from Pages to Navigation. Create navigation, then add, label, reorder or remove links. Destinations are Home, a saved Page, a published String collection, or an absolute HTTP(S) URL. Only selected destinations appear in the menu. Unlisted Pages remain published and accessible directly. Links to Pages and Strings store their stable IDs, so changing a route updates the menu on the next build. A linked Page cannot be removed, and a linked String cannot be removed or have its publishing disabled, until the corresponding link is removed or changed.
 
@@ -159,7 +159,7 @@ Place the following paired slot in the desired navigation container in the homep
 The root-relative fallback is rebased to the project prefix during publication, just like other template links. With managed navigation configured, the publisher replaces the complete slot with escaped anchors in the saved order. Internal links use the project base path; the exact current destination receives `aria-current="page"`. The theme controls all presentation. Keep persistent administrative links, theme controls and other independent navigation outside the slot. A theme without the opt-in, or a template without a slot, keeps its existing navigation. No generated URL is changed by adding or removing menu links. Nested menus and multiple named menu groups are not part of this first navigation contract.
 
 
-## Saved Threads and Page context (1.1 development preview)
+## Saved Threads and Page context
 
 Open **Fabric → Threads**, create a named Thread, choose a source String and add fixed conditions. All conditions must match; no conditions include the entire String. Values retain their types, and missing values do not match ordinary comparisons. Save Threads stages only the manifest. Existing data is neither copied nor rewritten. IDs are assigned from the initial name and remain stable when the display name changes.
 

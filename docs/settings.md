@@ -1,6 +1,6 @@
 # Settings and workspaces
 
-Workbench, Loom and Settings share project context. Switching preserves mounted unfinished editing forms. Local preferences do not create publication changes; project configuration must be saved and published.
+Workbench, Loom, Fabric and Settings share project context. Open Settings from the site menu; the main navigation is reserved for the three authoring workspaces. Switching preserves mounted unfinished editing forms. Local preferences do not create publication changes; project configuration must be saved and published.
 
 | Section group | Responsibility |
 | --- | --- |

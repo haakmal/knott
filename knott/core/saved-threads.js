@@ -1,7 +1,7 @@
 // Reusable collection definitions; visitor state is never stored here.
 import {isObject,validKey} from './validation.js';
 import {validateConditions} from './conditions.js?v=04.14.1';
-import {createThreadRegistry, filterThreadRecords} from './threads.js?v=1.1.0-alpha.4';
+import {createThreadRegistry, filterThreadRecords} from './threads.js?v=1.1.0';
 import {normalizeBasePath} from './routes.js';
 export function savedThreads(config){
   const list=config.fabric?.threads??[];

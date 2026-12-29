@@ -10,6 +10,8 @@ Stable core releases use major.minor.patch: patches for compatible fixes, minor 
 
 ## Existing installations
 
+Knott 1.0.0 upgrades directly to 1.1.0 through Settings → Updates or the checked 1.1.0 TAR. No intermediate alpha releases or data migration are required. The stable catalogue retains the 1.0.0 entry and adds the 1.1.0 edge. Existing themes retain their menus until they opt into managed navigation; authored Pages are optional.
+
 From 04.20.11, use the checked direct 1.0.0 update archive. Existing browser-updated installations can reach the final legacy compatibility bridge (04.20.12) through Settings → Updates. After the bridge commit is deployed, refresh and check again: the new catalogue offers 1.0.0. The bridge is an installer identifier, not a new feature release. Older installations can follow their reviewed cumulative path to the bridge; if a gap or review limit prevents this, use the corresponding historical installers.
 
 The legacy catalogue remains readable by old clients and is frozen after the bridge entry. The stable catalogue is separate (`knott/releases/catalogue-v1.json`). Both use checksum-verified browser packages in `knott/releases/packages/`. Do not insert 1.x entries into the legacy catalogue. The stable catalogue starts at the explicit bridge edge. Keep both public paths available.

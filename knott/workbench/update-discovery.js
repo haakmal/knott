@@ -1,7 +1,5 @@
 // Read-only release discovery. Never uses the connected repository session.
-// Development checkpoints are not public catalogue entries.
-export const developmentRelease = '1.1.0-alpha.4';
-export const installedRelease = '1.0.0';
+export const installedRelease = '1.1.0';
 export const releaseRepository = 'https://github.com/haakmal/knott';
 export const catalogueURL = 'https://raw.githubusercontent.com/haakmal/knott/main/knott/releases/catalogue-v1.json';
 const limit = 256 * 1024;

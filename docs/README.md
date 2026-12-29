@@ -1,4 +1,4 @@
-# Knott 1.0 documentation
+# Knott 1.1 documentation
 
 Knott separates structured content, composable interactions and authored presentation. Start with the handbook, then consult the reference for the specific capability you need. The [browser reader](index.html) presents the same Markdown guides.
 
@@ -9,7 +9,7 @@ Knott separates structured content, composable interactions and authored present
 | [01 / Start here](handbook/start.md) | Install and understand the working model |
 | [02 / Structure content](handbook/content.md) | Strings, Fields, Knots and editorial workflows |
 | [03 / Connect interactions](handbook/weaves.md) | Weaves, Threads and Chains |
-| [04 / Compose the site](handbook/fabric.md) | Themes, bindings, Regions and presentation |
+| [04 / Compose the site](handbook/fabric.md) | Pages, navigation, saved Threads, themes and presentation |
 | [05 / Publish and operate](handbook/publish.md) | Drafts, GitHub, recovery and deployment |
 | [06 / Extend and maintain](handbook/develop.md) | Runtime APIs, themes and compatible updates |
 
