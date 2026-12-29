@@ -33,6 +33,17 @@
       "archive": "knott-1.2.0-aggregate-weaves-update.tar",
       "manifest": "knott-1.2.0-aggregate-weaves-manifest.json",
       "browserSha256": "ff810e5eef1c0b90194736a052d10c62e1de382f345e5896cbcaee811cacf890"
+    },
+    {
+      "version": "1.2.1",
+      "baseRelease": "1.2.0",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Responsive Fabric, grouped authoring pickers, shared Weave icons and typography.",
+      "tag": "v1.2.1",
+      "archive": "knott-1.2.1-authoring-interface-update.tar",
+      "manifest": "knott-1.2.1-authoring-interface-manifest.json",
+      "browserSha256": "aff5c3ca5f3b4fad676628bab0a2f3b5bb701b9793b30f21101d96c97eda093c"
     }
   ]
 }
