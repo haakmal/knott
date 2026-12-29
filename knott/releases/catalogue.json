@@ -251,6 +251,17 @@
       "archive": "knott-04.20.11-mobile-loom-update.tar",
       "manifest": "knott-04.20.11-mobile-loom-manifest.json",
       "browserSha256": "a1ef3023624bf966ed7526d5fc57b1d4cc1963ed5d8a300b06ceee584df2205c"
+    },
+    {
+      "version": "04.20.12",
+      "baseRelease": "04.20.11",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Compatibility bridge to the stable Knott update catalogue.",
+      "tag": "v1.0.0",
+      "archive": "knott-04.20.12-version-bridge-update.tar",
+      "manifest": "knott-04.20.12-version-bridge-manifest.json",
+      "browserSha256": "542807ebe4d0845bf75349b3799fa13fa6627876a76a22e1062fa052852d3a8a"
     }
   ]
 }

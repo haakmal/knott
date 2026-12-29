@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "releases": [
+    {
+      "version": "1.0.0",
+      "baseRelease": "04.20.12",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Knott stable release transition and documentation.",
+      "tag": "v1.0.0",
+      "archive": "knott-1.0.0-from-bridge-update.tar",
+      "manifest": "knott-1.0.0-from-bridge-manifest.json",
+      "browserSha256": "b0836a100fbf5ee55914cac54ddfb52aae4b70c4936eac46971d039910d25f44"
+    }
+  ]
+}
