@@ -44,6 +44,17 @@
       "archive": "knott-1.2.1-authoring-interface-update.tar",
       "manifest": "knott-1.2.1-authoring-interface-manifest.json",
       "browserSha256": "aff5c3ca5f3b4fad676628bab0a2f3b5bb701b9793b30f21101d96c97eda093c"
+    },
+    {
+      "version": "1.2.2",
+      "baseRelease": "1.2.1",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Consistent Fabric toolbars, component rows, shared checkboxes, Loom hierarchy and stable progress feedback.",
+      "tag": "v1.2.2",
+      "archive": "knott-1.2.2-authoring-consistency-update.tar",
+      "manifest": "knott-1.2.2-authoring-consistency-manifest.json",
+      "browserSha256": "673b27e5884a1640097b2515470421afb8089b7b97b59acef890a240287cf2c9"
     }
   ]
 }
