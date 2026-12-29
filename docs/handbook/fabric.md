@@ -74,4 +74,46 @@ A saved Chain can be embedded as a Standard component or executed headlessly by 
 
 Fabric now has a dedicated authoring workspace. Collection Pages use a String as their source; Content Pages use one Knot. They have stable IDs and explicit URL paths, independently of generated String and Knot routes. Saving a Page stages the project manifest; publishing builds its route. Source Strings do not need their own publishing routes enabled. Removing a Page does not remove its source.
 
-The first checkpoint uses a neutral page layout. It does not yet change the navigation of an existing theme or provide composed layouts, saved Threads or page-specific Regions. For local testing, build after applying or publishing the saved manifest, then serve `dist`. See `knott/updates/1.1.0-alpha.1.md` for the configuration example and limitations.
+### Compose a Page
+
+In Fabric, choose New Page and enter a title and unique path. Collection and Content Pages can include named saved Weaves or Chains before and after their source. A Composed Page has no implicit source: place one or more components in Main content, with optional Before and After groups. An Interaction Page contains exactly one main Weave or Chain. Use the arrows to arrange components within each group. Remove a placement without deleting its saved definition. Save Page stages `knott.yaml`; publishing produces the URL. Page references protect saved components from removal until disconnected.
+
+The Edit / Preview selector shows a read-only content and placement sketch using actual records (up to 20 collection rows). It does not execute a Weave or Chain or apply theme HTML. To test the final site, publish a disposable manifest and serve the built output. Published components use their saved configurations and existing embed runtime. In a Content Page, a contextual Weave can use the original Knot ID. Preview never stages records.
+
+### Declare Page layouts
+
+Theme developers can add an optional `page` list to the existing `layouts` mapping in `theme.yaml`. Do not replace existing collection or Knot layout definitions:
+
+```yaml
+layouts:
+  page:
+    - id: dashboard
+      label: Dashboard
+      template: layouts/dashboard.html
+      types: [composed, interaction]
+```
+
+Add `layouts/dashboard.html` to that theme. A complete minimal template is:
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-knott-title>Page</title>
+  <!--knott:head--><!--/knott:head-->
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main class="dashboard">
+    <h1>{{title}}</h1>
+    <!--knott:content--><!--/knott:content-->
+  </main>
+</body>
+</html>
+```
+
+The publisher fills exactly one complete content slot (or `{{content}}`) with the ordered composition, resolves asset paths and adds the component stylesheet and loader if needed. Do not add a second loader or a specialised catalogue bootstrap to these templates. Existing partials and theme chrome markers can be used. Choose a compatible layout in Fabric; a layout belongs to the declaring theme, and switching to a different theme uses the neutral shell. Missing or malformed selected layouts prevent publication before replacing existing output.
+
+This checkpoint uses three standard placement regions, not arbitrary theme-defined named slots. Global site navigation, reusable Thread definitions, and connected Page-specific collection context follow in later checkpoints. Existing theme files, generated routes and homepage are unchanged. See `knott/updates/1.1.0-alpha.2.md` for the manifest example.

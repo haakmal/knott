@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {stringify} from '../core/yaml.js';
+import {stringify,parse} from '../core/yaml.js';
 import {spawnSync} from 'node:child_process';
 import {issueUrl} from '../project.js';
 import {recordView, fieldsTable, observeTableValues} from '../workbench/records.js';
@@ -1922,4 +1922,41 @@ await test('Fabric is the third workspace and stages independent Pages without l
     await assert.rejects(knott.remove('games',(await knott.get('games'))[0].id),/missing Knot|referenced/);
     await assert.rejects(knott.removeString('games'),/used by Page/);
   }finally{confirmAnswer=true;await $('workbench-view').fire('click');await knott.resetDrafts();await settleUI();}
+});
+
+await test('Fabric composes saved components, previews without writes, and protects referenced Weaves',async()=>{
+  await knott.resetDrafts();await settleUI();
+  try{
+    await $('fabric-view').fire('click');const host=$('fabric-workspace');
+    const field=name=>host.querySelectorAll('input,select').find(n=>n.name===name);
+    const set=async(name,value,event='input')=>{const el=field(name);assert.ok(el,name);el.value=value;await el.fire(event);};
+    await click(host,'New Page');await set('page-title','Game dashboard');await set('page-path','dashboard');await set('page-page-type','composed','change');
+    const add=async id=>{const picker=field('page-add-main');const option=picker.children.find(o=>o.textContent.startsWith(id));assert.ok(option,id);picker.value=option.value;await picker.fire('change');const row=picker.parent;await click(row,'Add');};
+    await add('Game picker');await add('Available games');
+    const up=host.querySelectorAll('button').filter(b=>b.getAttribute('aria-label')==='Move component up').at(-1);await up.fire('click');
+    await click(host,'Preview');assert.ok(host.textContent.includes('Game dashboard'));assert.ok(host.textContent.indexOf('Available games')<host.textContent.indexOf('Game picker'));assert.equal(knott.changes().length,0);
+    await click(host,'Edit');await click(host,'Save Page');
+    const page=(await knott.config()).fabric.pages[0];assert.deepEqual(page.components.map(c=>c.id),['available-games-count','available-game-picker']);
+    const weaves=parse(await knott.readFile('fabric/weaves/saved.yaml'));
+    await assert.rejects(knott.stageFile('fabric/weaves/saved.yaml',stringify(weaves.filter(w=>w.id!=='available-games-count'))),/missing weave/);
+    await click(host,'Remove Page');assert.deepEqual((await knott.config()).fabric.pages,[]);
+  }finally{confirmAnswer=true;await $('workbench-view').fire('click');await knott.resetDrafts();await settleUI();}
+});
+
+await test('Fabric chooses declared theme layouts and protects a saved Chain used by an Interaction Page',async()=>{
+  const contractPath='fabric/themes/index/theme.yaml',templatePath='fabric/themes/index/layouts/interaction.html',chainsPath='fabric/weaves/chains.yaml';
+  const chain={id:'choose',name:'Choose players',stages:[{id:'players',name:'Players',kind:'input',outputs:{value:{type:'number'}},connections:{}}]};
+  fixtureOverrides.set(contractPath,stringify({format:1,name:'Index',layouts:{page:[{id:'interaction',label:'Interaction shell',template:'layouts/interaction.html',types:['interaction']}]}}));
+  fixtureOverrides.set(templatePath,'<!doctype html><html><head><title>Page</title></head><body>{{content}}</body></html>');fixtureOverrides.set(chainsPath,stringify([chain]));
+  await knott.resetDrafts();await settleUI();
+  try{
+    await $('fabric-view').fire('click');const host=$('fabric-workspace');
+    const field=name=>host.querySelectorAll('input,select').find(n=>n.name===name);
+    const set=async(name,value,event='input')=>{const el=field(name);assert.ok(el,name);el.value=value;await el.fire(event);};
+    await click(host,'New Page');await set('page-title','Choose');await set('page-path','choose');await set('page-page-type','interaction','change');
+    assert.ok(field('page-theme-layout').children.some(o=>o.value==='interaction'));await set('page-theme-layout','interaction','change');
+    const picker=field('page-add-main'),option=picker.children.find(o=>o.textContent.startsWith('Choose players'));assert.ok(option);picker.value=option.value;await picker.fire('change');await click(picker.parent,'Add');
+    await click(host,'Save Page');const page=(await knott.config()).fabric.pages[0];assert.deepEqual(page.themeLayout,{theme:'index',id:'interaction'});assert.deepEqual(page.components,[{kind:'chain',id:'choose',region:'main'}]);
+    await assert.rejects(knott.stageFile(chainsPath,'[]'),/missing chain choose/);await click(host,'Remove Page');assert.deepEqual((await knott.config()).fabric.pages,[]);
+  }finally{confirmAnswer=true;await $('workbench-view').fire('click');fixtureOverrides.delete(contractPath);fixtureOverrides.delete(templatePath);fixtureOverrides.delete(chainsPath);await knott.resetDrafts();await settleUI();}
 });

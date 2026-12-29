@@ -567,3 +567,19 @@ test('authored Page path collisions and missing source fail before replacing pre
   page.path='feature';page.source.knot='missing';await write(root,'knott.yaml',config);await assert.rejects(publish({root}),/missing Knot/);
   assert.equal(await read(root,'dist/index.html'),old);
 });
+
+test('Fabric composition publishes scoped theme layouts and ordered Weave/Chain embeds under a project prefix',async t=>{
+  const {root,config}=await fixture(t);
+  const comp=(kind,id,region='main')=>({kind,id,region});
+  await write(root,'fabric/themes/index/theme.yaml',{format:1,name:'Index',layouts:{page:[{id:'dashboard',label:'Dashboard',template:'layouts/dashboard.html',types:['composed']}]}});
+  await write(root,'fabric/themes/index/layouts/dashboard.html','<!doctype html><html><head><title data-knott-title>Page</title></head><body><main class="dashboard"><h1>{{title}}</h1><!--knott:content--><!--/knott:content--></main></body></html>');
+  await write(root,'fabric/weaves/chains.yaml',[{id:'choose',name:'Choose',stages:[{id:'players',name:'Players',kind:'input',outputs:{value:{type:'number'}},connections:{}}]}]);
+  config.fabric.pages=[{id:'dashboard',title:'Dashboard',path:'dashboard',type:'composed',source:{},themeLayout:{theme:'index',id:'dashboard'},components:[comp('weave','available-games-count'),comp('chain','choose')]},{id:'pick',title:'Pick',path:'pick',type:'interaction',source:{},components:[comp('chain','choose')]},{id:'feature',title:'Feature',path:'feature',type:'content',source:{string:'games',knot:'azul'},components:[comp('weave','available-games-count','before'),comp('weave','available-game-picker','after')]}];
+  await write(root,'knott.yaml',config);const result=await publish({root,baseURL:'https://example.test/fork/'});assert.equal(result.pages,6);
+  const dashboard=await read(root,'dist/dashboard/index.html'),pick=await read(root,'dist/pick/index.html'),feature=await read(root,'dist/feature/index.html');
+  assert.match(dashboard,/class="dashboard"/);assert.match(dashboard,/<h1>Dashboard<\/h1>/);assert.match(dashboard,/data-knott-weave="available-games-count"[\s\S]*data-knott-chain="choose"/);assert.match(dashboard,/src="\/fork\/fabric\/weaves\/embed\.js\?v=1\.1\.0-alpha\.2"/);assert.match(dashboard,/href="\/fork\/fabric\/weaves\/style\.css"/);assert.match(pick,/data-knott-chain="choose"/);assert.match(feature,/data-knott-weave="available-games-count"[\s\S]*Read before playing[\s\S]*data-knott-weave="available-game-picker"/);
+  assert.equal(await read(root,'dist/fabric/weaves/chains.yaml'),await read(root,'fabric/weaves/chains.yaml'));
+  // A missing component or malformed theme slot cannot destroy an existing output.
+  config.fabric.pages[0].components[0].id='missing';await write(root,'knott.yaml',config);await assert.rejects(publish({root}),/missing weave/);assert.equal(await read(root,'dist/dashboard/index.html'),dashboard);
+  config.fabric.pages[0].components[0].id='available-games-count';await write(root,'knott.yaml',config);await write(root,'fabric/themes/index/layouts/dashboard.html','<html><head></head><body><!--knott:content--></body></html>');await assert.rejects(publish({root}),/exactly one content slot/);assert.equal(await read(root,'dist/dashboard/index.html'),dashboard);
+});

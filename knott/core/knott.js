@@ -1,4 +1,4 @@
-import {assertAuthoredPages, authoredPages} from './pages.js';
+import {assertAuthoredPages, authoredPages, assertPageAssets} from './pages.js?v=1.1.0-alpha.2';
 // Ordinary arrays, readable YAML, explicit drafts and commits.
 import {chainPath,chainPathAvailable,assertSavedChains} from './chains.js?v=04.20.2';
 import { parse, stringify, validateData } from './yaml.js';
@@ -9,7 +9,7 @@ import { assertRelationSchemas, resolveRelations } from './relations.js';
 import { referenceSpecs } from './structured-list.js';
 import { fieldDefaults } from './field-values.js?v=04.14.1';
 import { isThemeSettings, themeSettingsPath, parseManagedSource, assertConfigurationLayout } from './configuration.js';
-import {assertThemeSettingsShape, mergeThemeSettings, validateThemeOverrides, loadThemeContract} from './theme-contract.js?v=04.20.5';
+import {assertThemeSettingsShape, mergeThemeSettings, validateThemeOverrides, loadThemeContract} from './theme-contract.js?v=1.1.0-alpha.2';
 import { assertThemeList, checkTheme } from './themes.js?v=0.6.0-rc.5';
 import {pageCompiledIndex, compiledDigest, readCompiled} from './compiled.js?v=04.11';
 
@@ -292,7 +292,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (found) throw new Error(`This knot is referenced by ${other} (${found.id}). Remove or change that reference first.`);
     }
   }
-  async function validateConfiguration(previous, next, getRecords = get, getSchema = schema) {
+  async function validateConfiguration(previous, next, getRecords = get, getSchema = schema, pageReader = readFile) {
     assertConfigurationLayout(previous, next);
     if (next.project !== undefined && (!isObject(next.project) || (next.project.name !== undefined && typeof next.project.name !== 'string'))) throw new Error('Project settings must be a mapping with a text name.');
     if (next.publishing !== undefined) assertPublishing(next.publishing);
@@ -316,6 +316,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       safePath(def.data); safePath(def.schema);
     }
     await assertPageRoutes(next, null, null, getRecords);
+    await assertPageAssets(next,pageReader);
   }
   async function configurationFiles() {
     const manifest = await config(), path = themeSettingsPath(manifest);
@@ -347,6 +348,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       }
       if ((path === 'fabric/weaves/saved.yaml' || path === manifest.weaves) && !Array.isArray(value)) throw new Error('Saved weaves must be a list.');
       if(path===chainPath&&chainPathAvailable(manifest))assertSavedChains(value);
+      if(path===(manifest.weaves||'fabric/weaves/saved.yaml')||path===chainPath)await assertPageAssets(manifest,(file,options)=>file===path?source:readFile(file,options));
       await stageMany([{ path, source }], topic); return copy(value);
     });
   }
@@ -500,6 +502,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (next.theme!==manifest.fabric?.theme && next.themeSettings?.[next.theme] && !Object.hasOwn(patch.themeSettings||{},next.theme)) await validateThemeOverrides({readFile,schema},{...manifest,fabric:next},next.theme,{fresh:true});
       manifest.fabric = next;
       if(Object.hasOwn(patch,'pages'))await assertPageRoutes(manifest);
+      if(Object.hasOwn(patch,'pages')||Object.hasOwn(patch,'theme'))await assertPageAssets(manifest,readFile);
       await stageMany([{ path: 'knott.yaml', source: stringify(manifest) }], '*'); return copy(next);
     });
   }
@@ -590,7 +593,9 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       await assertRelationSchemas([...schemas.keys()],name=>schemas.get(name));
       await Promise.all([...records].map(([name, data]) => assertRecords(data, schemas.get(name), other => records.get(other))));
       await assertPageRoutes(manifest, null, null, name => records.get(name));
-      if (resolved.has('knott.yaml')) await validateConfiguration(await config(), manifest, name => records.get(name), name => schemas.get(name));
+      const pageReader=(file,options)=>resolved.has(file)?resolved.get(file):readFile(file,options);
+      if (resolved.has('knott.yaml')) await validateConfiguration(await config(), manifest, name => records.get(name), name => schemas.get(name),pageReader);
+      else await assertPageAssets(manifest,pageReader);
       if (manifest.weaves !== undefined && typeof manifest.weaves !== 'string') throw new Error('The weaves setting must be a repository path.');
       const weavePath = manifest.weaves || 'fabric/weaves/saved.yaml', weaves = await candidate(weavePath, true);
       if (weaves !== null && !Array.isArray(weaves)) throw new Error('Saved weaves must be a list.');

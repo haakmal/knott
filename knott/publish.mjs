@@ -14,11 +14,11 @@ import {renderReferenceSettings} from './core/reference-themes.js';
 import {renderThemeChromeSettings} from './core/theme-chrome.js';
 import { assertRelationSchemas } from './core/relations.js';
 import {validateProgressive, modulePreloads, startupDataPaths} from './core/progressive-publish.js';
-import {assertAuthoredPages} from './core/pages.js';
+import {assertAuthoredPages,assertPageAssets,pageThemeLayout,hasPageSource} from './core/pages.js';
 import { normalizeBasePath, knotSlug, stringPath, isEntryOnly } from './core/routes.js';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
-const VERSION = '1.1.0-alpha.1';
+const VERSION = '1.1.0-alpha.2';
 const OUTPUT_MARKER = '.knott-output.json';
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
@@ -246,6 +246,11 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
     const themeReader={readFile:async file=>await exists(path.join(root,file))?readSource(root,file):null,schema:async name=>schemas[name]};
     assertThemeSettingsShape(config.fabric?.themeSettings);
     const contract=await loadThemeContract(themeReader,theme);
+    await assertPageAssets(config,async file=>{
+      if(sources.has(file))return sources.get(file);
+      if(!await exists(path.join(root,file)))return null;
+      const raw=await readSource(root,file);sources.set(file,raw);files.add(file);return raw;
+    },{contract});
     await validateThemeOverrides(themeReader,config,theme);
     const mediaCSS=await readSource(root,'knott/core/media-state.css');
     if(/<\/style/i.test(mediaCSS))throw new Error('Invalid media-state stylesheet.');
@@ -349,18 +354,24 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
         knotCount += 1;
       }
     }
-    // First-class Pages are opt-in. Do not use a specialised collection template
-    // (which may bind to a different String or replace the supplied content).
+    // Authored Pages are independent of specialised collection bootstraps.
     for (const page of authored) {
-      const name=page.source.string, model=await loadString(store,name,{basePath});
+      const name=page.source.string, model=hasPageSource(page)?await loadString(store,name,{basePath}):null;
       const record=page.type==='content'?records[name].find(r=>r.id===page.source.knot):null;
-      const content=record?renderKnotDetails(schemas[name],record,{basePath,references:model.references,referenceFields:model.referenceFields,relations:model.relations}):renderCollectionHTML(model,page.layout||'list');
+      const sourceContent=record?renderKnotDetails(schemas[name],record,{basePath,references:model.references,referenceFields:model.referenceFields,relations:model.relations}):model?renderCollectionHTML(model,page.layout||'list'):'';
+      const placements=page.components||[];
+      const region=id=>placements.filter(c=>c.region===id).map(c=>`<section class="knott-${c.kind}" data-knott-${c.kind}="${escapeHTML(c.id)}"></section>`).join('');
+      const content=region('before')+(model?sourceContent:region('main'))+region('after');
       const relative=`${page.path}/`;
-      const pageValues=values(page.title,content,relative,model.title,basePath,record,name);
-      // Authored pages have their own neutral shell; no progressive theme bootstrap.
+      const pageValues=values(page.title,content,relative,model?.title||'',basePath,record,name);
       pageValues.head=pageHead({title:page.title,description:description(record),canonical:canonical(relative),image:imageURL(record),compiled,basePath,mediaCSS});
-      const template=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title data-knott-title>Page</title><!--knott:head--><!--/knott:head--><link rel="stylesheet" href="/fabric/style.css"></head><body><header><nav aria-label="Site"><a href="/">Home</a></nav></header><main><h1><!--knott:title-->Page<!--/knott:title--></h1><!--knott:content--><!--/knott:content--></main></body></html>`;
-      addPage(`${relative}index.html`,renderTemplate(template,pageValues,{basePath,requireContent:true}));
+      if(placements.length)pageValues.head+=`\n<link rel="stylesheet" href="${escapeHTML(basePath)}fabric/weaves/style.css"><script type="module" src="${escapeHTML(basePath)}fabric/weaves/embed.js?v=1.1.0-alpha.2"></script>`;
+      const layout=pageThemeLayout(page,theme,contract),templatePath=layout?`${themePath}/${layout.template}`:'index.html';
+      const template=layout?await loadTemplate(templatePath):`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title data-knott-title>Page</title><!--knott:head--><!--/knott:head--><link rel="stylesheet" href="/fabric/style.css"></head><body><header><nav aria-label="Site"><a href="/">Home</a></nav></header><main><h1><!--knott:title-->Page<!--/knott:title--></h1><!--knott:content--><!--/knott:content--></main></body></html>`;
+      if(layout && ((template.match(/<!--\s*knott:content\s*-->|\{\{content\}\}/g)||[]).length!==1 || !/<!--\s*knott:content\s*-->[\s\S]*?<!--\s*\/knott:content\s*-->|\{\{content\}\}/.test(template)))throw new Error(`${templatePath}: a Page layout needs exactly one content slot.`);
+      let html=renderTemplate(template,pageValues,{templatePath,basePath,requireContent:true});
+      if(layout)html=renderThemeChromeSettings(renderReferenceSettings(html,config,theme),config,theme);
+      addPage(`${relative}index.html`,html);
     }
     if (location.canonicalBase) {
       reserve(outputs, 'sitemap.xml', 'generated sitemap');
