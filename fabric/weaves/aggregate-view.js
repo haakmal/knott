@@ -1,5 +1,5 @@
 /** Aggregate presentation, independent of storage and calculation. */
-import { aggregateOperations, validateAggregate } from '../../knott/core/aggregate.js?v=1.2.0-alpha.2';
+import { aggregateOperations, aggregateIntervals, validateAggregate } from '../../knott/core/aggregate.js?v=1.2.0-alpha.3';
 export const aggregateCharts = Object.freeze(['value','table','bar','line','donut']);
 export const operationLabels = Object.freeze({count:'Count records',distinct:'Distinct count',sum:'Sum',mean:'Mean',median:'Median',min:'Minimum',max:'Maximum'});
 export const chartLabels = Object.freeze({value:'Value',table:'Table',bar:'Bar chart',line:'Line chart',donut:'Donut chart'});
@@ -18,7 +18,7 @@ export function validateAggregateWeave(config,schema) {
   if(!['value','table'].includes(chart)&&!a.groupBy) throw Error('Charts require a grouping Field.');
   if(chart==='donut'&&!['count','sum'].includes(a.operation)) throw Error('Donut requires an additive count or sum.');
   if(chart==='line'&&(a.order??'group-asc')!=='group-asc') throw Error('Line charts require ascending group order.');
-  if(config.fromThread!==undefined) throw Error('Aggregate Thread connections are not available in this checkpoint.');
+  if(a.interval!==undefined&&(!a.groupBy||!aggregateIntervals.includes(a.interval)))throw Error('Choose a valid calendar interval.');
   if(schema){
     const {group}=validateAggregate(aggregateConfig(config),schema);
     if(chart==='line'&&!['date','number'].includes(group?.type)) throw Error('Line charts require a Number or Date grouping Field.');
@@ -66,5 +66,5 @@ export function renderAggregate(root,result,chart){const doc=root.ownerDocument|
   else if(kind==='table'){if(note)root.append(html(doc,'p',note,'knott-weave-note'));root.append(table(doc,result,names));}
   else{root.append(({bar:bars,line,donut})[kind](doc,result,names));}
   if(kind!=='table'&&kind!=='empty'){const details=html(doc,'details',undefined,'knott-aggregate-data');details.append(html(doc,'summary','Data table'),table(doc,result,names));root.append(details);}
-  const notes=[];if(result.excludedGroupCount)notes.push(`${result.excludedGroupCount} without a group`);if(result.missingMeasureCount)notes.push(`${result.missingMeasureCount} missing measure`);if(result.overlappingGroups)notes.push('List groups may overlap');if(notes.length)root.append(html(doc,'p',notes.join(' · '),'knott-weave-note'));
+  const notes=[];if(result.excludedGroupCount)notes.push(`${result.excludedGroupCount} without a group`);if(result.missingMeasureCount)notes.push(`${result.missingMeasureCount} missing measure`);if(result.overlappingGroups)notes.push('List groups may overlap');if(result.groupType==='date'&&kind==='line')notes.push('Periods without records are not zero-filled');if(notes.length)root.append(html(doc,'p',notes.join(' · '),'knott-weave-note'));
 }

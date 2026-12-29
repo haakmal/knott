@@ -4,6 +4,7 @@ import { assertField } from './validation.js?v=04.14.1';
 import { fieldLabel } from './field-values.js?v=04.14.1';
 
 export const aggregateOperations = Object.freeze(['count','distinct','sum','mean','median','min','max']);
+export const aggregateIntervals = Object.freeze(['day','week','month','quarter','year']);
 const numeric = new Set(['sum','mean','median','min','max']);
 const scalar = new Set(['text','select','number','boolean','date','reference']);
 const own = (record, key) => Object.hasOwn(record,key) ? record[key] : undefined;
@@ -26,6 +27,7 @@ export function validateAggregate(config,schema) {
   const fields = fieldsFor(schema);
   const group = config.groupBy === undefined ? null : fields.get(config.groupBy);
   if (config.groupBy !== undefined && (!group || (!scalar.has(group.type) && group.type !== 'list'))) throw new Error('Choose a groupable Field.');
+  if (config.interval !== undefined && (!aggregateIntervals.includes(config.interval) || group?.type !== 'date')) throw new Error('Choose a calendar interval for a Date grouping Field.');
   const measure = config.field === undefined ? null : fields.get(config.field);
   if (config.operation === 'count' && config.field !== undefined) throw new Error('Count records does not use a measure Field.');
   if (numeric.has(config.operation) && measure?.type !== 'number') throw new Error('Choose a Number Field for this operation.');
@@ -44,11 +46,31 @@ function readValue(record,field) {
   return value;
 }
 
-function groupsFor(record,field) {
+// Calendar dates are UTC date-only values, not local timestamps. Weeks begin Monday.
+function calendarKey(value,interval) {
+  if (!interval || interval==='day') return value;
+  const year=value.slice(0,4), month=Number(value.slice(5,7));
+  if(interval==='year')return `${year}-01-01`;
+  if(interval==='quarter')return `${year}-${String(Math.floor((month-1)/3)*3+1).padStart(2,'0')}-01`;
+  if(interval==='month')return `${value.slice(0,7)}-01`;
+  const date=new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate()-((date.getUTCDay()+6)%7));
+  if(date.getUTCFullYear()<0)throw Error('Week begins outside the supported calendar range.');
+  return date.toISOString().slice(0,10);
+}
+function calendarLabel(key,interval) {
+  if(interval==='year')return key.slice(0,4);
+  if(interval==='quarter')return `${key.slice(0,4)} Q${Math.ceil(Number(key.slice(5,7))/3)}`;
+  if(interval==='month')return key.slice(0,7);
+  if(interval==='week')return `Week of ${key}`;
+  return key;
+}
+function groupsFor(record,field,interval) {
   if (!field) return [null];
   const value = readValue(record,field);
   if (value === null) return [];
   // A list group counts a record once in each distinct nonempty category.
+  if(field.type==='date')return [calendarKey(value,interval)];
   return field.type === 'list' ? [...new Set(value.filter(v=>!missing(v)))] : [value];
 }
 
@@ -105,7 +127,7 @@ export function aggregateKnots(config,knots,{schema,context={},referenceLabels=n
   if (!group) bucket(null);
   let excludedGroupCount=0, missingMeasureCount=0, membershipCount=0;
   for (const record of matches) {
-    const keys = groupsFor(record,group);
+    const keys = groupsFor(record,group,config.interval);
     const value = measure ? readValue(record,measure) : null;
     if (measure && value===null) missingMeasureCount++;
     if (!keys.length) excludedGroupCount++;
@@ -121,7 +143,7 @@ export function aggregateKnots(config,knots,{schema,context={},referenceLabels=n
   }
   const rows = [...buckets].map(([key,b])=>({
     key,
-    label: !group ? 'Total' : group.type==='reference' ? referenceLabels.get(key) ?? String(key) : group.type==='boolean' ? (key?'Yes':'No') : String(key),
+    label: !group ? 'Total' : group.type==='reference' ? referenceLabels.get(key) ?? String(key) : group.type==='boolean' ? (key?'Yes':'No') : group.type==='date' ? calendarLabel(key,config.interval) : String(key),
     value: calculate(config.operation,b), recordCount:b.recordCount,
     validCount:measure?b.values.length:b.recordCount, missingCount:b.missingCount
   }));
@@ -135,6 +157,7 @@ export function aggregateKnots(config,knots,{schema,context={},referenceLabels=n
     return cmp(a.key,b.key)*(ordering==='group-desc'?-1:1);
   });
   return {operation:config.operation,groupBy:group?.name??null,groupType:group?.type??null,field:measure?.name??null,
+    ...(group?.type==='date'?{interval:config.interval??'day'}:{}),
     inputCount:knots.length,matchingCount:matches.length,excludedGroupCount,missingMeasureCount,membershipCount,
     overlappingGroups:group?.type==='list',rows};
 }

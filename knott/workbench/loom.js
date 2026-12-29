@@ -1,11 +1,11 @@
-import {renderAggregateEditor} from './loom-aggregate.js?v=1.2.0-alpha.2';
+import {renderAggregateEditor} from './loom-aggregate.js?v=1.2.0-alpha.3';
 import {createThreadRegistry} from '../core/threads.js?v=1.1.0';
-import {savedThreads} from '../core/saved-threads.js?v=1.1.0';
+import {savedThreads} from '../core/saved-threads.js?v=1.2.0-alpha.3';
 import {mountLoomLayout} from './loom-layout.js?v=04.20.11';
-import {mountChainPanel,stageKind} from './loom-chains.js?v=1.2.0-alpha.2';
-import {mountChainPreview} from './loom-chain-preview.js?v=1.2.0-alpha.2';
+import {mountChainPanel,stageKind} from './loom-chains.js?v=1.2.0-alpha.3';
+import {mountChainPreview} from './loom-chain-preview.js?v=1.2.0-alpha.3';
 import { MATCHER_WEAVE, matcherFields } from '../core/reference-matcher.js?v=04.15';
-import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=1.1.0';
+import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=1.2.0-alpha.3';
 import {threadChoice} from './thread-choice.js?v=1.1.0';
 import { FILTER_WEAVE } from '../core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 import { renderFilterEditor } from './loom-filter.js?v=0.6.0-rc.5&patch=04.13';
@@ -17,7 +17,7 @@ import { assertField } from '../core/validation.js?v=04.14.1';
 import { fieldInputValue, fieldInputText } from '../core/field-values.js?v=04.14.1';
 import { el, button, icon, helpHint } from './dom.js';
 import { labelledField } from './forms.js';
-import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed, weavePresentations } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.2.0-alpha.2';
+import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed, weavePresentations } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.2.0-alpha.3';
 import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=04.14.1';
 
 const copy = value => structuredClone(value);
@@ -723,7 +723,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       if (next === current.type) return;
       const wasFilter = current.type === FILTER_WEAVE || current.type === MATCHER_WEAVE || current.type === 'aggregate';
       current.type = next;
-      if(next==='aggregate'){current.aggregate??={operation:'count'};delete current.fromThread;delete current.display;}
+      if(next==='aggregate'){current.aggregate??={operation:'count'};delete current.display;}
       if (next === FILTER_WEAVE) { current.thread ||= `${current.source || 'collection'}-view`; current.controls ??= []; }
       if (next === 'form') { current.mode ||= inputMode(current); includeRequiredInputs(); }
       if (wasFilter || next === FILTER_WEAVE || next === MATCHER_WEAVE || next === 'aggregate') { renderConfig(); await changed(); await readRecords(); await changed(); configPane.querySelector('select')?.focus(); return; }
@@ -865,7 +865,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     renderInputControls(inputSection, updateType);
     function updateType() {
       conditions.hidden = createsKnots();hideEmpty.hidden=current.type!=='filter';
-      threadSlot.hidden=!['filter','counter','randomiser',MATCHER_WEAVE].includes(current.type);countSlot.hidden=current.type!=='randomiser';
+      threadSlot.hidden=!['filter','counter','randomiser','aggregate',MATCHER_WEAVE].includes(current.type);countSlot.hidden=current.type!=='randomiser';
       selectionUI?.update(); inputUI?.update();
     }
     updateType();

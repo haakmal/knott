@@ -1,2 +1,2 @@
-import {mountChainView} from '../../fabric/weaves/chain-view.js?v=1.2.0-alpha.2';
+import {mountChainView} from '../../fabric/weaves/chain-view.js?v=1.2.0-alpha.3';
 export function mountChainPreview(options){return mountChainView({...options,writer:options.knott,presentation:'preview',showBack:false});}

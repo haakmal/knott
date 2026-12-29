@@ -1171,3 +1171,12 @@ await test('Aggregate editor saves a typed calculation separately from chart pre
   const item=(await view.saved()).find(w=>w.name==='Play statistics');assert.deepEqual(item.aggregate,{operation:'mean',field:'players',groupBy:'game_id'});assert.equal(item.chart,'table');
   await view.edit('aggregateGroup','date','change');await view.edit('aggregateChart','line','change');assert.equal(view.input('aggregateOrder').value,'group-asc');assert.ok(view.host.querySelector('.knott-aggregate-line'));view.controller.destroy();
 });
+
+await test('Loom saves an Aggregate Thread and calendar interval, then clears the interval on changing grouping Field',async()=>{
+ const view=await setup({items:[{id:'history-count',name:'History counter',type:'counter',source:'plays',fromThread:'history'},{id:'monthly',name:'Monthly plays',type:'aggregate',source:'plays',aggregate:{operation:'count',groupBy:'date'},chart:'bar'}]});
+ await view.edit('weave','monthly','change');
+ await view.edit('aggregateInterval','month','change');await view.edit('fromThread-choice','history','change');
+ assert.equal(view.input('fromThread').value,'history');assert.match(view.host.querySelector('.knott-aggregate-bars').textContent,/2026-09/);assert.deepEqual(view.knott.changes(),[]);
+ await view.click('Save');const item=(await view.saved()).find(w=>w.id==='monthly');assert.equal(item.aggregate.interval,'month');assert.equal(item.fromThread,'history');
+ await view.edit('aggregateGroup','players','change');assert.equal(view.input('aggregateInterval'),undefined);await view.click('Save');assert.equal((await view.saved()).find(w=>w.id==='monthly').aggregate.interval,undefined);view.controller.destroy();
+});

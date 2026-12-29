@@ -1,5 +1,5 @@
-import {aggregateKnots,aggregateReferenceLabels} from '../../knott/core/aggregate.js?v=1.2.0-alpha.2';
-import {aggregateConfig,validateAggregateWeave,renderAggregate} from './aggregate-view.js?v=1.2.0-alpha.2';
+import {aggregateKnots,aggregateReferenceLabels} from '../../knott/core/aggregate.js?v=1.2.0-alpha.3';
+import {aggregateConfig,validateAggregateWeave,renderAggregate} from './aggregate-view.js?v=1.2.0-alpha.3';
 /** Small data operations shared by the Loom and ordinary HTML pages. */
 import { FILTER_WEAVE, validateFilterControls } from '../../knott/core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 import { createThreadRegistry } from '../../knott/core/threads.js?v=1.1.0';
@@ -24,7 +24,7 @@ function applyPresentation(root, mode) {
   if (mode === 'block') delete root.dataset.knottPresentationResolved;
   else root.dataset.knottPresentationResolved = mode;
 }
-const readTypes = new Set(['randomiser', 'filter', 'counter', MATCHER_WEAVE]);
+const readTypes = new Set(['randomiser', 'filter', 'counter', 'aggregate', MATCHER_WEAVE]);
 const validThread = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value) && !['constructor','prototype','__proto__'].includes(value);
 const connected = config => readTypes.has(config?.type) && config.fromThread !== undefined;
 const weaveTypes = new Set(['randomiser', 'filter', 'counter', 'aggregate', 'form', FILTER_WEAVE, MATCHER_WEAVE]);
@@ -158,7 +158,7 @@ export async function mountWeave(root, options) {
 
 /** Headless read-only mount: no DOM, explicit status and result callbacks, same selection lifecycle. */
 export async function mountHeadlessWeave(options) {
-  if (!readTypes.has(options?.config?.type) && options?.config?.type!=='aggregate') throw new Error('Headless presentation supports Randomiser, Counter, Filtered list, Reference matcher and Aggregate.');
+  if (!readTypes.has(options?.config?.type)) throw new Error('Headless presentation supports Randomiser, Counter, Filtered list, Reference matcher and Aggregate.');
   if (typeof options.onResult !== 'function' || typeof options.onStatus !== 'function') throw new Error('Headless Weaves require onResult and onStatus callbacks.');
   validateWeave(options.config);
   return mount({}, options, true);
@@ -193,7 +193,7 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
   }
   let output, status, action, matcherControls, matcherSelect, matcherSelected, matcherMode, matcherLabels = new Map();
   let selectedRefs = config?.type === MATCHER_WEAVE ? referenceSelection(referenceIds) : [];
-  let selectedMode = config?.matchMode ?? 'closest', matcherSnapshot, matcherReferenceString;
+  let selectedMode = config?.matchMode ?? 'closest', matcherSnapshot, matcherReferenceString, aggregateReferenceString;
   const matchConfig = () => ({...config, matchMode:selectedMode});
   function updateMatcherControls(choices) {
     if (!matcherControls) return;
@@ -322,7 +322,7 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
         updateMatcherControls(matcherSnapshot.choices);
       }
       let aggregateLabels;
-      if(config.type==='aggregate'){aggregateLabels=await aggregateReferenceLabels(knott,aggregateConfig(config),schema,knots);if(!alive||current!==ticket||renderOwners.get(root)!==owner)return;}
+      if(config.type==='aggregate'){const group=schema.fields.find(f=>f.name===config.aggregate?.groupBy);aggregateReferenceString=group?.type==='reference'?group.string:undefined;aggregateLabels=await aggregateReferenceLabels(knott,aggregateConfig(config),schema,thread?thread.sourceSnapshot().records:knots);if(!alive||current!==ticket||renderOwners.get(root)!==owner)return;}
       const display = config.display || schema.presentation?.primary || schema.fields?.find(field=>field.type!=='relation')?.name || 'id';
       if (!headless) output.replaceChildren();
       let result;
@@ -395,7 +395,7 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
   const pick = () => render(true);
   action?.addEventListener('click', pick);
   const unsubscribe = connected(config)
-    ? knott.subscribe?.('*', event => { if (!event?.string || event.string === '*' || (config.type === MATCHER_WEAVE && event.string === matcherReferenceString)) {manifestPromise=undefined;matcherSnapshot=undefined;render(false);} })
+    ? knott.subscribe?.('*', event => { if (!event?.string || event.string === '*' || (config.type === MATCHER_WEAVE && event.string === matcherReferenceString) || (config.type==='aggregate' && aggregateReferenceString!==config.source && event.string===aggregateReferenceString)) {manifestPromise=undefined;matcherSnapshot=undefined;render(false);} })
     : observe ? knott.subscribe?.('*', () => render(false)) : null;
   await render(false);
   if (thread) { await thread.ready().catch(()=>{}); if(pendingRender)await pendingRender; }

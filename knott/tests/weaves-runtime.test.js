@@ -427,3 +427,35 @@ test('Aggregate chart guards reject unsuitable definitions and fall back to data
   const node=root(),dispose=await mountWeave(node,{knott:store,config:{...base,chart:'donut'}});assert.ok(node.querySelector('.knott-aggregate-donut'));assert.ok(node.querySelector('table'));dispose();
   const empty=root(),stop=await mountWeave(empty,{knott:store,config:{...base,chart:'bar',filters:[{field:'players',operator:'gt',value:100}]}});assert.match(empty.textContent,/No matching groups/);stop();
 });
+
+test('saved Aggregate embeds share a Page Thread with Filter and Counter; local conditions and baseline are retained',async()=>{
+ const {store}=await project(),observed=observe(store);let reads=0;
+ const client={...observed.knott,get(name){if(name==='plays')reads++;return store.get(name);}};
+ const definition={id:'history',name:'History',source:'plays',filters:[{field:'players',operator:'gte',value:2}]};
+ // Restrict the baseline to Azul; Root must not reappear when visitor filters clear.
+ definition.filters.push({field:'game_id',operator:'eq',value:'azul'});
+ const threads=createThreadRegistry({knott:client,definitions:[definition]});
+ const configs=[{id:'filter',type:'filter-controls',source:'plays',thread:'history',controls:[{id:'players',kind:'number',label:'Players',field:'players'}]},{id:'count',type:'counter',source:'plays'},{id:'monthly',type:'aggregate',source:'plays',aggregate:{operation:'count',groupBy:'date',interval:'month'},chart:'bar'},
+  {id:'mean',type:'aggregate',source:'plays',fromThread:'history',aggregate:{operation:'mean',field:'players'},chart:'value',filters:[{field:'players',operator:'gte',value:3}]}];
+ await store.stageFile('fabric/weaves/saved.yaml',stringify(configs));
+ const scope=root(),filter=embed('filter'),counter=embed('count'),monthly=embed('monthly'),mean=embed('mean');counter.dataset.knottThread='history';monthly.dataset.knottThread='history';scope.append(filter,counter,monthly,mean);
+ const before=store.changes(),stop=await mountWeaves(scope,{knott:client,threads});
+ await until(()=>counter.querySelector('.knott-weave-count')?.textContent==='2'&&monthly.querySelectorAll('.knott-aggregate-bar-row').length===2&&mean.querySelector('.knott-weave-count')?.textContent==='3');
+ assert.equal(reads,1);assert.match(monthly.textContent,/2026-11/);assert.match(monthly.textContent,/2026-12/);assert.doesNotMatch(monthly.textContent,/2026-09/);
+ const input=filter.querySelector('input');input.value='2';await input.fire('input');await until(()=>counter.querySelector('.knott-weave-count')?.textContent==='1'&&monthly.querySelectorAll('.knott-aggregate-bar-row').length===1&&mean.querySelector('.knott-weave-count')?.textContent==='—');
+ assert.match(monthly.textContent,/2026-12/);assert.doesNotMatch(monthly.textContent,/2026-11/);
+ input.value='99';await input.fire('input');await until(()=>counter.querySelector('.knott-weave-count')?.textContent==='0'&&monthly.textContent.includes('No matching groups.'));
+ await filter.querySelector('button').fire('click');await until(()=>counter.querySelector('.knott-weave-count')?.textContent==='2'&&monthly.querySelectorAll('.knott-aggregate-bar-row').length===2);assert.doesNotMatch(monthly.textContent,/2026-09/);
+ assert.equal(reads,1);assert.deepEqual(store.changes(),before);stop();threads.dispose();assert.equal(observed.count(),0);
+});
+
+test('headless connected Aggregate updates reference labels and stops listening on disposal',async()=>{
+ const {store}=await project(),observed=observe(store),threads=createThreadRegistry({knott:observed.knott});const view=threads.open('plays-view','plays');let result;
+ const config={type:'aggregate',source:'plays',fromThread:'plays-view',aggregate:{operation:'count',groupBy:'game_id'}};
+ const stop=await mountHeadlessWeave({knott:observed.knott,threads,config,onResult:r=>result=r.result,onStatus:()=>{}});
+ assert.deepEqual(result.rows.map(r=>[r.label,r.value]),[['Azul',2],['Root',1]]);
+ view.setFilters('players',[{field:'players',operator:'eq',value:3}]);await until(()=>result.matchingCount===1);assert.deepEqual(result.rows.map(r=>[r.label,r.value]),[['Azul',1]]);
+ await store.update('games','azul',{title:'Azul revised'});await until(()=>result.rows[0].label==='Azul revised');
+ stop();const last=result;view.clearFilters('players');await new Promise(resolve=>setTimeout(resolve,10));assert.equal(result,last);threads.dispose();assert.equal(observed.count(),0);
+ assert.throws(()=>validateWeave({...config,fromThread:'../bad'}),/Thread/);
+});

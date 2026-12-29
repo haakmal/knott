@@ -89,3 +89,25 @@ test('chart presentation guards preserve full result for overlapping, negative a
  const many=run({operation:'count',groupBy:'players'},Array.from({length:201},(_,players)=>({players})));assert.equal(presentationFor(many,'bar').kind,'table');assert.equal(many.rows.length,201);
  const zero=run({operation:'sum',field:'players',groupBy:'game'},[{game:'a',players:0}]);assert.equal(presentationFor(zero,'donut').kind,'table');
 });
+
+test('calendar grouping uses date-only keys, Monday weeks, leap days and chronological periods across years',()=>{
+ const dates=['2023-12-31','2024-01-01','2024-01-07','2024-01-08','2024-02-29','2024-03-01','2024-04-01','2025-01-01'];
+ const rows=dates.map((date,i)=>({id:String(i),date,players:i+1}));rows.push({id:'missing',players:99});
+ const group=interval=>run({operation:'count',groupBy:'date',interval},rows);
+ assert.deepEqual(values(group('day')),dates.map(d=>[d,1]));
+ assert.deepEqual(values(group('week')),[['2023-12-25',1],['2024-01-01',2],['2024-01-08',1],['2024-02-26',2],['2024-04-01',1],['2024-12-30',1]]);
+ assert.deepEqual(values(group('month')),[['2023-12-01',1],['2024-01-01',3],['2024-02-01',1],['2024-03-01',1],['2024-04-01',1],['2025-01-01',1]]);
+ assert.deepEqual(values(group('quarter')),[['2023-10-01',1],['2024-01-01',5],['2024-04-01',1],['2025-01-01',1]]);
+ assert.deepEqual(values(group('year')),[['2023-01-01',1],['2024-01-01',6],['2025-01-01',1]]);
+ assert.deepEqual(group('quarter').rows.map(r=>r.label),['2023 Q4','2024 Q1','2024 Q2','2025 Q1']);
+ assert.equal(group('week').rows[0].label,'Week of 2023-12-25');assert.equal(group('month').excludedGroupCount,1);assert.equal(group('month').interval,'month');
+ assert.equal(run({operation:'sum',field:'players',groupBy:'date',interval:'year'},rows).rows[1].value,27);
+ assert.deepEqual(values(run({operation:'count',groupBy:'date',interval:'month',selectedIds:['1','2']},rows)),[['2024-01-01',2]]);
+ assert.deepEqual(values(run({operation:'count',groupBy:'date',interval:'week'},[{date:'2021-01-01'},{date:'2021-01-03'},{date:'2021-01-04'}])),[['2020-12-28',2],['2021-01-04',1]]);
+});
+test('calendar intervals validate Field types and preserve exact-date definitions',()=>{
+ for(const cfg of [{operation:'count',interval:'month'},{operation:'count',groupBy:'players',interval:'month'},{operation:'count',groupBy:'date',interval:'hour'}])assert.throws(()=>run(cfg),/interval/);
+ assert.deepEqual(run({operation:'count',groupBy:'date'}),run({operation:'count',groupBy:'date',interval:'day'}));
+ assert.throws(()=>run({operation:'count',groupBy:'date',interval:'month'},[{date:'2025-02-29'}]),/valid calendar date/);
+ assert.deepEqual(run({operation:'count',groupBy:'date',interval:'year'},[]).rows,[]);
+});

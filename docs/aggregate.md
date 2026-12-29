@@ -1,10 +1,10 @@
 # Aggregation engine — development reference
 
-**Knott 1.2.0-alpha.2.** Read-only statistical calculations, saved Aggregate Weaves and lightweight visualisations. Existing Counters are unchanged.
+**Knott 1.2.0-alpha.3.** Read-only statistical calculations, saved Aggregate Weaves and lightweight visualisations. Existing Counters are unchanged.
 
 ## Calculation
 
-`knott/core/aggregate.js` exports `validateAggregate(config, schema)`, `aggregateKnots(config, knots, options)` and `runAggregate(knott, config, options)`. The latter uses an existing Knott client to read the source and resolve reference labels. No writes, persistence, subscriptions or DOM are involved. The pure evaluator accepts a supplied collection, so a future adapter can use a Thread snapshot without fetching the full String again.
+`knott/core/aggregate.js` exports `validateAggregate(config, schema)`, `aggregateKnots(config, knots, options)` and `runAggregate(knott, config, options)`. The latter uses an existing Knott client to read the source and resolve reference labels. No writes, persistence, subscriptions or DOM are involved. The pure evaluator accepts a supplied collection, so the Weave adapter can use a Thread snapshot without fetching the full String again.
 
 ```js
 import {runAggregate} from './knott/core/aggregate.js';
@@ -20,17 +20,17 @@ Use actual String IDs and Field names. `knott` above is an existing client. Oper
 - `distinct`: count distinct nonempty scalar values (`field` required).
 - `sum`, `mean`, `median`, `min`, `max`: numeric Field (`field` required).
 
-Optional `groupBy` accepts text, select, number, boolean, date, reference or list Fields. Without grouping there is one total row. Date grouping uses exact ISO dates at this stage. Optional `order` is `group-asc` (default), `group-desc`, `value-asc` or `value-desc`. Ties use the group key. Null results sort last for value ordering. Existing `filters`, `selectedIds` and page-value `context` follow Knott's condition semantics. For pure evaluation supply `{schema, context, referenceLabels}`; referenceLabels is a Map keyed by Knot ID. `runAggregate` resolves labels using the Reference Field's display property, falling back to the target schema's primary Field and finally ID. Unresolved references remain identified by ID, not discarded or merged.
+Optional `groupBy` accepts text, select, number, boolean, date, reference or list Fields. Without grouping there is one total row. Date grouping defaults to exact ISO dates. Optional `interval` is `day`, `week`, `month`, `quarter` or `year` and requires a Date grouping Field. Optional `order` is `group-asc` (default), `group-desc`, `value-asc` or `value-desc`. Ties use the group key. Null results sort last for value ordering. Existing `filters`, `selectedIds` and page-value `context` follow Knott's condition semantics. For pure evaluation supply `{schema, context, referenceLabels}`; referenceLabels is a Map keyed by Knot ID. `runAggregate` resolves labels using the Reference Field's display property, falling back to the target schema's primary Field and finally ID. Unresolved references remain identified by ID, not discarded or merged.
 
 ## Result contract
 
-The result includes `operation`, `field`, `groupBy`, `groupType`, `inputCount`, `matchingCount`, `excludedGroupCount`, `missingMeasureCount`, `membershipCount`, `overlappingGroups` and `rows`. Each row contains `key`, `label`, `value`, `recordCount`, `validCount`, `missingCount`.
+The result includes `operation`, `field`, `groupBy`, `groupType`, `inputCount`, `matchingCount`, `excludedGroupCount`, `missingMeasureCount`, `membershipCount`, `overlappingGroups` and `rows`. Date groups also include the effective `interval`. Each row contains `key`, `label`, `value`, `recordCount`, `validCount`, `missingCount`.
 
 - A zero is a valid value; false is a valid group. Missing grouping values are excluded and counted. Missing measure values do not contribute to numeric or distinct calculations. `missingMeasureCount` describes the matched population before grouping, whereas row counts describe group membership.
 - Empty ungrouped counts, distinct counts and sums are zero; empty mean, median, min and max are null. Empty grouped populations produce no rows. Inspect `validCount` to distinguish a genuine zero sum from no measurements.
 - Invalid nonempty group or measure values are rejected rather than silently coerced. Floating-point arithmetic has normal JavaScript precision limits. Overflow is rejected.
 - List grouping counts a record once per distinct nonempty category, so membership totals can exceed record totals. `overlappingGroups` warns downstream renderers that these are not exclusive parts of a whole. Reference grouping uses stable IDs even if labels coincide.
-- No implicit cross-String join, relation aggregation, date bucketing, calculated Fields or connected Threads are introduced in this checkpoint.
+- No implicit cross-String join, relation aggregation, calculated Fields or Aggregate Chain stages are introduced in this checkpoint.
 
 ## Local test
 
@@ -61,11 +61,36 @@ Field names come from your own schema. Select the saved Weave in a Fabric Compos
 - Value: one total, including an explicit dash for unavailable numeric summaries.
 - Table: full results, contributing record counts, valid and missing values.
 - Bar: grouped comparison, including negative values and a zero baseline.
-- Line: ascending numeric or exact date groups, positioned proportionately along the x axis. Missing measurements break a segment; missing dates are not automatically inserted or zero-filled.
+- Line: ascending numeric or calendar groups, positioned proportionately along the x axis. Missing measurements break a segment; missing dates are not automatically inserted or zero-filled.
 - Donut: additive counts or sums with exclusive groups. For 1–6 nonnegative groups and a positive total. Otherwise show the full table and a reason. Overlapping lists and non-additive averages are excluded from the donut selector.
 
 Charts include a Data table disclosure. Chart labels distinguish duplicate reference display names by ID. All charts show the full table instead of silently clipping results if there are more than 200 groups. Visual number labels use up to seven significant digits; the table retains the numerical result. The renderer uses SVG, HTML and existing CSS; no chart library, remote assets or telemetry. Themes may override `--knott-chart-ink` and `--knott-chart-series-1` through `--knott-chart-series-6` in their stylesheet.
 
 ### Headless results
 
-`mountHeadlessWeave({knott, config, onResult, onStatus})` from `fabric/weaves/runtime.js` accepts the same saved Aggregate configuration. The `onResult` callback receives the usual Weave envelope; its `result` property is the aggregate result above. Call the returned disposer when finished. Standalone aggregates refresh when the client reports changes. Shared Thread filtering, Chain-stage ports, calendar intervals and relational aggregation are deferred to later checkpoints.
+`mountHeadlessWeave({knott, config, onResult, onStatus})` from `fabric/weaves/runtime.js` accepts the same saved Aggregate configuration. The `onResult` callback receives the usual Weave envelope; its `result` property is the aggregate result above. Call the returned disposer when finished. Standalone aggregates refresh when the client reports changes. Pass the same `threads` registry as other connected components for a reactive Aggregate. Chain-stage ports and relational aggregation remain deferred.
+
+
+## Calendar intervals
+
+Select a Date Field in Group by, then choose Interval. The calculation uses calendar dates, never local-time timestamps. Weeks begin Monday, quarters begin January, April, July and October, and years begin January 1. Keys are the ISO date at the start of the period; labels are readable period names (for example `2026-12` or `2026 Q4`). Dates from different years are not combined. Existing definitions without an interval retain exact-day grouping. Weeks beginning before the supported four-digit calendar range are rejected. Periods without matching records are omitted, not silently zero-filled; choose Table or Bar to inspect observed periods individually. Line charts use actual elapsed time on the horizontal axis.
+
+```yaml
+- id: monthly-plays
+  name: Monthly plays
+  type: aggregate
+  source: plays
+  fromThread: history
+  aggregate:
+    operation: count
+    groupBy: date
+    interval: month
+    order: group-asc
+  chart: line
+```
+
+## Connected statistics
+
+In Fabric, create a saved Thread for the source String (it may have no fixed conditions). Create a Composed Page with that Page Thread. Place a Filter Weave configured for the same String, one or more Aggregates, and optionally a Counter. Enable **Use Page Thread** for each placement. This supplies the Page's Thread ID without changing the saved Weave. Alternatively select the named Thread directly in each Weave in Loom. Use an existing Date range, Exact number or compatible selection Filter control. Filter changes update connected visualisations; local Aggregate conditions and selected Knot IDs narrow the Thread further. An independent Aggregate ignores those visitor filters.
+
+The shared registry owns the source collection and subscriptions. Clearing visitor filters restores the saved baseline, not records excluded by it. Each page has its own runtime state; saved Thread conditions are not access restrictions. Custom headless themes must provide the same registry, including the saved Thread definition when applicable. The established rule for legacy mounts remains: saved baselines are active on authored Pages selecting the saved Thread or in explicitly configured registries. The read-only `runAggregate` calculation API itself does not subscribe; use `mountHeadlessWeave` for live updates.
