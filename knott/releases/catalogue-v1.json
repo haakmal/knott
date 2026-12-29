@@ -11,6 +11,17 @@
       "archive": "knott-1.0.0-from-bridge-update.tar",
       "manifest": "knott-1.0.0-from-bridge-manifest.json",
       "browserSha256": "b0836a100fbf5ee55914cac54ddfb52aae4b70c4936eac46971d039910d25f44"
+    },
+    {
+      "version": "1.1.0",
+      "baseRelease": "1.0.0",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Fabric Pages, managed navigation and saved Threads.",
+      "tag": "v1.1.0",
+      "archive": "knott-1.1.0-fabric-pages-update.tar",
+      "manifest": "knott-1.1.0-fabric-pages-manifest.json",
+      "browserSha256": "554398c7e3f0bf66e802c77d59499cff4ffae14a6ffd66a737b0b51ebedf0d4f"
     }
   ]
 }
