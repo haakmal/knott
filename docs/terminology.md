@@ -9,7 +9,9 @@ Use this vocabulary consistently in the interface, documentation and new public 
 | Knot | One record within a String, with a stable ID and typed fields. A Knot need not have a page. |
 | Field | A typed property of a Knot, defined by its String schema. |
 | Workbench | The environment for managing Strings, Knots, Fields and Presentation. |
-| Loom | The environment for configuring and previewing Weaves. |
+| Loom | The environment for configuring and previewing Weaves and Chains. |
+| Chain | A composition of named stages connected through typed inputs and outputs. |
+| Settings | The workspace for local preferences and project configuration. |
 | Weave | A saved or inline reusable operation on data; can display results or accept explicit input. |
 | Thread | A named, temporary shared view of one String that connects Weaves and Fabric components at runtime. It is derived, not a second data store. |
 | Fabric | The public website layer: authored HTML, themes, assets and placed Weaves. |

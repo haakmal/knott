@@ -1,3 +1,12 @@
+# Knott 1.0.0
+
+First stable product release after the 04.x development generation. Includes the complete Workbench, Loom, Fabric and Settings system established in 04.20.11, with no data migration. Adds a stable numeric release series, a legacy updater bridge, refreshed handbook, Chain and Settings guides, and a new main-repository README. Project-specific README files, package metadata, themes, content, saved interactions and browser preferences are not replaced by core updates.
+
+- Direct checked upgrade from 04.20.11.
+- Existing browser installations use compatibility bridge 04.20.12, then 1.0.0. Only v1.0.0 needs a public GitHub Release; the bridge is a compatibility asset.
+- Freeze the legacy catalogue after the bridge; use catalogue-v1.json for future stable releases.
+- Node 24 remains the supported local development target. Verification here: 623 automated tests on Node 22.16.0; isolated prefix build of eight pages and six knots; 130 focused bridge tests. Real-browser and live-repository deployment are not certified.
+
 # Knott maintenance changelog
 
 ## 04.3.1 — Compact tables and checked updates
