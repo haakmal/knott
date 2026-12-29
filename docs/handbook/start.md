@@ -13,8 +13,9 @@ Knott is a Git-based authoring system for structured content and composable webs
 | Loom | Configure Weaves and Chains | Pick a game, count games, record a play |
 | Chain | Connected stages with typed values | Player count → Filter → Draw → Select → Record |
 | Settings | Configure authoring and the website | Choose appearance and connections |
-| Thread | Temporary shared view of one String | The games matching today's filters |
-| Fabric | Authored public website | A shelf of game covers |
+| Thread | Reusable collection definition or temporary shared view of one String | Two-player games, or games matching today's filters |
+| Page | Independent published destination using content and/or interactions | Play history, statistics |
+| Fabric | Author Pages, navigation and reusable Threads; present the public website | Shelf, history and a site menu |
 | Theme | Reusable visual and structural system | Index, Editorial, Table, Boardgame Shelf |
 
 A Weave acts on data. A Thread lets several Weaves and website components share the same matching records. Neither is another collection. Fabric decides how information is presented. See the [terminology](../terminology.md) and [design charter](../principles.md) for the established contract.
@@ -35,7 +36,7 @@ Use a distinct port for each checkout (`npm run dev -- --port 8123` for a second
 
 ## Find your way around
 
-Workbench manages Strings and their Knots and Fields. Loom authors Weaves and Chains; Settings is a dedicated workspace for local preferences, website configuration, repository access, drafts and updates. Switching preserves unfinished forms. See [Settings and workspaces](../settings.md).
+Workbench manages Strings and their Knots and Fields. Loom authors Weaves and Chains. Fabric authors Pages, Navigation and saved Threads. Settings, accessible from the site menu, is a dedicated workspace for local preferences, website configuration, repository access, drafts and updates. Switching preserves unfinished forms. See [Settings and workspaces](../settings.md).
 
 For example, add a game in Workbench, switch to Loom and preview the existing Game picker, then return to the still-open game editor. Nothing is recorded merely by previewing the picker.
 

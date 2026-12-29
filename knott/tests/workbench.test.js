@@ -1983,3 +1983,17 @@ await test('Fabric navigation stages named links, preserves unsaved editing and 
     await click(host,'Pages');await click(host,'Remove Page');assert.deepEqual((await knott.config()).fabric.pages,[]);
   }finally{confirmAnswer=true;await $('workbench-view').fire('click');await knott.resetDrafts();await settleUI();}
 });
+
+await test('Fabric authors and attaches a named Thread with fixed conditions without copying data',async()=>{
+  await knott.resetDrafts();await settleUI();
+  try{
+    await $('fabric-view').fire('click');const host=$('fabric-workspace');await click(host,'Threads');await click(host,'New Thread');await settleUI();
+    const field=name=>host.querySelectorAll('input,select').find(n=>n.name===name);
+    const set=async(name,value,event='input')=>{const f=field(name);assert.ok(f,name);f.value=value;await f.fire(event);};
+    await set('thread-name','Azul only');await click(host,'Add condition');await settleUI();await set('thread-value-0','Azul');
+    await click(host,'Save Threads');await settleUI();const threads=(await knott.config()).fabric.threads;assert.equal(threads.length,1);assert.equal(threads[0].id,'azul-only');assert.deepEqual(threads[0].filters,[{field:'title',operator:'eq',value:'Azul'}]);
+    await click(host,'Pages');await click(host,'New Page');await set('page-title','Azul page');await set('page-path','azul-page');await set('page-page-thread','azul-only','change');await click(host,'Preview');await settleUI();assert.match(host.textContent,/Azul/);assert.doesNotMatch(host.textContent,/Codenames/);
+    await click(host,'Edit');await click(host,'Save Page');await settleUI();assert.equal((await knott.config()).fabric.pages[0].thread,'azul-only');assert.deepEqual(knott.changes().map(c=>c.path),['knott.yaml']);
+    await assert.rejects(knott.setFabric({threads:[]}),/missing Thread/);await assert.rejects(knott.removeString('games'),/saved Thread/);
+  }finally{confirmAnswer=true;await $('workbench-view').fire('click');await knott.resetDrafts();await settleUI();}
+});

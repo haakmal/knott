@@ -116,7 +116,7 @@ Add `layouts/dashboard.html` to that theme. A complete minimal template is:
 
 The publisher fills exactly one complete content slot (or `{{content}}`) with the ordered composition, resolves asset paths and adds the component stylesheet and loader if needed. Do not add a second loader or a specialised catalogue bootstrap to these templates. Existing partials and theme chrome markers can be used. Choose a compatible layout in Fabric; a layout belongs to the declaring theme, and switching to a different theme uses the neutral shell. Missing or malformed selected layouts prevent publication before replacing existing output.
 
-This checkpoint uses three standard placement regions, not arbitrary theme-defined named slots. Reusable Thread definitions and connected Page-specific collection context follow in a later checkpoint. Existing theme files and generated routes remain unchanged. See `knott/updates/1.1.0-alpha.2.md` for the Page manifest example.
+This checkpoint uses three standard placement regions, not arbitrary theme-defined named slots. Reusable Thread definitions and Page-specific collection context are described below. Existing theme files and generated routes remain unchanged. See `knott/updates/1.1.0-alpha.2.md` for the Page manifest example.
 
 ## Website navigation (1.1 development preview)
 
@@ -157,3 +157,37 @@ Place the following paired slot in the desired navigation container in the homep
 ```
 
 The root-relative fallback is rebased to the project prefix during publication, just like other template links. With managed navigation configured, the publisher replaces the complete slot with escaped anchors in the saved order. Internal links use the project base path; the exact current destination receives `aria-current="page"`. The theme controls all presentation. Keep persistent administrative links, theme controls and other independent navigation outside the slot. A theme without the opt-in, or a template without a slot, keeps its existing navigation. No generated URL is changed by adding or removing menu links. Nested menus and multiple named menu groups are not part of this first navigation contract.
+
+
+## Saved Threads and Page context (1.1 development preview)
+
+Open **Fabric → Threads**, create a named Thread, choose a source String and add fixed conditions. All conditions must match; no conditions include the entire String. Values retain their types, and missing values do not match ordinary comparisons. Save Threads stages only the manifest. Existing data is neither copied nor rewritten. IDs are assigned from the initial name and remain stable when the display name changes.
+
+Open a Collection Page, select its source String, then select a compatible **Page Thread**. This is a reusable view of the String, not another String. Composed and Interaction Pages can also choose a Thread to supply collection context to their components; Content Pages retain their existing individual Knot context. A Page can select one saved Thread in this release.
+
+In Components, enable **Use Page Thread** on compatible read Weaves or Filter controls. Only components using the Thread's String can connect. The placement supplies the Thread name without editing the saved Weave. Chains retain their authored graph: choose the matching named Thread in the Chain's read-stage Weave (`fromThread`), and select that Thread on the Page. Run the read stage again after changing visitor filters to obtain a new result. No Action is executed implicitly.
+
+```yaml
+fabric:
+  threads:
+    - id: two-player
+      name: Two-player games
+      source: games
+      filters:
+        - {field: min_players, operator: lte, value: 2}
+        - {field: max_players, operator: gte, value: 2}
+  pages:
+    - id: for-two
+      title: Games for two
+      path: for-two
+      type: collection
+      source: {string: games}
+      layout: table
+      thread: two-player
+      components:
+        - {kind: weave, id: count-games, region: before, thread: true}
+```
+
+The build publishes matching collection rows using the fixed baseline and the fixed conditions of connected Filter Weaves. On the published Page the registry applies the same baseline; visitor conditions can narrow but never widen beyond it. Clearing visitor filters does not clear saved conditions. A second Page using the same Thread has its own runtime session. The preview in Fabric shows the saved baseline and component placements, not live visitor controls. Loom discovers saved Threads and uses their baseline for Weave and Chain preview.
+
+The new baseline applies to authored Pages that explicitly select a saved Thread, not to older theme-specific mounts which keep their existing page-local Thread behaviour. Custom themes using their own headless clients must explicitly opt in to a saved Thread registry. Saved conditions use stored Fields, not computed relations or cross-String joins. A linked Page prevents removal of its Thread; deleting a source String or removing a condition Field requires disconnecting or adjusting saved Threads first. A Thread is not a permission boundary: the published source remains public.

@@ -37,3 +37,15 @@ test('Authored Content Pages expose the original Knot context, including entry-o
   const c=config(),client={config:async()=>c,get:async(name,id)=>records(name).find(r=>r.id===id)};
   assert.deepEqual(await pageKnotContext(client,'/fork/about/index.html','/fork/'),{knotId:'about',stringId:'notes'});
 });
+
+import {savedThreads,assertThreadSchemas,threadForPath,filterSavedThread} from '../core/saved-threads.js';
+test('Page Threads validate source, condition types and stable routes',async()=>{
+ const c=config();c.fabric.threads=[{id:'small',name:'Small games',source:'games',filters:[{field:'players',operator:'lte',value:2}]}];
+ c.fabric.pages=[{id:'small-page',title:'Small',path:'small',type:'collection',source:{string:'games'},thread:'small'}];
+ const schema={fields:[{name:'players',type:'number'}]};assert.equal(savedThreads(c).length,1);await assertThreadSchemas(c,async()=>schema);
+ assert.equal(threadForPath(c,'/fork/small/index.html','/fork/').id,'small');assert.equal(threadForPath(c,'/fork/games/','/fork/'),null);
+ assert.deepEqual(filterSavedThread(c.fabric.threads[0],[{id:'a',players:2},{id:'b',players:4},{id:'c'}],schema).map(r=>r.id),['a']);
+ const bad=structuredClone(c);bad.fabric.threads=[];assert.throws(()=>authoredPages(bad),/missing Thread/);
+ c.fabric.threads[0].filters[0].value='2';await assert.rejects(assertThreadSchemas(c,async()=>schema),/use a number/);
+ c.fabric.pages[0].source.string='notes';assert.throws(()=>authoredPages(c),/compatible Thread/);
+});

@@ -140,7 +140,7 @@ for (const count of [1, 2]) test(`${count} saved embed${count === 1 ? '' : 's'} 
   }
   const loader = await read(root, 'dist/fabric/weaves/embed.js');
   const imports = [...loader.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(match => match[1]);
-  assert.equal(imports.length, 4);
+  assert.equal(imports.length, 5);
   assert.ok(imports.some(ref => ref.includes("core/routes.js")));
   for (const ref of imports) {
     const resolved = new URL(ref, new URL('fabric/weaves/embed.js', site));
@@ -577,7 +577,7 @@ test('Fabric composition publishes scoped theme layouts and ordered Weave/Chain 
   config.fabric.pages=[{id:'dashboard',title:'Dashboard',path:'dashboard',type:'composed',source:{},themeLayout:{theme:'index',id:'dashboard'},components:[comp('weave','available-games-count'),comp('chain','choose')]},{id:'pick',title:'Pick',path:'pick',type:'interaction',source:{},components:[comp('chain','choose')]},{id:'feature',title:'Feature',path:'feature',type:'content',source:{string:'games',knot:'azul'},components:[comp('weave','available-games-count','before'),comp('weave','available-game-picker','after')]}];
   await write(root,'knott.yaml',config);const result=await publish({root,baseURL:'https://example.test/fork/'});assert.equal(result.pages,6);
   const dashboard=await read(root,'dist/dashboard/index.html'),pick=await read(root,'dist/pick/index.html'),feature=await read(root,'dist/feature/index.html');
-  assert.match(dashboard,/class="dashboard"/);assert.match(dashboard,/<h1>Dashboard<\/h1>/);assert.match(dashboard,/data-knott-weave="available-games-count"[\s\S]*data-knott-chain="choose"/);assert.match(dashboard,/src="\/fork\/fabric\/weaves\/embed\.js\?v=1\.1\.0-alpha\.3"/);assert.match(dashboard,/href="\/fork\/fabric\/weaves\/style\.css"/);assert.match(pick,/data-knott-chain="choose"/);assert.match(feature,/data-knott-weave="available-games-count"[\s\S]*Read before playing[\s\S]*data-knott-weave="available-game-picker"/);
+  assert.match(dashboard,/class="dashboard"/);assert.match(dashboard,/<h1>Dashboard<\/h1>/);assert.match(dashboard,/data-knott-weave="available-games-count"[\s\S]*data-knott-chain="choose"/);assert.match(dashboard,/src="\/fork\/fabric\/weaves\/embed\.js\?v=1\.1\.0-alpha\.4"/);assert.match(dashboard,/href="\/fork\/fabric\/weaves\/style\.css"/);assert.match(pick,/data-knott-chain="choose"/);assert.match(feature,/data-knott-weave="available-games-count"[\s\S]*Read before playing[\s\S]*data-knott-weave="available-game-picker"/);
   assert.equal(await read(root,'dist/fabric/weaves/chains.yaml'),await read(root,'fabric/weaves/chains.yaml'));
   // A missing component or malformed theme slot cannot destroy an existing output.
   config.fabric.pages[0].components[0].id='missing';await write(root,'knott.yaml',config);await assert.rejects(publish({root}),/missing weave/);assert.equal(await read(root,'dist/dashboard/index.html'),dashboard);
@@ -606,4 +606,13 @@ test('Fabric navigation renders ordered prefix-aware links only into opted-in sl
   const saved=await read(root,'dist/index.html');config.fabric.pages=[];await write(root,'knott.yaml',config);await assert.rejects(publish({root}),/missing Page/);assert.equal(await read(root,'dist/index.html'),saved);
   config.fabric.navigation=[];await write(root,'knott.yaml',config);await publish({root});assert.match(await read(root,'dist/index.html'),/<nav aria-label="Site"><\/nav>/);
   delete config.fabric.navigation;await write(root,'knott.yaml',config);await publish({root});assert.match(await read(root,'dist/index.html'),/Original menu/);
+});
+
+test('Thread-backed Pages publish only baseline matches and connect compatible Weaves',async t=>{
+ const {root,config,records}=await fixture(t);records.push({id:'large',title:'Large game',players:6});await write(root,'data/strings/games.yaml',records);
+ config.fabric.threads=[{id:'small',name:'Small games',source:'games',filters:[{field:'players',operator:'lte',value:2}]}];
+ config.fabric.pages=[{id:'small-page',title:'Small games',path:'small',type:'collection',source:{string:'games'},thread:'small',components:[{kind:'weave',id:'count',region:'before',thread:true}]}];
+ await write(root,'fabric/weaves/saved.yaml',[{id:'count',name:'Count',type:'counter',source:'games'}]);await write(root,'knott.yaml',config);
+ await publish({root,baseURL:'https://example.test/fork/'});const page=await read(root,'dist/small/index.html');assert.match(page,/data-knott-weave="count" data-knott-thread="small"/);assert.match(page,/data-knott-page-collection/);assert.match(page,/>Azul<\/a>/);assert.doesNotMatch(page,/>Large game<\/a>/);assert.match(await read(root,'dist/games/index.html'),/>Large game<\/a>/);
+ config.fabric.threads=[];await write(root,'knott.yaml',config);await assert.rejects(publish({root}),/missing Thread/);assert.equal(await read(root,'dist/small/index.html'),page);
 });

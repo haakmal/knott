@@ -246,6 +246,7 @@ export function discoverThreads(manifest, weaves, context) {
     if(!threadId(name)||!own(manifest.strings,source))return;
     const key=JSON.stringify([name,source]);if(!found.has(key))found.set(key,{name,source,label,origins:[]});found.get(key).origins.push(origin);
   };
+  for(const def of manifest.fabric?.threads||[])add(def.id,def.source,def.name,{kind:'saved',label:def.name});
   for(const def of context?.contract.threads||[]){
     const name=def.nameSetting?context.settings[def.nameSetting]:def.id;
     add(name,roleSource(def,context),def.label,{kind:'theme',label:context.contract.name});

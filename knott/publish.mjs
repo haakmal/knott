@@ -18,8 +18,11 @@ import {resolveNavigation} from './core/navigation.js';
 import {assertAuthoredPages,assertPageAssets,pageThemeLayout,hasPageSource} from './core/pages.js';
 import { normalizeBasePath, knotSlug, stringPath, isEntryOnly } from './core/routes.js';
 
+import {assertThreadSchemas,pageThread,createPageThreadRegistry} from './core/saved-threads.js';
+import {compileFilterControls} from './core/filter-controls.js';
+
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
-const VERSION = '1.1.0-alpha.3';
+const VERSION = '1.1.0-alpha.4';
 const OUTPUT_MARKER = '.knott-output.json';
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
@@ -237,6 +240,7 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
     const { config, store, schemas, records, files, sources } = project;
     if ([...files].some(file => file.startsWith(`${out}/`))) throw new Error('The output folder cannot contain source data. Move that data outside the output folder before publishing.');
     const authored=await assertAuthoredPages(config,name=>records[name]);
+    await assertThreadSchemas(config,name=>schemas[name]);
     const location = siteLocation(config, { baseURL, basePath });
     basePath = location.basePath;
     const theme = config.fabric?.theme ?? 'index';
@@ -248,7 +252,7 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
     const themeReader={readFile:async file=>await exists(path.join(root,file))?readSource(root,file):null,schema:async name=>schemas[name]};
     assertThemeSettingsShape(config.fabric?.themeSettings);
     const contract=await loadThemeContract(themeReader,theme);
-    await assertPageAssets(config,async file=>{
+    const pageAssets=await assertPageAssets(config,async file=>{
       if(sources.has(file))return sources.get(file);
       if(!await exists(path.join(root,file)))return null;
       const raw=await readSource(root,file);sources.set(file,raw);files.add(file);return raw;
@@ -363,16 +367,30 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
     }
     // Authored Pages are independent of specialised collection bootstraps.
     for (const page of authored) {
-      const name=page.source.string, model=hasPageSource(page)?await loadString(store,name,{basePath}):null;
+      const name=page.source.string, definition=pageThread(config,page);
+      let model=hasPageSource(page)?await loadString(store,name,{basePath}):null;
+      if(model&&definition){
+        const {collectionSubset}=await import('../fabric/weaves/page-thread.js');
+        const registry=createPageThreadRegistry({knott:{...store,subscribe:()=>()=>{}},definition});
+        try{
+          const thread=registry.open(definition.id,definition.source);let count=0;
+          for(const c of page.components||[]){const w=c.kind==='weave'?pageAssets.weaves.find(w=>w.id===c.id):null;
+            if(w?.type==='filter-controls'&&(c.thread||w.thread===definition.id))thread.setFilters(`page-fixed-${++count}`,compileFilterControls({...w,thread:definition.id},model.schema));
+          }
+          const snapshot=await thread.ready();if(snapshot.status!=='ready')throw Error(snapshot.error||'Thread is not ready.');
+          model=collectionSubset(model,snapshot.records);
+        }finally{registry.dispose();}
+      }
       const record=page.type==='content'?records[name].find(r=>r.id===page.source.knot):null;
-      const sourceContent=record?renderKnotDetails(schemas[name],record,{basePath,references:model.references,referenceFields:model.referenceFields,relations:model.relations}):model?renderCollectionHTML(model,page.layout||'list'):'';
+      let sourceContent=record?renderKnotDetails(schemas[name],record,{basePath,references:model.references,referenceFields:model.referenceFields,relations:model.relations}):model?renderCollectionHTML(model,page.layout||'list'):'';
+      if(definition&&page.type==='collection')sourceContent=`<div data-knott-page-collection data-view="${escapeHTML(page.layout||'list')}">${sourceContent}</div>`;
       const placements=page.components||[];
-      const region=id=>placements.filter(c=>c.region===id).map(c=>`<section class="knott-${c.kind}" data-knott-${c.kind}="${escapeHTML(c.id)}"></section>`).join('');
+      const region=id=>placements.filter(c=>c.region===id).map(c=>`<section class="knott-${c.kind}" data-knott-${c.kind}="${escapeHTML(c.id)}"${c.thread?` data-knott-thread="${escapeHTML(definition.id)}"`:""}></section>`).join('');
       const content=region('before')+(model?sourceContent:region('main'))+region('after');
       const relative=`${page.path}/`;
       const pageValues=values(page.title,content,relative,model?.title||'',basePath,record,name);
       pageValues.head=pageHead({title:page.title,description:description(record),canonical:canonical(relative),image:imageURL(record),compiled,basePath,mediaCSS});
-      if(placements.length)pageValues.head+=`\n<link rel="stylesheet" href="${escapeHTML(basePath)}fabric/weaves/style.css"><script type="module" src="${escapeHTML(basePath)}fabric/weaves/embed.js?v=1.1.0-alpha.3"></script>`;
+      if(placements.length||definition)pageValues.head+=`\n<link rel="stylesheet" href="${escapeHTML(basePath)}fabric/weaves/style.css"><script type="module" src="${escapeHTML(basePath)}fabric/weaves/embed.js?v=1.1.0-alpha.4"></script>`;
       const layout=pageThemeLayout(page,theme,contract),templatePath=layout?`${themePath}/${layout.template}`:'index.html';
       const template=layout?await loadTemplate(templatePath):`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title data-knott-title>Page</title><!--knott:head--><!--/knott:head--><link rel="stylesheet" href="/fabric/style.css"></head><body><header class="page-nav"><nav aria-label="Site"><!--knott:navigation--><a href="/">Home</a><!--/knott:navigation--></nav></header><main><h1><!--knott:title-->Page<!--/knott:title--></h1><!--knott:content--><!--/knott:content--></main></body></html>`;
       if(!layout)pageValues.navigation=navigation(relative);
