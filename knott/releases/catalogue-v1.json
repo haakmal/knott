@@ -22,6 +22,17 @@
       "archive": "knott-1.1.0-fabric-pages-update.tar",
       "manifest": "knott-1.1.0-fabric-pages-manifest.json",
       "browserSha256": "554398c7e3f0bf66e802c77d59499cff4ffae14a6ffd66a737b0b51ebedf0d4f"
+    },
+    {
+      "version": "1.2.0",
+      "baseRelease": "1.1.0",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Aggregate Weaves, connected statistics and relational calculations.",
+      "tag": "v1.2.0",
+      "archive": "knott-1.2.0-aggregate-weaves-update.tar",
+      "manifest": "knott-1.2.0-aggregate-weaves-manifest.json",
+      "browserSha256": "ff810e5eef1c0b90194736a052d10c62e1de382f345e5896cbcaee811cacf890"
     }
   ]
 }
