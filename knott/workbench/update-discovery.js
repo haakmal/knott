@@ -1,6 +1,6 @@
 // Read-only release discovery. Never uses the connected repository session.
 // Local checkpoint; public catalogue comparisons retain the stable baseline.
-export const developmentRelease = '1.2.0-alpha.1';
+export const developmentRelease = '1.2.0-alpha.2';
 export const installedRelease = '1.1.0';
 export const releaseRepository = 'https://github.com/haakmal/knott';
 export const catalogueURL = 'https://raw.githubusercontent.com/haakmal/knott/main/knott/releases/catalogue-v1.json';

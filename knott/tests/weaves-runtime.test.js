@@ -25,7 +25,7 @@ class Element {
   removeEventListener(type,listener) { this.events.get(type)?.delete(listener); }
   async fire(type) { for(const listener of this.events.get(type)||[])await listener({target:this,preventDefault(){}}); }
 }
-const doc={createElement(tag){return new Element(tag,doc);}};
+const doc={createElement(tag){return new Element(tag,doc);},createElementNS(_ns,tag){return new Element(tag,doc);}};
 const root=()=>doc.createElement('section');
 const embed=id=>{const node=root();node.dataset.knottWeave=id;return node;};
 const base=new URL('https://example.test/collection/');
@@ -411,4 +411,19 @@ test('saved Reference matcher retains visitor choices when the presentation or t
   await store.stageFile('fabric/weaves/saved.yaml',stringify([{...config,presentation:'compact'}]));
   await until(()=>node.dataset.knottPresentationResolved==='compact'&&node.textContent.includes('2 matching knots'));
   assert.equal(node.querySelector('.knott-weave-match-controls').querySelector('select'),choose);stop();
+});
+
+test('Aggregate saved and headless mounts resolve references and use identical read-only calculations',async()=>{
+  const {store,files}=await project(),config={id:'stats',name:'Statistics',type:'aggregate',source:'plays',aggregate:{operation:'count',groupBy:'game_id',order:'value-desc'},chart:'bar'};
+  files.set('fabric/weaves/saved.yaml',stringify([config]));const before=store.changes(),node=root(),results=[];
+  const dispose=await mountWeave(node,{knott:store,config,onResult:r=>results.push(r.result)});assert.ok(node.querySelector('.knott-aggregate-bars'));assert.match(node.textContent,/Azul/);assert.match(node.textContent,/Root/);assert.ok(node.querySelector('table'));
+  const head=[];const stop=await mountHeadlessWeave({knott:store,config,onResult:r=>head.push(r.result),onStatus:()=>{}});assert.deepEqual(head[0],results[0]);assert.deepEqual(head[0].rows.map(r=>[r.key,r.value]),[['azul',2],['root',1]]);assert.deepEqual(store.changes(),before);stop();dispose();
+  const scope=root(),saved=embed('stats');scope.append(saved);const unmount=await mountWeaves(scope,{knott:store});assert.ok(saved.querySelector('.knott-aggregate-bars'));unmount();
+});
+test('Aggregate chart guards reject unsuitable definitions and fall back to data tables for unsuitable results',async()=>{
+  const {store}=await project(),schema=await store.schema('plays'),base={type:'aggregate',source:'plays',aggregate:{operation:'count',groupBy:'game_id'}};
+  assert.throws(()=>validateWeave({...base,chart:'line'},schema),/Number or Date/);assert.throws(()=>validateWeave({...base,chart:'value'},schema),/ungrouped/);
+  assert.throws(()=>validateWeave({...base,chart:'donut',aggregate:{operation:'mean',field:'players',groupBy:'game_id'}},schema),/additive/);
+  const node=root(),dispose=await mountWeave(node,{knott:store,config:{...base,chart:'donut'}});assert.ok(node.querySelector('.knott-aggregate-donut'));assert.ok(node.querySelector('table'));dispose();
+  const empty=root(),stop=await mountWeave(empty,{knott:store,config:{...base,chart:'bar',filters:[{field:'players',operator:'gt',value:100}]}});assert.match(empty.textContent,/No matching groups/);stop();
 });

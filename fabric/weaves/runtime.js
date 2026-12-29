@@ -1,3 +1,5 @@
+import {aggregateKnots,aggregateReferenceLabels} from '../../knott/core/aggregate.js?v=1.2.0-alpha.2';
+import {aggregateConfig,validateAggregateWeave,renderAggregate} from './aggregate-view.js?v=1.2.0-alpha.2';
 /** Small data operations shared by the Loom and ordinary HTML pages. */
 import { FILTER_WEAVE, validateFilterControls } from '../../knott/core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 import { createThreadRegistry } from '../../knott/core/threads.js?v=1.1.0';
@@ -25,7 +27,7 @@ function applyPresentation(root, mode) {
 const readTypes = new Set(['randomiser', 'filter', 'counter', MATCHER_WEAVE]);
 const validThread = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value) && !['constructor','prototype','__proto__'].includes(value);
 const connected = config => readTypes.has(config?.type) && config.fromThread !== undefined;
-const weaveTypes = new Set(['randomiser', 'filter', 'counter', 'form', FILTER_WEAVE, MATCHER_WEAVE]);
+const weaveTypes = new Set(['randomiser', 'filter', 'counter', 'aggregate', 'form', FILTER_WEAVE, MATCHER_WEAVE]);
 const weaveId = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -56,6 +58,7 @@ export function validateWeave(config, schema) {
   if (config.hideEmpty !== undefined && typeof config.hideEmpty !== 'boolean') throw new Error('Hide empty must be true or false.');
   if (config.type === 'form') validateInputWeave(config, schema);
   if (config.type === MATCHER_WEAVE) validateMatcher(config, schema);
+  if (config.type === 'aggregate') validateAggregateWeave(config,schema);
   return config;
 }
 
@@ -112,6 +115,10 @@ export function randomPicks(knots, count, options = {}) {
 export const counter = knots => knots.length;
 export function runWeave(config, knots, options = {}) {
   const matches = select(knots, config, options);
+  if (config.type === 'aggregate') {
+    const result=aggregateKnots(aggregateConfig(config),knots,options);
+    return {inputCount:knots.length,matchingCount:matches.length,matches,result};
+  }
   if (config.type === MATCHER_WEAVE) {
     const result = rankReferences(config, matches, options);
     return {inputCount: knots.length, matchingCount: result.length, matches: result.map(row=>row.knot), result};
@@ -151,7 +158,7 @@ export async function mountWeave(root, options) {
 
 /** Headless read-only mount: no DOM, explicit status and result callbacks, same selection lifecycle. */
 export async function mountHeadlessWeave(options) {
-  if (!readTypes.has(options?.config?.type)) throw new Error('Headless presentation supports Randomiser, Counter, Filtered list and Reference matcher.');
+  if (!readTypes.has(options?.config?.type) && options?.config?.type!=='aggregate') throw new Error('Headless presentation supports Randomiser, Counter, Filtered list, Reference matcher and Aggregate.');
   if (typeof options.onResult !== 'function' || typeof options.onStatus !== 'function') throw new Error('Headless Weaves require onResult and onStatus callbacks.');
   validateWeave(options.config);
   return mount({}, options, true);
@@ -314,6 +321,8 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
         selectedRefs=selectedRefs.filter(id=>matcherLabels.has(id));
         updateMatcherControls(matcherSnapshot.choices);
       }
+      let aggregateLabels;
+      if(config.type==='aggregate'){aggregateLabels=await aggregateReferenceLabels(knott,aggregateConfig(config),schema,knots);if(!alive||current!==ticket||renderOwners.get(root)!==owner)return;}
       const display = config.display || schema.presentation?.primary || schema.fields?.find(field=>field.type!=='relation')?.name || 'id';
       if (!headless) output.replaceChildren();
       let result;
@@ -323,7 +332,7 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
       } else if (config.type === MATCHER_WEAVE) {
         result=runWeave(matchConfig(),knots,{context,schema,referenceIds:selectedRefs});
         result={...result, referenceIds:[...selectedRefs], referenceString:matcherSnapshot.referenceString, referenceChoices:matcherSnapshot.choices.map(choice=>({...choice})), matchMode:selectedMode};
-      } else result=runWeave(config,knots,{context,schema});
+      } else result=runWeave(config,knots,{context,schema,referenceLabels:aggregateLabels});
       const {matches}=result;
       if (!headless) {
         status.textContent = `${matches.length} matching ${matches.length === 1 ? 'knot' : 'knots'} of ${knots.length}`;
@@ -338,6 +347,8 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
             else selection.textContent = matches.length ? 'Ready to pick.' : 'No matching knots.';
             output.append(selection);
           }
+        } else if (config.type === 'aggregate') {
+          renderAggregate(output,result.result,validateAggregateWeave(config,schema));
         } else if (config.type === 'counter') {
           output.append(make('p', String(result.result), 'knott-weave-count'));
         } else if (config.type === MATCHER_WEAVE) {
@@ -439,12 +450,12 @@ export async function mountWeaves(scope = document, {knott, writer, context = {}
         // saved configuration still takes effect, while Reload entry refreshes data.
         const {presentation, ...behaviour} = config;
         const mode = resolvePresentation(presentation);
-        const formConfig = (['form', FILTER_WEAVE, MATCHER_WEAVE].includes(config.type) || connected(config)) ? JSON.stringify([behaviour, values]) : null;
+        const formConfig = (['form', FILTER_WEAVE, MATCHER_WEAVE, 'aggregate'].includes(config.type) || connected(config)) ? JSON.stringify([behaviour, values]) : null;
         // Styling alone must not discard unfinished Input or live Filter values.
         if (formConfig && state.formConfig === formConfig && state.dispose) { applyPresentation(root, mode); return; }
         state.dispose?.(); state.dispose = null;
         state.formConfig = formConfig;
-        const dispose = await mountWeave(root, {knott, config, writer, context: values, preview, basePath, linkTarget, observe: !id || config.type === MATCHER_WEAVE, threads: (config.type===FILTER_WEAVE || connected(config)) ? (threads || (ownedThreads ??= createThreadRegistry({knott}))) : undefined});
+        const dispose = await mountWeave(root, {knott, config, writer, context: values, preview, basePath, linkTarget, observe: !id || ['aggregate',MATCHER_WEAVE].includes(config.type), threads: (config.type===FILTER_WEAVE || connected(config)) ? (threads || (ownedThreads ??= createThreadRegistry({knott}))) : undefined});
         if (!state.alive || ticket !== state.ticket) { dispose(); return; }
         state.dispose = dispose;
       } catch (error) {

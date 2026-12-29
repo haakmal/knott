@@ -41,7 +41,7 @@ class Element {
   focus() { globalThis.document.activeElement = this; }
   select() { this.selectionMade = true; }
 }
-globalThis.document = { createElement: tag => new Element(tag), activeElement: null };
+globalThis.document = { createElement: tag => new Element(tag), createElementNS: (_ns,tag) => new Element(tag), activeElement: null };
 let confirmation = true;
 globalThis.confirm = () => confirmation;
 const copied = [];
@@ -81,7 +81,7 @@ await test('Loom is a compact labelled editor and uses the runtime component for
   assert.equal(view.byId('loom-save').disabled, true);
   assert.equal(view.controller.isDirty(), false);
   assert.equal(view.input('type').value, 'randomiser');
-  assert.deepEqual(view.input('type').children.map(node => [node.value, node.textContent]), [['randomiser', 'Randomiser'], ['filter', 'Filtered list'], ['counter', 'Counter'], ['form', 'Input'], ['filter-controls', 'Filter'], ['reference-matcher', 'Reference matcher']]);
+  assert.deepEqual(view.input('type').children.map(node => [node.value, node.textContent]), [['randomiser', 'Randomiser'], ['filter', 'Filtered list'], ['counter', 'Counter'], ['aggregate', 'Aggregate'], ['form', 'Input'], ['filter-controls', 'Filter'], ['reference-matcher', 'Reference matcher']]);
   assert.ok([...view.host.querySelectorAll('label')].some(node => node.textContent === 'Type' && node.htmlFor === view.input('type').id));
   assert.ok(view.host.querySelector('.knott-weave-action'));
   assert.equal(view.byId('loom-code-toggle').textContent, 'View code');
@@ -1161,4 +1161,13 @@ await test('Mobile Open Weave selects its editor and Chain preview retains its i
     await v.byId('loom-preview-toggle').fire('click');await v.byId('loom-preview-chain').fire('click');await settle();const preview=v.byId('loom-chain-preview');const input=[...preview.querySelectorAll('input')].find(n=>n.getAttribute('aria-label')==='Players');assert.ok(input);input.value='3';await input.fire('input');await settle();await click(preview,'Run');const before=preview.textContent;
     await v.byId('loom-chains-toggle').fire('click');assert.equal(v.byId('loom-test').hidden,true);await v.byId('loom-weaves-toggle').fire('click');await v.byId('loom-preview-toggle').fire('click');await settle();assert.equal(v.byId('loom-config').hidden,true);assert.equal(panel().hidden,true);assert.equal(v.byId('loom-test').hidden,false);assert.equal(preview.textContent,before);assert.equal([...preview.querySelectorAll('input')].find(n=>n.getAttribute('aria-label')==='Players'),input);assert.equal(input.value,'3');assert.equal(v.controller.isDirty(),false);
   }finally{v?.controller.destroy();if(previous)Object.defineProperty(globalThis,'matchMedia',previous);else delete globalThis.matchMedia;}
+});
+
+await test('Aggregate editor saves a typed calculation separately from chart presentation, and previews without writes', async()=>{
+  const view=await setup();await view.click('New weave');await view.edit('name','Play statistics');await view.edit('type','aggregate','change');await view.edit('source','plays','change');
+  await view.edit('aggregateOperation','mean','change');await view.edit('aggregateField','players','change');await view.edit('aggregateGroup','game_id','change');
+  assert.equal(view.input('aggregateChart').value,'bar');assert.ok(view.host.querySelector('.knott-aggregate-bars'));assert.match(view.host.querySelector('.knott-aggregate-bars').textContent,/Azul2.5/);
+  assert.deepEqual(view.knott.changes(),[]);await view.edit('aggregateChart','table','change');assert.ok(view.host.querySelector('.knott-aggregate-table'));await view.click('Save');
+  const item=(await view.saved()).find(w=>w.name==='Play statistics');assert.deepEqual(item.aggregate,{operation:'mean',field:'players',groupBy:'game_id'});assert.equal(item.chart,'table');
+  await view.edit('aggregateGroup','date','change');await view.edit('aggregateChart','line','change');assert.equal(view.input('aggregateOrder').value,'group-asc');assert.ok(view.host.querySelector('.knott-aggregate-line'));view.controller.destroy();
 });

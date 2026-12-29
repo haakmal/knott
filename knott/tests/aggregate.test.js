@@ -81,3 +81,11 @@ test('real Knott fixture supports grouped counts, averages and reference labels 
   const mean=await runAggregate(client,{source:'plays',operation:'mean',field:'players',groupBy:'game_id'});
   assert.deepEqual(values(mean),[['azul',2.5],['root',4]]);
 });
+
+test('chart presentation guards preserve full result for overlapping, negative and oversized groups',async()=>{
+ const {presentationFor}=await import('../../fabric/weaves/aggregate-view.js');
+ const overlap=run({operation:'count',groupBy:'tags'});assert.equal(presentationFor(overlap,'donut').kind,'table');
+ const negative=run({operation:'sum',field:'players',groupBy:'game'},[{game:'a',players:-1},{game:'b',players:4}]);assert.equal(presentationFor(negative,'donut').kind,'table');assert.equal(presentationFor(negative,'bar').kind,'bar');
+ const many=run({operation:'count',groupBy:'players'},Array.from({length:201},(_,players)=>({players})));assert.equal(presentationFor(many,'bar').kind,'table');assert.equal(many.rows.length,201);
+ const zero=run({operation:'sum',field:'players',groupBy:'game'},[{game:'a',players:0}]);assert.equal(presentationFor(zero,'donut').kind,'table');
+});

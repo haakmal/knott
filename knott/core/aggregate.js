@@ -145,6 +145,11 @@ export function aggregateKnots(config,knots,{schema,context={},referenceLabels=n
 export async function runAggregate(knott,config,{context={}}={}) {
   if (typeof config?.source !== 'string' || !config.source.trim()) throw new Error('Choose a source String.');
   const [schema,knots] = await Promise.all([knott.schema(config.source),knott.get(config.source)]);
+  const labels=await aggregateReferenceLabels(knott,config,schema,knots);
+  return aggregateKnots(config,knots,{schema,context,referenceLabels:labels});
+}
+
+export async function aggregateReferenceLabels(knott,config,schema,knots) {
   const {group} = validateAggregate(config,schema);
   const labels=new Map();
   if (group?.type==='reference') {
@@ -152,5 +157,5 @@ export async function runAggregate(knott,config,{context={}}={}) {
     const display=group.display||target.presentation?.primary||target.fields.find(f=>f.type!=='relation')?.name||'id';
     for (const record of records) labels.set(record.id,fieldLabel(own(record,display),record.id));
   }
-  return aggregateKnots(config,knots,{schema,context,referenceLabels:labels});
+  return labels;
 }

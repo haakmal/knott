@@ -1,6 +1,6 @@
 # Aggregation engine — development reference
 
-**Knott 1.2.0-alpha.1.** Read-only foundation for the forthcoming Aggregate Weave. This checkpoint does not register a new Loom Weave type or publish charts. Existing Counters are unchanged.
+**Knott 1.2.0-alpha.2.** Read-only statistical calculations, saved Aggregate Weaves and lightweight visualisations. Existing Counters are unchanged.
 
 ## Calculation
 
@@ -30,8 +30,42 @@ The result includes `operation`, `field`, `groupBy`, `groupType`, `inputCount`, 
 - Empty ungrouped counts, distinct counts and sums are zero; empty mean, median, min and max are null. Empty grouped populations produce no rows. Inspect `validCount` to distinguish a genuine zero sum from no measurements.
 - Invalid nonempty group or measure values are rejected rather than silently coerced. Floating-point arithmetic has normal JavaScript precision limits. Overflow is rejected.
 - List grouping counts a record once per distinct nonempty category, so membership totals can exceed record totals. `overlappingGroups` warns downstream renderers that these are not exclusive parts of a whole. Reference grouping uses stable IDs even if labels coincide.
-- No implicit cross-String join, relation aggregation, date bucketing, computed Fields, chart rendering, saved Weave definitions or reactive subscriptions are introduced in this checkpoint.
+- No implicit cross-String join, relation aggregation, date bucketing, calculated Fields or connected Threads are introduced in this checkpoint.
 
 ## Local test
 
 From the repository root, `node knott/tests/aggregate-demo.mjs` reads only the existing isolated Games and Play history fixtures and displays grouped counts, averages, distinct count, exact dates and category frequency. Run `node --test knott/tests/aggregate.test.js` for focused tests, or `npm run check` for the full suite and isolated publication build. Neither modifies project data.
+
+## Author an Aggregate Weave
+
+In Loom, choose **New weave → Aggregate**. Name it, select a String, choose the operation, and select a measure Field if required. Grouping is optional. Without a group, use Value or Table. With grouping, choose Bar, Table, or another compatible visualisation. Use the existing Conditions and Selection controls to restrict the population. Preview uses the same runtime as a saved embed and never writes records.
+
+A saved definition keeps the calculation separate from the chart:
+
+```yaml
+- id: plays-by-game
+  name: Plays by game
+  type: aggregate
+  source: plays
+  aggregate:
+    operation: count
+    groupBy: game_id
+    order: value-desc
+  chart: bar
+```
+
+Field names come from your own schema. Select the saved Weave in a Fabric Composed Page, or copy its ordinary embed from Loom. The published runtime loads its own result; the static Page contains the placement, not a baked chart. Save drafts and publish normally. Changing chart presentation does not change the source collection or calculation (choosing Line explicitly sets ascending group order).
+
+### Visualisations
+
+- Value: one total, including an explicit dash for unavailable numeric summaries.
+- Table: full results, contributing record counts, valid and missing values.
+- Bar: grouped comparison, including negative values and a zero baseline.
+- Line: ascending numeric or exact date groups, positioned proportionately along the x axis. Missing measurements break a segment; missing dates are not automatically inserted or zero-filled.
+- Donut: additive counts or sums with exclusive groups. For 1–6 nonnegative groups and a positive total. Otherwise show the full table and a reason. Overlapping lists and non-additive averages are excluded from the donut selector.
+
+Charts include a Data table disclosure. Chart labels distinguish duplicate reference display names by ID. All charts show the full table instead of silently clipping results if there are more than 200 groups. Visual number labels use up to seven significant digits; the table retains the numerical result. The renderer uses SVG, HTML and existing CSS; no chart library, remote assets or telemetry. Themes may override `--knott-chart-ink` and `--knott-chart-series-1` through `--knott-chart-series-6` in their stylesheet.
+
+### Headless results
+
+`mountHeadlessWeave({knott, config, onResult, onStatus})` from `fabric/weaves/runtime.js` accepts the same saved Aggregate configuration. The `onResult` callback receives the usual Weave envelope; its `result` property is the aggregate result above. Call the returned disposer when finished. Standalone aggregates refresh when the client reports changes. Shared Thread filtering, Chain-stage ports, calendar intervals and relational aggregation are deferred to later checkpoints.
