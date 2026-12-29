@@ -111,3 +111,28 @@ test('calendar intervals validate Field types and preserve exact-date definition
  assert.throws(()=>run({operation:'count',groupBy:'date',interval:'month'},[{date:'2025-02-29'}]),/valid calendar date/);
  assert.deepEqual(run({operation:'count',groupBy:'date',interval:'year'},[]).rows,[]);
 });
+
+const ownerSchema={presentation:{primary:'title'},fields:[{name:'title',type:'text'},{name:'available',type:'boolean'},{name:'plays',type:'relation',string:'history',reference:'game',filters:[{field:'included',operator:'eq',value:true}]}]};
+const childSchema={fields:[{name:'game',type:'reference',string:'games'},{name:'players',type:'number'},{name:'included',type:'boolean'}]};
+const owners=[{id:'a',title:'Same',available:true},{id:'b',title:'Same',available:true},{id:'c',title:'Unplayed',available:false}];
+const children=[{id:'p1',game:'a',players:2,included:true},{id:'p2',game:'a',players:4,included:true},{id:'p3',game:'b',players:null,included:true},{id:'p4',game:'c',players:8,included:false},{id:'orphan',game:'unknown',players:9,included:true}];
+const relational=async (cfg={},options={})=>{const {aggregateRelatedKnots}=await import('../core/aggregate.js');return aggregateRelatedKnots({source:'games',relation:'plays',operation:'count',...cfg},owners,{schema:ownerSchema,relatedSchema:childSchema,relatedKnots:children,...options});};
+test('relational left join keeps zero-related owners and stable IDs; relation conditions exclude children',async()=>{
+ const {relatedValues}=await import('../core/aggregate.js');const r=await relational();assert.deepEqual(values(r),[['a',2],['b',1],['c',0]]);assert.equal(r.relatedCount,3);assert.equal(r.matchingCount,3);assert.deepEqual(r.rows.map(x=>x.label),['Same','Same','Unplayed']);assert.equal(relatedValues(r).get('c'),0);
+ assert.deepEqual(values(await relational({selectedIds:['c']})),[['c',0]]);assert.deepEqual(values(await relational({filters:[{field:'available',operator:'eq',value:true}]})),[['a',2],['b',1]]);
+});
+test('related numeric and distinct summaries retain zero, null and missing denominators',async()=>{
+ for(const [operation,value] of Object.entries({sum:6,mean:3,median:3,min:2,max:4,distinct:2})){const r=await relational({operation,field:'players'});assert.equal(r.rows[0].value,value);assert.equal(r.rows[1].value,['sum','distinct'].includes(operation)?0:null);assert.equal(r.rows[1].missingCount,1);assert.equal(r.rows[2].missingCount,0);assert.equal(r.missingMeasureCount,1);}
+});
+test('coverage counts owners not plays; empty selection retains zero coverage groups',async()=>{
+ const r=await relational({relationMode:'coverage'});assert.deepEqual(values(r),[['with-related',2],['without-related',1]]);assert.equal(r.rows.reduce((sum,r)=>sum+r.value,0),3);assert.equal(r.relatedCount,3);assert.deepEqual(values(await relational({relationMode:'coverage',filters:[{field:'id',operator:'eq',value:'missing'}]})),[['with-related',0],['without-related',0]]);
+});
+test('invalid relation contracts, measures and unsupported combinations fail without silently widening',async()=>{
+ for(const cfg of [{relation:'title'},{groupBy:'title'},{interval:'month'},{operation:'sum',field:'game'},{relationMode:'coverage',operation:'mean',field:'players'},{relationMode:'other'}])await assert.rejects(relational(cfg));
+ await assert.rejects(relational({}, {relatedSchema:{fields:[{name:'game',type:'reference',string:'other'},{name:'included',type:'boolean'}]}}),/points to games/);
+ await assert.rejects(relational({}, {relatedKnots:undefined}),/related String/);
+});
+test('read-only client loads related data once and exposes derived values without persistence',async()=>{
+ const reads=[];const client={async schema(s){return s==='games'?ownerSchema:childSchema;},async get(s){reads.push(s);return s==='games'?owners:children;},update(){assert.fail('No writes');}};
+ assert.deepEqual(values(await runAggregate(client,{source:'games',relation:'plays',operation:'count'})),[['a',2],['b',1],['c',0]]);assert.deepEqual(reads,['games','history']);
+});

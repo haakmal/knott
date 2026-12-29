@@ -1,5 +1,6 @@
 /** Read-only statistical operations. No rendering, persistence or client state. */
-import { select } from './conditions.js?v=04.14.1';
+import { assertRelationTarget } from './relations.js';
+import { select, filterKnots } from './conditions.js?v=04.14.1';
 import { assertField } from './validation.js?v=04.14.1';
 import { fieldLabel } from './field-values.js?v=04.14.1';
 
@@ -22,7 +23,9 @@ function fieldsFor(schema) {
 }
 
 /** Validate before fetching related data or performing any calculation. */
-export function validateAggregate(config,schema) {
+export function validateAggregate(config,schema,relatedSchema) {
+  if(config?.relation!==undefined) return validateRelatedAggregate(config,schema,relatedSchema);
+  if(config?.relationMode!==undefined) throw Error('Choose a Relation for relational aggregation.');
   if (!plain(config) || !aggregateOperations.includes(config.operation)) throw new Error('Choose an aggregation operation.');
   const fields = fieldsFor(schema);
   const group = config.groupBy === undefined ? null : fields.get(config.groupBy);
@@ -116,6 +119,7 @@ function calculate(operation,bucket) {
  * Grouped list rows overlap; their counts are not parts of a whole.
  */
 export function aggregateKnots(config,knots,{schema,context={},referenceLabels=new Map()}={}) {
+  if(config?.relation!==undefined) throw Error('Use aggregateRelatedKnots for a relational calculation.');
   const {group,measure} = validateAggregate(config,schema);
   if (!Array.isArray(knots)) throw new Error('Aggregation needs a list of Knots.');
   const matches = select(knots,config,{schema,context});
@@ -168,6 +172,7 @@ export function aggregateKnots(config,knots,{schema,context={},referenceLabels=n
 export async function runAggregate(knott,config,{context={}}={}) {
   if (typeof config?.source !== 'string' || !config.source.trim()) throw new Error('Choose a source String.');
   const [schema,knots] = await Promise.all([knott.schema(config.source),knott.get(config.source)]);
+  if(config.relation!==undefined){const related=await loadAggregateRelation(knott,config,schema,knots);return aggregateRelatedKnots(config,knots,{schema,context,...related});}
   const labels=await aggregateReferenceLabels(knott,config,schema,knots);
   return aggregateKnots(config,knots,{schema,context,referenceLabels:labels});
 }
@@ -182,3 +187,51 @@ export async function aggregateReferenceLabels(knott,config,schema,knots) {
   }
   return labels;
 }
+
+/** A named inverse Relation is the join contract. No stored calculated Fields. */
+function validateRelatedAggregate(config,schema,relatedSchema) {
+  if(!plain(config)||!aggregateOperations.includes(config.operation))throw Error('Choose an aggregation operation.');
+  const relation=fieldsFor(schema).get(config.relation);
+  if(relation?.type!=='relation')throw Error('Choose an existing Relation Field.');
+  if(config.groupBy!==undefined||config.interval!==undefined)throw Error('Relational aggregation groups by source Knot or coverage.');
+  const mode=config.relationMode??'records';
+  if(!['records','coverage'].includes(mode))throw Error('Choose a relational grouping.');
+  if(mode==='coverage'&&config.operation!=='count')throw Error('Coverage counts source Knots.');
+  if(config.operation==='count'?config.field!==undefined:typeof config.field!=='string'||!config.field)throw Error(config.operation==='count'?'Count records does not use a measure Field.':'Choose a related measure Field.');
+  if(config.order!==undefined&&!orderings.has(config.order))throw Error('Choose a valid aggregate ordering.');
+  if(config.selectedIds!==undefined&&(!Array.isArray(config.selectedIds)||config.selectedIds.some(id=>typeof id!=='string'||!id)))throw Error('Selected knots must be a list of IDs.');
+  let measure=null;
+  if(relatedSchema){assertRelationTarget(relation,config.source,relatedSchema);measure=validateAggregate({operation:config.operation,...(config.field!==undefined?{field:config.field}:{})},relatedSchema).measure;}
+  return {relation,measure,group:{name:mode==='coverage'?'coverage':'id',type:'text'},mode};
+}
+export async function loadAggregateRelation(knott,config,schema,fullSource){
+  const {relation}=validateRelatedAggregate(config,schema);
+  const [relatedSchema,relatedKnots]=relation.string===config.source&&Array.isArray(fullSource)?[schema,fullSource]:await Promise.all([knott.schema(relation.string),knott.get(relation.string)]);
+  validateRelatedAggregate(config,schema,relatedSchema);
+  return {relatedSchema,relatedKnots};
+}
+/** Left join via a declared inverse reference. Owner filters and Thread selection
+ * apply only to owners; the Relation's fixed conditions apply to child records. */
+export function aggregateRelatedKnots(config,knots,{schema,relatedSchema,relatedKnots,context={}}={}){
+  if(!relatedSchema||!Array.isArray(relatedKnots))throw Error('Relational aggregation needs its related String.');
+  const {relation,measure,mode,group}=validateRelatedAggregate(config,schema,relatedSchema);
+  const matches=select(knots,config,{schema,context});
+  const owners=new Map(matches.map(record=>[record.id,{record,recordCount:0,values:[],missingCount:0}]));
+  let relatedCount=0,missingMeasureCount=0;
+  for(const child of filterKnots(relatedKnots,relation.filters||[],{schema:relatedSchema})){
+    const b=owners.get(own(child,relation.reference));if(!b)continue;
+    b.recordCount++;relatedCount++;
+    if(measure){const value=readValue(child,measure);if(value===null){b.missingCount++;missingMeasureCount++;}else b.values.push(value);}
+  }
+  const display=schema.presentation?.primary||schema.fields.find(f=>f.type!=='relation')?.name||'id';
+  let rows;
+  if(mode==='coverage'){
+    const withRelated=[...owners.values()].filter(b=>b.recordCount>0).length;
+    rows=[['with-related','With related records',withRelated],['without-related','Without related records',owners.size-withRelated]].map(([key,label,value])=>({key,label,value,recordCount:value,validCount:value,missingCount:0}));
+  }else rows=[...owners].map(([key,b])=>({key,label:fieldLabel(own(b.record,display),key),value:calculate(config.operation,b),recordCount:b.recordCount,validCount:measure?b.values.length:b.recordCount,missingCount:b.missingCount}));
+  const ordering=config.order??'group-asc';
+  rows.sort((a,b)=>{if(ordering.startsWith('value')){if(a.value===null||b.value===null){if(a.value!==b.value)return a.value===null?1:-1;}else if(a.value!==b.value)return cmp(a.value,b.value)*(ordering==='value-desc'?-1:1);}return cmp(a.key,b.key)*(ordering==='group-desc'?-1:1);});
+  return {operation:config.operation,groupBy:group.name,groupType:group.type,field:measure?.name??null,relation:relation.name,relatedString:relation.string,relationMode:mode,relatedCount,inputCount:knots.length,matchingCount:matches.length,excludedGroupCount:0,missingMeasureCount,membershipCount:matches.length,overlappingGroups:false,rows};
+}
+/** Calculated values keyed by source Knot ID, suitable for read-only theme sorting. */
+export function relatedValues(result){if(result?.relationMode!=='records')throw Error('Choose a per-Knot relational result.');return new Map(result.rows.map(row=>[row.key,row.value]));}

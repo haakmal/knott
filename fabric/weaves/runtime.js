@@ -1,5 +1,5 @@
-import {aggregateKnots,aggregateReferenceLabels} from '../../knott/core/aggregate.js?v=1.2.0-alpha.3';
-import {aggregateConfig,validateAggregateWeave,renderAggregate} from './aggregate-view.js?v=1.2.0-alpha.3';
+import {aggregateKnots,aggregateReferenceLabels,aggregateRelatedKnots,loadAggregateRelation} from '../../knott/core/aggregate.js?v=1.2.0-alpha.4';
+import {aggregateConfig,validateAggregateWeave,renderAggregate} from './aggregate-view.js?v=1.2.0-alpha.4';
 /** Small data operations shared by the Loom and ordinary HTML pages. */
 import { FILTER_WEAVE, validateFilterControls } from '../../knott/core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 import { createThreadRegistry } from '../../knott/core/threads.js?v=1.1.0';
@@ -116,7 +116,7 @@ export const counter = knots => knots.length;
 export function runWeave(config, knots, options = {}) {
   const matches = select(knots, config, options);
   if (config.type === 'aggregate') {
-    const result=aggregateKnots(aggregateConfig(config),knots,options);
+    const result=config.aggregate?.relation!==undefined?aggregateRelatedKnots(aggregateConfig(config),knots,options):aggregateKnots(aggregateConfig(config),knots,options);
     return {inputCount:knots.length,matchingCount:matches.length,matches,result};
   }
   if (config.type === MATCHER_WEAVE) {
@@ -321,8 +321,8 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
         selectedRefs=selectedRefs.filter(id=>matcherLabels.has(id));
         updateMatcherControls(matcherSnapshot.choices);
       }
-      let aggregateLabels;
-      if(config.type==='aggregate'){const group=schema.fields.find(f=>f.name===config.aggregate?.groupBy);aggregateReferenceString=group?.type==='reference'?group.string:undefined;aggregateLabels=await aggregateReferenceLabels(knott,aggregateConfig(config),schema,thread?thread.sourceSnapshot().records:knots);if(!alive||current!==ticket||renderOwners.get(root)!==owner)return;}
+      let aggregateLabels,aggregateRelated;
+      if(config.type==='aggregate'){const group=schema.fields.find(f=>f.name===config.aggregate?.groupBy);const relation=schema.fields.find(f=>f.name===config.aggregate?.relation&&f.type==='relation');aggregateReferenceString=relation?.string??(group?.type==='reference'?group.string:undefined);if(relation)aggregateRelated=await loadAggregateRelation(knott,aggregateConfig(config),schema,thread?thread.sourceSnapshot().records:knots);else aggregateLabels=await aggregateReferenceLabels(knott,aggregateConfig(config),schema,thread?thread.sourceSnapshot().records:knots);if(!alive||current!==ticket||renderOwners.get(root)!==owner)return;}
       const display = config.display || schema.presentation?.primary || schema.fields?.find(field=>field.type!=='relation')?.name || 'id';
       if (!headless) output.replaceChildren();
       let result;
@@ -332,7 +332,7 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
       } else if (config.type === MATCHER_WEAVE) {
         result=runWeave(matchConfig(),knots,{context,schema,referenceIds:selectedRefs});
         result={...result, referenceIds:[...selectedRefs], referenceString:matcherSnapshot.referenceString, referenceChoices:matcherSnapshot.choices.map(choice=>({...choice})), matchMode:selectedMode};
-      } else result=runWeave(config,knots,{context,schema,referenceLabels:aggregateLabels});
+      } else result=runWeave(config,knots,{context,schema,referenceLabels:aggregateLabels,...aggregateRelated});
       const {matches}=result;
       if (!headless) {
         status.textContent = `${matches.length} matching ${matches.length === 1 ? 'knot' : 'knots'} of ${knots.length}`;

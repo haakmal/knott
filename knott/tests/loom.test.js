@@ -60,9 +60,10 @@ async function chooseKnot(view, id, checked = true) {
   node.checked = checked; await node.fire('change'); await settle();
   return node;
 }
-async function setup({ items = initial, path = 'data/weaves.yaml', raw } = {}) {
+async function setup({ items = initial, path = 'data/weaves.yaml', raw, relation = false } = {}) {
   confirmation = true;
   const files = new Map(fixtures), manifest = parse(files.get('knott.yaml'));
+  if(relation){const schema=parse(files.get('data/schemas/games.yaml'));schema.fields.push({name:'play_records',label:'Play records',type:'relation',string:'plays',reference:'game_id'});files.set('data/schemas/games.yaml',stringify(schema));}
   manifest.weaves = path; files.set('knott.yaml', stringify(manifest)); files.set(path, raw ?? stringify(items));
   const values = new Map(), storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
   const knott = createKnott({ base: new URL('https://loom.test/'), storage, fetcher: async url => { const source = files.get(new URL(url).pathname.slice(1)); return { ok: source !== undefined, status: source === undefined ? 404 : 200, text: async () => source ?? '' }; } });
@@ -1179,4 +1180,10 @@ await test('Loom saves an Aggregate Thread and calendar interval, then clears th
  assert.equal(view.input('fromThread').value,'history');assert.match(view.host.querySelector('.knott-aggregate-bars').textContent,/2026-09/);assert.deepEqual(view.knott.changes(),[]);
  await view.click('Save');const item=(await view.saved()).find(w=>w.id==='monthly');assert.equal(item.aggregate.interval,'month');assert.equal(item.fromThread,'history');
  await view.edit('aggregateGroup','players','change');assert.equal(view.input('aggregateInterval'),undefined);await view.click('Save');assert.equal((await view.saved()).find(w=>w.id==='monthly').aggregate.interval,undefined);view.controller.destroy();
+});
+
+await test('Loom authors relational aggregates using related schema fields and coverage',async()=>{
+ const view=await setup({relation:true});await view.click('New weave');await view.edit('name','Collection coverage');await view.edit('type','aggregate','change');await view.edit('source','games','change');await view.edit('aggregateRelation','play_records','change');assert.match(view.host.querySelector('.knott-aggregate-bars').textContent,/Azul2/);assert.match(view.host.querySelector('.knott-aggregate-bars').textContent,/Cascadia0/);
+ await view.edit('aggregateOperation','mean','change');await view.edit('aggregateField','players','change');assert.match(view.host.querySelector('.knott-aggregate-bars').textContent,/Azul2.5/);
+ await view.edit('aggregateRelationMode','coverage','change');assert.ok(view.host.querySelector('.knott-aggregate-donut'));assert.deepEqual(view.knott.changes(),[]);await view.click('Save');const item=(await view.saved()).find(w=>w.name==='Collection coverage');assert.deepEqual(item.aggregate,{operation:'count',relation:'play_records',relationMode:'coverage'});assert.equal(item.chart,'donut');view.controller.destroy();
 });
