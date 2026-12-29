@@ -547,3 +547,23 @@ test('saved Chain placement keeps definition and lazy runtime under project pref
   assert.equal(await read(root,'dist/fabric/weaves/chains.yaml'),definition);
   for(const name of ['chain-view.js','chain-embed.js','chain-session.js','chain.css']) assert.equal(await read(root,`dist/fabric/weaves/${name}`),await read(root,`fabric/weaves/${name}`));
 });
+
+test('authored collection and content Pages publish independently of String routes', async t=>{
+  const {root,config}=await fixture(t);
+  config.fabric.pages=[{id:'history',title:'History',path:'history',type:'collection',source:{string:'plays'},layout:'table'},{id:'featured',title:'Featured <game>',path:'featured',type:'content',source:{string:'games',knot:'azul'}}];
+  await write(root,'knott.yaml',config);
+  const result=await publish({root,baseURL:'https://example.test/shelf/'});
+  assert.equal(result.pages,5);assert.equal(result.knots,1);
+  const history=await read(root,'dist/history/index.html'),featured=await read(root,'dist/featured/index.html');
+  assert.match(history,/<h1>History<\/h1>/);assert.match(history,/No records/);assert.match(featured,/Featured &lt;game&gt;/);assert.match(featured,/Read before playing/);assert.match(featured,/href="\/shelf\/fabric\/style.css"/);assert.match(featured,/href="\/shelf\/"/);
+  assert.match(await read(root,'dist/sitemap.xml'),/https:\/\/example.test\/shelf\/featured\//);
+  await read(root,'dist/games/azul/index.html');
+  await absent(root,'dist/plays/index.html');
+});
+test('authored Page path collisions and missing source fail before replacing previous build',async t=>{
+  const {root,config}=await fixture(t);await publish({root});const old=await read(root,'dist/index.html');
+  const page={id:'feature',title:'Feature',path:'games/azul',type:'content',source:{string:'games',knot:'azul'}};
+  config.fabric.pages=[page];await write(root,'knott.yaml',config);await assert.rejects(publish({root}),/Duplicate publishing path/);
+  page.path='feature';page.source.knot='missing';await write(root,'knott.yaml',config);await assert.rejects(publish({root}),/missing Knot/);
+  assert.equal(await read(root,'dist/index.html'),old);
+});

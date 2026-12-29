@@ -1,3 +1,4 @@
+import {assertAuthoredPages, authoredPages} from './pages.js';
 // Ordinary arrays, readable YAML, explicit drafts and commits.
 import {chainPath,chainPathAvailable,assertSavedChains} from './chains.js?v=04.20.2';
 import { parse, stringify, validateData } from './yaml.js';
@@ -240,6 +241,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
   }
   async function schema(name) { return load((await definition(name)).schema); }
   async function assertPageRoutes(manifest, changedName, changedRecords, getRecords = get) {
+    await assertAuthoredPages(manifest,name=>name===changedName?changedRecords:getRecords(name));
     const paths = new Set();
     for (const name of Object.keys(manifest.strings)) {
       const path = stringPath(manifest, name);
@@ -256,7 +258,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     assertSchema(value);
     for (const {field} of referenceSpecs(value)) if (!Object.hasOwn(manifest.strings, field.string)) throw new Error(`Unknown reference string: ${field.string}.`);
     await assertRecords(records, value, other => other === name ? records : get(other));
-    if (manifest.strings[name]?.publish?.enabled) await assertPageRoutes(manifest, name, records);
+    if (manifest.strings[name]?.publish?.enabled || authoredPages(manifest).some(p=>p.source.string===name)) await assertPageRoutes(manifest, name, records);
     return records;
   }
   async function trackedPaths() {
@@ -436,6 +438,8 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     return locked(async () => {
       const manifest = await config();
       if (!Object.hasOwn(manifest.strings, name)) throw new Error(`Unknown string: ${name}.`);
+      const usedPage=authoredPages(manifest).find(p=>p.source.string===name);
+      if(usedPage)throw new Error(`This String is used by Page ${usedPage.title}. Change or remove that Page first.`);
       const removed = manifest.strings[name];
       const files = [safePath(removed.data), safePath(removed.schema)];
       for (const other of Object.keys(manifest.strings)) {
@@ -483,7 +487,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
   }
   async function setFabric(patch) {
     return locked(async () => {
-      if (!isObject(patch) || Object.keys(patch).some(key => !['theme', 'string', 'themes', 'themeSettings'].includes(key))) throw new Error('Unknown fabric setting.');
+      if (!isObject(patch) || Object.keys(patch).some(key => !['theme', 'string', 'themes', 'themeSettings', 'pages'].includes(key))) throw new Error('Unknown fabric setting.');
       const manifest = await config(), next = { ...manifest.fabric, ...copy(patch) };
       if (Object.hasOwn(patch,'themeSettings')) {
         const merged=mergeThemeSettings(manifest.fabric?.themeSettings,patch.themeSettings);
@@ -495,6 +499,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (next.string !== undefined && !Object.hasOwn(manifest.strings, next.string)) throw new Error('Choose an existing home string.');
       if (next.theme!==manifest.fabric?.theme && next.themeSettings?.[next.theme] && !Object.hasOwn(patch.themeSettings||{},next.theme)) await validateThemeOverrides({readFile,schema},{...manifest,fabric:next},next.theme,{fresh:true});
       manifest.fabric = next;
+      if(Object.hasOwn(patch,'pages'))await assertPageRoutes(manifest);
       await stageMany([{ path: 'knott.yaml', source: stringify(manifest) }], '*'); return copy(next);
     });
   }

@@ -1509,7 +1509,7 @@ test('Updates settings discovers a newer release without staging files and suppo
       }return priorFetch(url,options);
     };
     await $('update-settings').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');
-    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('update-notice').getAttribute('aria-label'),/1\.0\.1/);assert.match($('project-detail').textContent,/1\.0\.0/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Core updates only/);assert.equal(JSON.stringify(knott.changes()),before);
+    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('update-notice').getAttribute('aria-label'),/1\.0\.1/);assert.match($('project-detail').textContent,/1\.0\.0/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Development checkpoint/);assert.equal(JSON.stringify(knott.changes()),before);
     const automatic=$('project-detail').querySelector('input');automatic.checked=false;await automatic.fire('change');assert.equal(storage.get(`knott:update-check:${projectBase.href}`),'off');
     await $('project-close').fire('click');await $('update-notice').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');await $('project-close').fire('click');
   }finally{globalThis.fetch=priorFetch;storage.delete(`knott:update-check:${projectBase.href}`);}
@@ -1857,12 +1857,12 @@ await test('Settings is a full workspace: navigation retains theme edits, guards
   const notes=$('detail').querySelectorAll('textarea').find(n=>n.name==='notes');notes.value='Settings keeps this note';await notes.fire('input');notes.focus();
   const before=JSON.stringify(knott.changes());
   try{
-    await $('settings-view').fire('click');assert.equal($('settings-workspace').hidden,false);assert.equal($('project-dialog').open,false);assert.equal($('workspace').hidden,true);assert.equal($('loom-workspace').hidden,true);assert.equal(document.title,'Knott / Settings');assert.equal($('skip-workspace').href,'#settings-workspace');assert.equal($('settings-view').getAttribute('aria-pressed'),'true');
+    await $('settings-menu').fire('click');assert.equal($('settings-workspace').hidden,false);assert.equal($('project-dialog').open,false);assert.equal($('workspace').hidden,true);assert.equal($('loom-workspace').hidden,true);assert.equal(document.title,'Knott / Settings');assert.equal($('skip-workspace').href,'#settings-workspace');assert.equal($('settings-menu').getAttribute('aria-pressed'),'true');
     await chooseProject('website-theme','editorial');const selector=projectField('website-theme');await $('settings-connections').fire('click');assert.equal($('project-state').textContent,'Unsaved');assert.equal(selector.value,'editorial');assert.equal($('settings-connections').getAttribute('aria-pressed'),'true');
     await $('settings-preferences').fire('click');assert.equal($('project-state').textContent,'Unsaved');assert.equal($('appearance-save').hidden,false);await $('appearance').fire('click');assert.equal(projectField('website-theme'),selector);
     confirmAnswer=false;await $('workbench-view').fire('click');assert.equal($('settings-workspace').hidden,false);assert.equal(selector.value,'editorial');assert.equal(JSON.stringify(knott.changes()),before);
-    confirmAnswer=true;await $('workbench-view').fire('click');assert.equal($('settings-workspace').hidden,true);assert.equal($('workspace').hidden,false);assert.equal($('settings-view').getAttribute('aria-pressed'),'false');assert.equal(notes.value,'Settings keeps this note');assert.equal($('detail').querySelectorAll('textarea').find(n=>n.name==='notes'),notes);assert.equal(document.activeElement,notes);assert.equal(JSON.stringify(knott.changes()),before);
-    await $('settings-view').fire('click');await $('settings-preferences').fire('click');assert.equal($('appearance-save').hidden,true);await $('project-close').fire('click');
+    confirmAnswer=true;await $('workbench-view').fire('click');assert.equal($('settings-workspace').hidden,true);assert.equal($('workspace').hidden,false);assert.equal($('settings-menu').getAttribute('aria-pressed'),'false');assert.equal(notes.value,'Settings keeps this note');assert.equal($('detail').querySelectorAll('textarea').find(n=>n.name==='notes'),notes);assert.equal(document.activeElement,notes);assert.equal(JSON.stringify(knott.changes()),before);
+    await $('settings-menu').fire('click');await $('settings-preferences').fire('click');assert.equal($('appearance-save').hidden,true);await $('project-close').fire('click');
   }finally{confirmAnswer=true;if(projectOpen())await $('project-close').fire('click');if(!$('inspector').hidden)await $('close').fire('click');await knott.resetDrafts();}
 });
 
@@ -1872,7 +1872,7 @@ await test('Settings provides named Chain connections for new and existing theme
   fixtureOverrides.set(chainsPath,stringify([{id:'chain',name:'Record a play',stages:[action('record','plays')]},{id:'wrong',name:'Other action',stages:[action('create','games')]},{id:'multiple',name:'Multiple writes',stages:[action('first','plays'),action('second','plays')]}]));
   fixtureOverrides.set(path,stringify({format:1,name:'Chain theme',settings:[{key:'plays',label:'Play history',type:'string',default:'plays',group:'content'},{key:'record',label:'Record play',type:'chain',default:'',chainActionSourceSetting:'plays',group:'connections'},{key:'play_chain',label:'Legacy play Chain',type:'text',default:'',legacy:'playChain',group:'connections'}]}));
   try{
-    await $('settings-view').fire('click');await edit('theme-folder',id);await $('theme-add').fire('click');await $('settings-connections').fire('click');
+    await $('settings-menu').fire('click');await edit('theme-folder',id);await $('theme-add').fire('click');await $('settings-connections').fire('click');
     for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));
     for(const key of ['record','play_chain']){const n=projectField(`theme-setting-${key}`);assert.equal(n.tagName,'SELECT');assert.deepEqual(n.children.map(o=>[o.value,o.textContent]),[['','None'],['chain','Record a play']]);await chooseProject(`theme-setting-${key}`,'chain');}
     await $('settings-content').fire('click');await chooseProject('theme-setting-plays','games');await $('settings-connections').fire('click');const select=projectField('theme-setting-record');assert.ok(select.children.some(o=>o.value==='wrong'));assert.ok(select.children.some(o=>o.value==='chain'&&o.textContent.includes('unavailable')));assert.match(select.parentElement.textContent,/unavailable or targets a different String/);
@@ -1884,7 +1884,7 @@ await test('Settings provides named Chain connections for new and existing theme
 await test('Accessibility is a dedicated local section and preserves pending Website changes',async()=>{
   await knott.resetDrafts();await settleUI();const before=JSON.stringify(knott.changes());
   try{
-    await $('settings-view').fire('click');await chooseProject('website-theme','editorial');await $('settings-accessibility').fire('click');assert.equal($('settings-accessibility').getAttribute('aria-pressed'),'true');assert.equal($('project-state').textContent,'Unsaved');
+    await $('settings-menu').fire('click');await chooseProject('website-theme','editorial');await $('settings-accessibility').fire('click');assert.equal($('settings-accessibility').getAttribute('aria-pressed'),'true');assert.equal($('project-state').textContent,'Unsaved');
     await chooseProject('accessibility-motion','off');await chooseProject('accessibility-contrast','high');await chooseProject('accessibility-textSize','largest');await chooseProject('accessibility-typeface','serif');
     assert.equal(document.documentElement.dataset.motion,'off');assert.equal(document.documentElement.dataset.contrast,'high');assert.equal(document.documentElement.dataset.textSize,'largest');assert.equal(document.documentElement.dataset.typeface,'serif');assert.equal(storage.get('knott-a11y-motion'),'off');assert.equal(JSON.stringify(knott.changes()),before);
     await $('appearance').fire('click');assert.equal(projectField('website-theme').value,'editorial');await $('settings-accessibility').fire('click');await chooseProject('accessibility-motion','system');await chooseProject('accessibility-contrast','system');await chooseProject('accessibility-textSize','normal');await chooseProject('accessibility-typeface','system');
@@ -1895,7 +1895,7 @@ await test('Accessibility is a dedicated local section and preserves pending Web
 await test('mobile Settings dropdown uses existing sections and restores the active choice when departure is cancelled',async()=>{
   await knott.resetDrafts();await settleUI();const before=JSON.stringify(knott.changes());
   try {
-    await $('settings-view').fire('click');const nav=$('settings-section-select');assert.equal(nav.value,'appearance');
+    await $('settings-menu').fire('click');const nav=$('settings-section-select');assert.equal(nav.value,'appearance');
     await chooseProject('website-theme','editorial');nav.focus();nav.value='accessibility';await nav.fire('change');
     assert.equal(nav.value,'accessibility');assert.equal(document.activeElement,nav);assert.equal($('settings-accessibility').getAttribute('aria-pressed'),'true');
     await chooseProject('accessibility-invert','on');await chooseProject('accessibility-contrast','high');await click($('project-detail'),'Restore accessibility defaults');
@@ -1906,4 +1906,20 @@ await test('mobile Settings dropdown uses existing sections and restores the act
     assert.equal(projectField('appearance-accent').value,'monochrome');assert.equal(projectField('appearance-density').value,'comfortable');assert.equal(JSON.stringify(knott.changes()),before);
     confirmAnswer=true;nav.value='repository';await nav.fire('change');assert.equal(nav.value,'repository');assert.equal($('project-title').textContent,'Repository');
   }finally{confirmAnswer=true;if(projectOpen())await $('project-close').fire('click');await knott.resetDrafts();}
+});
+
+await test('Fabric is the third workspace and stages independent Pages without losing edits across navigation',async()=>{
+  await knott.resetDrafts();await settleUI();
+  try{
+    await $('fabric-view').fire('click');const host=$('fabric-workspace');assert.equal(host.hidden,false);assert.equal($('workspace').hidden,true);assert.equal($('loom-workspace').hidden,true);assert.equal(document.title,'Knott / Fabric');assert.equal(document.querySelector('#settings-view'),null);
+    await click(host,'New Page');const field=name=>host.querySelectorAll('input,select').find(n=>n.name===name);
+    field('page-title').value='Featured games';await field('page-title').fire('input');field('page-path').value='featured-games';await field('page-path').fire('input');
+    await $('settings-menu').fire('click');assert.equal(host.hidden,true);await $('project-close').fire('click');assert.equal(host.hidden,false);
+    await $('workbench-view').fire('click');await $('fabric-view').fire('click');assert.equal(field('page-title').value,'Featured games');
+    await click(host,'Save Page');const pages=(await knott.config()).fabric.pages;assert.equal(pages.length,1);assert.equal(pages[0].path,'featured-games');assert.deepEqual(knott.changes().map(c=>c.path),['knott.yaml']);
+    await click(host,'Remove Page');assert.deepEqual((await knott.config()).fabric.pages,[]);
+    await knott.setFabric({pages:[{id:'featured',title:'Featured',path:'featured',type:'content',source:{string:'games',knot:(await knott.get('games'))[0].id}}]});
+    await assert.rejects(knott.remove('games',(await knott.get('games'))[0].id),/missing Knot|referenced/);
+    await assert.rejects(knott.removeString('games'),/used by Page/);
+  }finally{confirmAnswer=true;await $('workbench-view').fire('click');await knott.resetDrafts();await settleUI();}
 });

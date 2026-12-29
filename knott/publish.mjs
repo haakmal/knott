@@ -14,10 +14,11 @@ import {renderReferenceSettings} from './core/reference-themes.js';
 import {renderThemeChromeSettings} from './core/theme-chrome.js';
 import { assertRelationSchemas } from './core/relations.js';
 import {validateProgressive, modulePreloads, startupDataPaths} from './core/progressive-publish.js';
+import {assertAuthoredPages} from './core/pages.js';
 import { normalizeBasePath, knotSlug, stringPath, isEntryOnly } from './core/routes.js';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
-const VERSION = '1.0.0';
+const VERSION = '1.1.0-alpha.1';
 const OUTPUT_MARKER = '.knott-output.json';
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
@@ -233,6 +234,7 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
     const project = await loadProject(root);
     const { config, store, schemas, records, files, sources } = project;
     if ([...files].some(file => file.startsWith(`${out}/`))) throw new Error('The output folder cannot contain source data. Move that data outside the output folder before publishing.');
+    const authored=await assertAuthoredPages(config,name=>records[name]);
     const location = siteLocation(config, { baseURL, basePath });
     basePath = location.basePath;
     const theme = config.fabric?.theme ?? 'index';
@@ -346,6 +348,19 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
         addPage(`${recordPath}index.html`, await composed(detailTemplate, values(title, content, recordPath, model.title, `${basePath}${relative}`, record, name), { templatePath: `${themePath}/${knotFile}`, basePath, requireContent: true },{stringId:name,knotId:record.id}));
         knotCount += 1;
       }
+    }
+    // First-class Pages are opt-in. Do not use a specialised collection template
+    // (which may bind to a different String or replace the supplied content).
+    for (const page of authored) {
+      const name=page.source.string, model=await loadString(store,name,{basePath});
+      const record=page.type==='content'?records[name].find(r=>r.id===page.source.knot):null;
+      const content=record?renderKnotDetails(schemas[name],record,{basePath,references:model.references,referenceFields:model.referenceFields,relations:model.relations}):renderCollectionHTML(model,page.layout||'list');
+      const relative=`${page.path}/`;
+      const pageValues=values(page.title,content,relative,model.title,basePath,record,name);
+      // Authored pages have their own neutral shell; no progressive theme bootstrap.
+      pageValues.head=pageHead({title:page.title,description:description(record),canonical:canonical(relative),image:imageURL(record),compiled,basePath,mediaCSS});
+      const template=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title data-knott-title>Page</title><!--knott:head--><!--/knott:head--><link rel="stylesheet" href="/fabric/style.css"></head><body><header><nav aria-label="Site"><a href="/">Home</a></nav></header><main><h1><!--knott:title-->Page<!--/knott:title--></h1><!--knott:content--><!--/knott:content--></main></body></html>`;
+      addPage(`${relative}index.html`,renderTemplate(template,pageValues,{basePath,requireContent:true}));
     }
     if (location.canonicalBase) {
       reserve(outputs, 'sitemap.xml', 'generated sitemap');

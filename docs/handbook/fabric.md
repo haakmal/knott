@@ -69,3 +69,9 @@ Regions are not another content store or a page builder. The designer owns surro
 ## Chain presentation
 
 A saved Chain can be embedded as a Standard component or executed headlessly by a theme. The website does not inherit Loom's authoring controls. See [Chains](../chains.md) for the embed and execution contract.
+
+## Independent Pages (1.1 development preview)
+
+Fabric now has a dedicated authoring workspace. Collection Pages use a String as their source; Content Pages use one Knot. They have stable IDs and explicit URL paths, independently of generated String and Knot routes. Saving a Page stages the project manifest; publishing builds its route. Source Strings do not need their own publishing routes enabled. Removing a Page does not remove its source.
+
+The first checkpoint uses a neutral page layout. It does not yet change the navigation of an existing theme or provide composed layouts, saved Threads or page-specific Regions. For local testing, build after applying or publishing the saved manifest, then serve `dist`. See `knott/updates/1.1.0-alpha.1.md` for the configuration example and limitations.
