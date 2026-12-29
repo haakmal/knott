@@ -1,8 +1,9 @@
+import {siteNavigation} from './navigation.js?v=1.1.0-alpha.3';
 // Authored destinations are independent of source data and existing routes.
 import { stringPath, knotSlug, isEntryOnly, normalizeBasePath } from './routes.js';
 import { isObject, validKey } from './validation.js';
 import { parse } from './yaml.js';
-import { loadThemeContract } from './theme-contract.js?v=1.1.0-alpha.2';
+import { loadThemeContract } from './theme-contract.js?v=1.1.0-alpha.3';
 import { chainPath, chainPathAvailable, assertSavedChains } from './chains.js?v=04.20.2';
 const reserved = new Set(['knott','data','fabric','docs','dist']);
 const segment = /^[a-z0-9][a-z0-9_-]*$/;
@@ -36,6 +37,7 @@ export function authoredPages(config) {
     if(p.type==='interaction'&&(components.length!==1||components[0].region!=='main'))throw new Error('An Interaction Page needs exactly one main Weave or Chain.');
     ids.add(p.id); routes.add(p.path);
   }
+  siteNavigation(config,pages);
   return pages;
 }
 export function pageHref(page,basePath='/') {return `${normalizeBasePath(basePath)}${page.path}/`;}

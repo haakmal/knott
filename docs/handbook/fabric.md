@@ -116,4 +116,44 @@ Add `layouts/dashboard.html` to that theme. A complete minimal template is:
 
 The publisher fills exactly one complete content slot (or `{{content}}`) with the ordered composition, resolves asset paths and adds the component stylesheet and loader if needed. Do not add a second loader or a specialised catalogue bootstrap to these templates. Existing partials and theme chrome markers can be used. Choose a compatible layout in Fabric; a layout belongs to the declaring theme, and switching to a different theme uses the neutral shell. Missing or malformed selected layouts prevent publication before replacing existing output.
 
-This checkpoint uses three standard placement regions, not arbitrary theme-defined named slots. Global site navigation, reusable Thread definitions, and connected Page-specific collection context follow in later checkpoints. Existing theme files, generated routes and homepage are unchanged. See `knott/updates/1.1.0-alpha.2.md` for the manifest example.
+This checkpoint uses three standard placement regions, not arbitrary theme-defined named slots. Reusable Thread definitions and connected Page-specific collection context follow in a later checkpoint. Existing theme files and generated routes remain unchanged. See `knott/updates/1.1.0-alpha.2.md` for the Page manifest example.
+
+## Website navigation (1.1 development preview)
+
+In Fabric, switch from Pages to Navigation. Create navigation, then add, label, reorder or remove links. Destinations are Home, a saved Page, a published String collection, or an absolute HTTP(S) URL. Only selected destinations appear in the menu. Unlisted Pages remain published and accessible directly. Links to Pages and Strings store their stable IDs, so changing a route updates the menu on the next build. A linked Page cannot be removed, and a linked String cannot be removed or have its publishing disabled, until the corresponding link is removed or changed.
+
+Save Navigation stages `knott.yaml`, not content. The menu preview is read-only. Use theme default restores the original navigation after saving and publishing. An explicitly empty list is different: it displays no links in managed slots.
+
+```yaml
+fabric:
+  # Keep your existing theme, String, pages and other settings.
+  navigation:
+    - label: Home
+      target: {kind: home}
+    - label: History
+      target: {kind: page, id: history}
+    - label: Recipes
+      target: {kind: string, id: recipes}
+    - label: Project notes
+      target: {kind: external, url: 'https://example.org/notes/'}
+```
+
+### Opt a theme into managed navigation
+
+Neutral authored Pages use the configured menu automatically. Existing theme templates and the authored homepage are unchanged unless the theme declares the following optional top-level property in `fabric/themes/<theme>/theme.yaml`:
+
+```yaml
+navigation: true
+```
+
+Place the following paired slot in the desired navigation container in the homepage, collection/Knot templates and any custom Page layouts (or a shared partial included by them):
+
+```html
+<nav aria-label="Site">
+  <!--knott:navigation-->
+  <a href="/">Home</a>
+  <!--/knott:navigation-->
+</nav>
+```
+
+The root-relative fallback is rebased to the project prefix during publication, just like other template links. With managed navigation configured, the publisher replaces the complete slot with escaped anchors in the saved order. Internal links use the project base path; the exact current destination receives `aria-current="page"`. The theme controls all presentation. Keep persistent administrative links, theme controls and other independent navigation outside the slot. A theme without the opt-in, or a template without a slot, keeps its existing navigation. No generated URL is changed by adding or removing menu links. Nested menus and multiple named menu groups are not part of this first navigation contract.

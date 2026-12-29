@@ -1960,3 +1960,26 @@ await test('Fabric chooses declared theme layouts and protects a saved Chain use
     await assert.rejects(knott.stageFile(chainsPath,'[]'),/missing chain choose/);await click(host,'Remove Page');assert.deepEqual((await knott.config()).fabric.pages,[]);
   }finally{confirmAnswer=true;await $('workbench-view').fire('click');fixtureOverrides.delete(contractPath);fixtureOverrides.delete(templatePath);fixtureOverrides.delete(chainsPath);await knott.resetDrafts();await settleUI();}
 });
+
+await test('Fabric navigation stages named links, preserves unsaved editing and protects linked Pages and Strings',async()=>{
+  await knott.resetDrafts();await settleUI();
+  try{
+    await knott.setFabric({pages:[{id:'history',title:'History',path:'history',type:'collection',source:{string:'plays'}}]});
+    await knott.setStringPublishing('games',{enabled:true,path:'games'});
+    await $('fabric-view').fire('click');const host=$('fabric-workspace');
+    await click(host,'Navigation');await click(host,'Create navigation');await click(host,'Add link');
+    const field=name=>host.querySelectorAll('input,select').find(n=>n.name===name);
+    const set=async(name,value,event='input')=>{const f=field(name);assert.ok(f,name);f.value=value;await f.fire(event);};
+    await set('navigation-label-1','Play history');await set('navigation-target-1','page:history','change');
+    await $('settings-menu').fire('click');await $('project-close').fire('click');assert.equal(field('navigation-label-1').value,'Play history');
+    confirmAnswer=false;await click(host,'Pages');assert.ok(field('navigation-label-1'));confirmAnswer=true;
+    await click(host,'Add link');await set('navigation-label-2','Games');await set('navigation-target-2','string:games','change');
+    await click(host,'Add link');await set('navigation-label-3','Reference');await set('navigation-target-3','external','change');await set('navigation-url-3','javascript:alert(1)');
+    const before=(await knott.readFile('knott.yaml'));await click(host,'Save Navigation');assert.equal(await knott.readFile('knott.yaml'),before);
+    await set('navigation-url-3','https://example.org/');await host.querySelectorAll('button').filter(b=>b.getAttribute('aria-label')==='Move link up').at(-1).fire('click');
+    await click(host,'Save Navigation');assert.deepEqual((await knott.config()).fabric.navigation.map(n=>n.label),['Home','Play history','Reference','Games']);assert.deepEqual(knott.changes().map(c=>c.path),['knott.yaml']);
+    await assert.rejects(knott.setFabric({pages:[]}),/missing Page/);await assert.rejects(knott.setStringPublishing('games',{enabled:false}),/published String/);
+    await click(host,'Use theme default');await click(host,'Save Navigation');assert.equal((await knott.config()).fabric.navigation,undefined);
+    await click(host,'Pages');await click(host,'Remove Page');assert.deepEqual((await knott.config()).fabric.pages,[]);
+  }finally{confirmAnswer=true;await $('workbench-view').fire('click');await knott.resetDrafts();await settleUI();}
+});

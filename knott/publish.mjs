@@ -14,11 +14,12 @@ import {renderReferenceSettings} from './core/reference-themes.js';
 import {renderThemeChromeSettings} from './core/theme-chrome.js';
 import { assertRelationSchemas } from './core/relations.js';
 import {validateProgressive, modulePreloads, startupDataPaths} from './core/progressive-publish.js';
+import {resolveNavigation} from './core/navigation.js';
 import {assertAuthoredPages,assertPageAssets,pageThemeLayout,hasPageSource} from './core/pages.js';
 import { normalizeBasePath, knotSlug, stringPath, isEntryOnly } from './core/routes.js';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
-const VERSION = '1.1.0-alpha.2';
+const VERSION = '1.1.0-alpha.3';
 const OUTPUT_MARKER = '.knott-output.json';
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
@@ -139,10 +140,11 @@ export function renderTemplate(source, values, { templatePath = 'index.html', ba
   if (requireContent && !hasContent && !bindingScopes(template).length) throw new Error(`${templatePath}: add a knott:content slot before publishing this template.`);
   const supplied = { ...values, base: escapeHTML(basePath) };
   let hasHead = false;
-  const slots = /<!--\s*knott:(title|content|head|string|backHref)\s*-->[\s\S]*?<!--\s*\/knott:\1\s*-->|\{\{(title|content|base|head|string|backHref)\}\}/gi;
+  const slots = /<!--\s*knott:(title|content|head|string|backHref|navigation)\s*-->[\s\S]*?<!--\s*\/knott:\1\s*-->|\{\{(title|content|base|head|string|backHref)\}\}/gi;
   const slotValue = (match, slot, token) => {
     const name = (slot || token).toLowerCase(), key = name === 'backhref' ? 'backHref' : name;
     if (key === 'head') hasHead = true;
+    if (key === 'navigation' && supplied.navigation === undefined) return match;
     return supplied[key] ?? '';
   };
   // Comments inside <title> are visible text in an unbuilt page. A marked
@@ -324,9 +326,14 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
       if (!resolved) return null;
       try { return new URL(resolved, location.canonicalBase).href; } catch { return null; }
     }
+    function navigation(relative){
+      const items=resolveNavigation(config,{basePath,relative});
+      if(items===null)return undefined;
+      return items.map(item=>`<a href="${escapeHTML(item.href)}"${item.current?' aria-current="page"':''}>${escapeHTML(item.label)}</a>`).join(' ');
+    }
     function values(title, content, relative, string = '', backHref = basePath, record = null, source = selected) {
       return {
-        title: escapeHTML(title), content, string: escapeHTML(string), backHref: escapeHTML(backHref),
+        title: escapeHTML(title), content, ...(contract?.navigation===true?{navigation:navigation(relative)}:{}), string: escapeHTML(string), backHref: escapeHTML(backHref),
         head: pageHead({ title, description: description(record), canonical: canonical(relative), image: imageURL(record), compiled, basePath, mediaCSS, progressive, moduleHints, dataPaths:startupDataPaths(config,progressiveContext,progressive,source) })
       };
     }
@@ -365,9 +372,10 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
       const relative=`${page.path}/`;
       const pageValues=values(page.title,content,relative,model?.title||'',basePath,record,name);
       pageValues.head=pageHead({title:page.title,description:description(record),canonical:canonical(relative),image:imageURL(record),compiled,basePath,mediaCSS});
-      if(placements.length)pageValues.head+=`\n<link rel="stylesheet" href="${escapeHTML(basePath)}fabric/weaves/style.css"><script type="module" src="${escapeHTML(basePath)}fabric/weaves/embed.js?v=1.1.0-alpha.2"></script>`;
+      if(placements.length)pageValues.head+=`\n<link rel="stylesheet" href="${escapeHTML(basePath)}fabric/weaves/style.css"><script type="module" src="${escapeHTML(basePath)}fabric/weaves/embed.js?v=1.1.0-alpha.3"></script>`;
       const layout=pageThemeLayout(page,theme,contract),templatePath=layout?`${themePath}/${layout.template}`:'index.html';
-      const template=layout?await loadTemplate(templatePath):`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title data-knott-title>Page</title><!--knott:head--><!--/knott:head--><link rel="stylesheet" href="/fabric/style.css"></head><body><header><nav aria-label="Site"><a href="/">Home</a></nav></header><main><h1><!--knott:title-->Page<!--/knott:title--></h1><!--knott:content--><!--/knott:content--></main></body></html>`;
+      const template=layout?await loadTemplate(templatePath):`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title data-knott-title>Page</title><!--knott:head--><!--/knott:head--><link rel="stylesheet" href="/fabric/style.css"></head><body><header class="page-nav"><nav aria-label="Site"><!--knott:navigation--><a href="/">Home</a><!--/knott:navigation--></nav></header><main><h1><!--knott:title-->Page<!--/knott:title--></h1><!--knott:content--><!--/knott:content--></main></body></html>`;
+      if(!layout)pageValues.navigation=navigation(relative);
       if(layout && ((template.match(/<!--\s*knott:content\s*-->|\{\{content\}\}/g)||[]).length!==1 || !/<!--\s*knott:content\s*-->[\s\S]*?<!--\s*\/knott:content\s*-->|\{\{content\}\}/.test(template)))throw new Error(`${templatePath}: a Page layout needs exactly one content slot.`);
       let html=renderTemplate(template,pageValues,{templatePath,basePath,requireContent:true});
       if(layout)html=renderThemeChromeSettings(renderReferenceSettings(html,config,theme),config,theme);

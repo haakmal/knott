@@ -1,18 +1,20 @@
 import {el, button, display} from './dom.js';
 import {parse,stringify} from '../core/yaml.js';
-import {authoredPages,pageLayouts,pageTypes,pageRegions,hasPageSource,pageCatalogues} from '../core/pages.js?v=1.1.0-alpha.2';
-import {slugify} from '../core/routes.js';
-import {loadThemeContract} from '../core/theme-contract.js?v=1.1.0-alpha.2';
+import {authoredPages,pageLayouts,pageTypes,pageRegions,hasPageSource,pageCatalogues} from '../core/pages.js?v=1.1.0-alpha.3';
+import {siteNavigation,resolveNavigation} from '../core/navigation.js?v=1.1.0-alpha.3';
+import {slugify,stringPath} from '../core/routes.js';
+import {loadThemeContract} from '../core/theme-contract.js?v=1.1.0-alpha.3';
 
 // Author Pages through declared layouts and ordered components, not arbitrary HTML.
 export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
   let source,config,pages=[],selected=null,form=null,dirty=false,busy=false,loaded=false,preview=false,contract=null,catalogues={weaves:[],chains:[]};
+  let mode='pages',nav=null;
   const clone=v=>structuredClone(v);
   const sidebar=el('aside',null,'fabric-page-list'), detail=el('section',null,'fabric-page-detail');
   host.replaceChildren(sidebar,detail);
   function mark(value){dirty=value;onDirty();}
-  function canLeave(){return !busy&&(!dirty||confirm('Discard the unsaved Page changes?'));}
-  function open(id){preview=false;selected=id;form=id?clone(pages.find(p=>p.id===id)):null;mark(false);render();}
+  function canLeave(){return !busy&&(!dirty||confirm('Discard the unsaved Fabric changes?'));}
+  function open(id){nav=clone(siteNavigation(config,pages));preview=false;selected=id;form=id?clone(pages.find(p=>p.id===id)):null;mark(false);render();}
   async function refresh(){
     if(busy)return;
     if(dirty){catalogues=await pageCatalogues(config,(path,options)=>knott.readFile(path,{...options,fresh:true}));render();return;}
@@ -27,7 +29,19 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
   function field(label,control){const row=el('label',null,'fabric-field');row.append(el('span',label),control);detail.append(row);return control;}
   function text(label,key,placeholder=''){const input=el('input');input.type='text';input.name=`page-${key}`;input.value=form[key]||'';input.placeholder=placeholder;input.addEventListener('input',()=>{form[key]=input.value;mark(true);});return field(label,input);}
   function select(label,items,value,change){const input=el('select');input.name=`page-${label.toLowerCase().replaceAll(' ','-')}`;for(const [key,title] of items){const option=el('option',title);option.value=key;input.append(option);}input.value=value||'';input.addEventListener('change',()=>{if(change(input.value)!==false)mark(true);render();});return field(label,input);}
+  async function saveNavigation(){
+    if(busy||!dirty)return;
+    busy=true;detail.inert=true;sidebar.inert=true;
+    try{
+      const next=clone(config);next.fabric={...next.fabric};
+      if(nav===null)delete next.fabric.navigation;else next.fabric.navigation=clone(nav);
+      siteNavigation(next,pages);
+      await knott.stageConfiguration('knott.yaml',stringify(next),source);
+      source=await knott.readFile('knott.yaml');config=parse(source);pages=authoredPages(config);nav=clone(siteNavigation(config,pages));mark(false);render();notify('Navigation staged. Publish to update the site.');
+    }catch(error){notify(error.message,'error');}finally{busy=false;detail.inert=false;sidebar.inert=false;}
+  }
   async function persist(remove=false){
+    if(mode==='navigation')return saveNavigation();
     if(busy||!form||(!dirty&&!remove))return;
     if(remove&&!confirm('Remove this Page? Its source data will be retained.'))return;
     busy=true;detail.inert=true;sidebar.inert=true;try{
@@ -96,9 +110,45 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
       }
     }catch(error){if(ticket===draw)body.append(el('p',error.message,'hint'));}
   }
+  function renderNavigation(){
+    sidebar.append(el('h2','Navigation'),el('p','Order the links shown in the site menu. Unlisted Pages remain accessible by URL.','hint'));
+    detail.append(el('h2','Site navigation'));
+    if(contract?.navigation!==true)detail.append(el('p','This theme has not opted into managed navigation. Neutral Pages use this menu; existing theme menus are unchanged.','hint'));
+    if(nav===null){
+      detail.append(el('p','Using the theme’s default navigation.','hint'),button('Create navigation',()=>{nav=[{label:'Home',target:{kind:'home'}}];mark(true);render();},'','plus'));
+    }else{
+      const choices=[{label:'Home',target:{kind:'home'}},...pages.map(p=>({label:p.title,target:{kind:'page',id:p.id}})),...Object.entries(config.strings).filter(([id])=>stringPath(config,id)!==null).map(([id,d])=>({label:d.label||id,target:{kind:'string',id}})),{label:'External URL',target:{kind:'external',url:''}}];
+      const key=t=>t.kind+(t.id?':'+t.id:'');
+      for(const [i,item] of nav.entries()){
+        const group=el('section',null,'fabric-component-group'),heading=el('div',null,'fabric-component-row');
+        heading.append(el('strong',`Link ${i+1}`));
+        function action(label,fn,glyph){const b=button('',fn,'icon-button',glyph);b.title=label;b.setAttribute('aria-label',label);return b;}
+        function move(d){[nav[i],nav[i+d]]=[nav[i+d],nav[i]];mark(true);render();}
+        const up=action('Move link up',()=>move(-1),'arrow-up'),down=action('Move link down',()=>move(1),'arrow-down');up.disabled=i===0;down.disabled=i===nav.length-1;
+        heading.append(up,down,action('Remove link',()=>{nav.splice(i,1);mark(true);render();},'trash'));group.append(heading);
+        const input=el('input');input.type='text';input.name=`navigation-label-${i}`;input.value=item.label;input.addEventListener('input',()=>{item.label=input.value;mark(true);drawNavigationPreview();});
+        const picker=el('select');picker.name=`navigation-target-${i}`;
+        for(const c of choices){const o=el('option',c.target.kind==='page'?`${c.label} · Page`:c.target.kind==='string'?`${c.label} · String`:c.label);o.value=key(c.target);picker.append(o);}picker.value=key(item.target);
+        picker.addEventListener('change',()=>{const c=choices.find(c=>key(c.target)===picker.value);if(!c)return;item.target=clone(c.target);mark(true);render();});
+        const label=(text,control)=>{const row=el('label',null,'fabric-field');row.append(el('span',text),control);group.append(row);};
+        label('Label',input);label('Destination',picker);
+        if(item.target.kind==='external'){const url=el('input');url.type='url';url.name=`navigation-url-${i}`;url.value=item.target.url;url.placeholder='https://example.com/';url.addEventListener('input',()=>{item.target.url=url.value;mark(true);drawNavigationPreview();});label('URL',url);}
+        detail.append(group);
+      }
+      detail.append(button('Add link',()=>{nav.push({label:'New link',target:{kind:'home'}});mark(true);render();},'','plus'));
+      if(!nav.length)detail.append(el('p','No links. The managed menu will be empty.','hint'));
+    }
+    const previewBox=el('div',null,'fabric-navigation-preview');
+    function drawNavigationPreview(){previewBox.replaceChildren();if(nav===null)return;try{const items=resolveNavigation({...config,fabric:{...config.fabric,navigation:nav}});for(const item of items){const label=el('span',item.label);label.title=item.href;previewBox.append(label);}if(!items.length)previewBox.append(el('span','No links','muted'));}catch(error){previewBox.append(el('p',error.message,'hint'));}}
+    if(nav!==null){detail.append(el('h3','Menu preview'),previewBox);drawNavigationPreview();}
+    const actions=el('div',null,'fabric-page-actions');actions.append(button('Save Navigation',saveNavigation,'primary'),button('Discard',()=>{mark(false);void refresh().catch(e=>notify(e.message,'error'));}));
+    if(nav!==null)actions.append(button('Use theme default',()=>{if(!confirm('Restore the theme’s default menu?'))return;nav=null;mark(true);render();}));detail.append(actions);
+  }
   let draw=0;
   function render(){
     const ticket=++draw;sidebar.replaceChildren();detail.replaceChildren();
+    const modes=el('div',null,'ui-view-switch');for(const [label,value] of [['Pages','pages'],['Navigation','navigation']]){const b=button(label,()=>{if(mode===value||!canLeave())return;mode=value;open(selected);});b.setAttribute('aria-pressed',String(mode===value));modes.append(b);}sidebar.append(modes);
+    if(mode==='navigation'){renderNavigation();return;}
     const heading=el('div',null,'fabric-pane-heading');heading.append(el('h2','Pages'),button('New Page',add,'','plus'));sidebar.append(heading);
     for(const p of pages){const item=button(p.title,()=>{if(canLeave())open(p.id);},'fabric-page-row');item.append(el('span',`/${p.path}/`,'muted'));item.setAttribute('aria-pressed',String(selected===p.id));sidebar.append(item);}
     if(!pages.length)sidebar.append(el('p','No authored Pages.','hint'));

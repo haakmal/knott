@@ -2,7 +2,7 @@ import {mountLoomLayout} from './loom-layout.js?v=04.20.11';
 import {mountChainPanel,stageKind} from './loom-chains.js?v=04.20.9';
 import {mountChainPreview} from './loom-chain-preview.js?v=04.20.9';
 import { MATCHER_WEAVE, matcherFields } from '../core/reference-matcher.js?v=04.15';
-import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=1.1.0-alpha.2';
+import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=1.1.0-alpha.3';
 import {threadChoice} from './thread-choice.js?v=04.13';
 import { FILTER_WEAVE } from '../core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 import { renderFilterEditor } from './loom-filter.js?v=0.6.0-rc.5&patch=04.13';

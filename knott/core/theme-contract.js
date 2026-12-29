@@ -28,7 +28,8 @@ export function assertThemeSetting(def, value, strings) {
 
 export function assertThemeContract(value) {
   validateData(value);
-  allowed(value,['format','name','version','description','settings','roles','threads','layouts','regions','chrome'],'contract');
+  allowed(value,['format','name','version','description','settings','roles','threads','layouts','regions','chrome','navigation'],'contract');
+  if(own(value,'navigation')&&typeof value.navigation!=='boolean')fail('navigation must be true or false.');
   if(value.format!==1)fail('unsupported format; expected 1.');
   text(value.name,'name');
   for(const key of ['version','description'])if(own(value,key))text(value[key],key);

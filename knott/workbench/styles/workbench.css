@@ -703,3 +703,7 @@ body[data-access="ready"] > #project-login-screen {display:none;}
 .fabric-preview-content table { width:100%; border-collapse:collapse; }
 .fabric-preview-content :is(th,td) { padding:var(--space-2); text-align:left; border-bottom:1px solid var(--border); }
 .fabric-preview-field { display:flex; flex-direction:column; gap:var(--space-1); padding:var(--space-2) 0; }
+.fabric-page-list > .ui-view-switch { align-self:stretch; }
+.fabric-page-list > .ui-view-switch button { flex:1; min-width:0; padding-inline:var(--space-2); }
+.fabric-navigation-preview { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); padding:var(--space-3); border:1px solid var(--border); border-radius:var(--radius); overflow-wrap:anywhere; }
+.fabric-page-detail > .fabric-component-group { min-width:0; }

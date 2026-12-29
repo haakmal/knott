@@ -1,4 +1,4 @@
-import {assertAuthoredPages, authoredPages, assertPageAssets} from './pages.js?v=1.1.0-alpha.2';
+import {assertAuthoredPages, authoredPages, assertPageAssets} from './pages.js?v=1.1.0-alpha.3';
 // Ordinary arrays, readable YAML, explicit drafts and commits.
 import {chainPath,chainPathAvailable,assertSavedChains} from './chains.js?v=04.20.2';
 import { parse, stringify, validateData } from './yaml.js';
@@ -9,7 +9,7 @@ import { assertRelationSchemas, resolveRelations } from './relations.js';
 import { referenceSpecs } from './structured-list.js';
 import { fieldDefaults } from './field-values.js?v=04.14.1';
 import { isThemeSettings, themeSettingsPath, parseManagedSource, assertConfigurationLayout } from './configuration.js';
-import {assertThemeSettingsShape, mergeThemeSettings, validateThemeOverrides, loadThemeContract} from './theme-contract.js?v=1.1.0-alpha.2';
+import {assertThemeSettingsShape, mergeThemeSettings, validateThemeOverrides, loadThemeContract} from './theme-contract.js?v=1.1.0-alpha.3';
 import { assertThemeList, checkTheme } from './themes.js?v=0.6.0-rc.5';
 import {pageCompiledIndex, compiledDigest, readCompiled} from './compiled.js?v=04.11';
 
@@ -459,6 +459,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (weave) throw new Error(`This string is used by the saved weave ${weave.name || weave.id || 'Unnamed weave'}. Change or remove that weave in ${weavePath} first.`);
       if(chainPathAvailable(manifest)){const chains=await load(chainPath,{optional:true});if(chains!==null){assertSavedChains(chains);const used=chains.find(c=>c.stages.some(s=>s.weave?.source===name||Object.values(s.outputs||{}).some(p=>p.source===name)));if(used)throw Error(`This string is used by the saved Chain ${used.name}. Remove or change that stage first.`);}}
       delete manifest.strings[name];
+      authoredPages(manifest);
       if (manifest.fabric?.string === name) {
         const next = Object.keys(manifest.strings)[0];
         if (next) manifest.fabric.string = next;
@@ -489,7 +490,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
   }
   async function setFabric(patch) {
     return locked(async () => {
-      if (!isObject(patch) || Object.keys(patch).some(key => !['theme', 'string', 'themes', 'themeSettings', 'pages'].includes(key))) throw new Error('Unknown fabric setting.');
+      if (!isObject(patch) || Object.keys(patch).some(key => !['theme', 'string', 'themes', 'themeSettings', 'pages', 'navigation'].includes(key))) throw new Error('Unknown fabric setting.');
       const manifest = await config(), next = { ...manifest.fabric, ...copy(patch) };
       if (Object.hasOwn(patch,'themeSettings')) {
         const merged=mergeThemeSettings(manifest.fabric?.themeSettings,patch.themeSettings);
@@ -501,7 +502,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (next.string !== undefined && !Object.hasOwn(manifest.strings, next.string)) throw new Error('Choose an existing home string.');
       if (next.theme!==manifest.fabric?.theme && next.themeSettings?.[next.theme] && !Object.hasOwn(patch.themeSettings||{},next.theme)) await validateThemeOverrides({readFile,schema},{...manifest,fabric:next},next.theme,{fresh:true});
       manifest.fabric = next;
-      if(Object.hasOwn(patch,'pages'))await assertPageRoutes(manifest);
+      if(Object.hasOwn(patch,'pages')||Object.hasOwn(patch,'navigation'))await assertPageRoutes(manifest);
       if(Object.hasOwn(patch,'pages')||Object.hasOwn(patch,'theme'))await assertPageAssets(manifest,readFile);
       await stageMany([{ path: 'knott.yaml', source: stringify(manifest) }], '*'); return copy(next);
     });

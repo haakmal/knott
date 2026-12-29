@@ -577,9 +577,33 @@ test('Fabric composition publishes scoped theme layouts and ordered Weave/Chain 
   config.fabric.pages=[{id:'dashboard',title:'Dashboard',path:'dashboard',type:'composed',source:{},themeLayout:{theme:'index',id:'dashboard'},components:[comp('weave','available-games-count'),comp('chain','choose')]},{id:'pick',title:'Pick',path:'pick',type:'interaction',source:{},components:[comp('chain','choose')]},{id:'feature',title:'Feature',path:'feature',type:'content',source:{string:'games',knot:'azul'},components:[comp('weave','available-games-count','before'),comp('weave','available-game-picker','after')]}];
   await write(root,'knott.yaml',config);const result=await publish({root,baseURL:'https://example.test/fork/'});assert.equal(result.pages,6);
   const dashboard=await read(root,'dist/dashboard/index.html'),pick=await read(root,'dist/pick/index.html'),feature=await read(root,'dist/feature/index.html');
-  assert.match(dashboard,/class="dashboard"/);assert.match(dashboard,/<h1>Dashboard<\/h1>/);assert.match(dashboard,/data-knott-weave="available-games-count"[\s\S]*data-knott-chain="choose"/);assert.match(dashboard,/src="\/fork\/fabric\/weaves\/embed\.js\?v=1\.1\.0-alpha\.2"/);assert.match(dashboard,/href="\/fork\/fabric\/weaves\/style\.css"/);assert.match(pick,/data-knott-chain="choose"/);assert.match(feature,/data-knott-weave="available-games-count"[\s\S]*Read before playing[\s\S]*data-knott-weave="available-game-picker"/);
+  assert.match(dashboard,/class="dashboard"/);assert.match(dashboard,/<h1>Dashboard<\/h1>/);assert.match(dashboard,/data-knott-weave="available-games-count"[\s\S]*data-knott-chain="choose"/);assert.match(dashboard,/src="\/fork\/fabric\/weaves\/embed\.js\?v=1\.1\.0-alpha\.3"/);assert.match(dashboard,/href="\/fork\/fabric\/weaves\/style\.css"/);assert.match(pick,/data-knott-chain="choose"/);assert.match(feature,/data-knott-weave="available-games-count"[\s\S]*Read before playing[\s\S]*data-knott-weave="available-game-picker"/);
   assert.equal(await read(root,'dist/fabric/weaves/chains.yaml'),await read(root,'fabric/weaves/chains.yaml'));
   // A missing component or malformed theme slot cannot destroy an existing output.
   config.fabric.pages[0].components[0].id='missing';await write(root,'knott.yaml',config);await assert.rejects(publish({root}),/missing weave/);assert.equal(await read(root,'dist/dashboard/index.html'),dashboard);
   config.fabric.pages[0].components[0].id='available-games-count';await write(root,'knott.yaml',config);await write(root,'fabric/themes/index/layouts/dashboard.html','<html><head></head><body><!--knott:content--></body></html>');await assert.rejects(publish({root}),/exactly one content slot/);assert.equal(await read(root,'dist/dashboard/index.html'),dashboard);
+});
+
+test('Fabric navigation renders ordered prefix-aware links only into opted-in slots, including neutral Pages',async t=>{
+  const {root,config}=await fixture(t);
+  config.fabric.pages=[{id:'history',title:'History',path:'history',type:'collection',source:{string:'plays'}}];
+  config.fabric.navigation=[{label:'Home',target:{kind:'home'}},{label:'History <&>',target:{kind:'page',id:'history'}},{label:'Shelf',target:{kind:'string',id:'games'}},{label:'External',target:{kind:'external',url:'https://example.org/?a=1&b=2'}}];
+  const slot='<nav aria-label="Site"><!--knott:navigation--><a href="/">Original menu</a><!--/knott:navigation--></nav>';
+  for(const file of ['index.html','fabric/themes/index/index.html','fabric/themes/index/knot.html'])await write(root,file,(await read(root,file)).replace('</body>',slot+'</body>'));
+  await write(root,'knott.yaml',config);await publish({root,baseURL:'https://example.test/fork/'});
+  assert.match(await read(root,'dist/index.html'),/Original menu/);assert.doesNotMatch(await read(root,'dist/index.html'),/History &lt;&amp;&gt;/);
+  assert.match(await read(root,'dist/history/index.html'),/href="\/fork\/history\/" aria-current="page">History &lt;&amp;&gt;/);
+  await write(root,'fabric/themes/index/theme.yaml',{format:1,name:'Index',navigation:true});
+  await publish({root,baseURL:'https://example.test/fork/'});
+  const home=await read(root,'dist/index.html');assert.match(home,/href="\/fork\/" aria-current="page">Home<\/a> <a href="\/fork\/history\/">History &lt;&amp;&gt;<\/a> <a href="\/fork\/games\/">Shelf<\/a> <a href="https:\/\/example.org\/\?a=1&amp;b=2">External/);assert.doesNotMatch(home,/Original menu/);
+  assert.match(await read(root,'dist/games/index.html'),/href="\/fork\/games\/" aria-current="page">Shelf/);
+  assert.doesNotMatch((await read(root,'dist/games/azul/index.html')).match(/<nav aria-label="Site">[\s\S]*?<\/nav>/)[0],/aria-current/);
+  await write(root,'fabric/themes/index/theme.yaml',{format:1,name:'Index',navigation:true,layouts:{page:[{id:'history',label:'History',template:'layouts/history.html',types:['collection']}]}});
+  await write(root,'fabric/themes/index/layouts/history.html','<!doctype html><html><head><title>History</title></head><body>'+slot+'<main>{{content}}</main></body></html>');
+  config.fabric.pages[0].themeLayout={theme:'index',id:'history'};
+  config.fabric.pages[0].path='recent';await write(root,'knott.yaml',config);await publish({root,baseURL:'https://example.test/fork/'});assert.match(await read(root,'dist/index.html'),/href="\/fork\/recent\/"/);
+  assert.match(await read(root,'dist/recent/index.html'),/href="\/fork\/recent\/" aria-current="page">History &lt;&amp;&gt;/);
+  const saved=await read(root,'dist/index.html');config.fabric.pages=[];await write(root,'knott.yaml',config);await assert.rejects(publish({root}),/missing Page/);assert.equal(await read(root,'dist/index.html'),saved);
+  config.fabric.navigation=[];await write(root,'knott.yaml',config);await publish({root});assert.match(await read(root,'dist/index.html'),/<nav aria-label="Site"><\/nav>/);
+  delete config.fabric.navigation;await write(root,'knott.yaml',config);await publish({root});assert.match(await read(root,'dist/index.html'),/Original menu/);
 });
