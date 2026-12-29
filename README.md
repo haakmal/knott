@@ -7,9 +7,9 @@
 
 **A Git-based authoring system for structured content and composable websites.**
 
-Knott separates what information exists, what it does and where it appears. Manage structured content, author reusable interactions, and compose a website from the same underlying data — in a browser, with your repository as the source of truth.
+Knott separates what information exists, what it does and where it appears. Manage structured content, author reusable interactions, interpret information through visualisations, and compose a website from the same underlying data — in a browser, with your repository as the source of truth.
 
-Content lives in human-readable YAML. Themes use ordinary HTML, CSS and JavaScript. Git preserves the history. The standard deployment needs no application server or database.
+Content lives in human-readable YAML. Themes use ordinary HTML, CSS and JavaScript. Git preserves the history. The standard deployment needs no application server or database. Statistical results are calculated from existing records, not stored as duplicate data.
 
 [Handbook](docs/handbook/start.md) · [Reference guides](docs/README.md) · [Releases](https://github.com/haakmal/knott/releases)
 
@@ -18,7 +18,7 @@ Content lives in human-readable YAML. Themes use ordinary HTML, CSS and JavaScri
 | Workbench | Loom | Fabric |
 | --- | --- | --- |
 | **Structure content** | **Compose functionality** | **Compose the website** |
-| Strings, typed Fields, Knots, references, drafts and bulk editing. | Weaves, Chains, typed connections, independent previews and explicit Actions. | Pages, navigation, reusable Threads, theme layouts and component placement. |
+| Strings, typed Fields, Knots, references, drafts and bulk editing. | Weaves, Aggregates, Chains, typed connections, previews and explicit Actions. | Pages, navigation, reusable Threads, theme layouts and component placement. |
 
 Settings lives in the site menu and connects repository access, website configuration, updates, and local appearance and accessibility preferences.
 
@@ -30,12 +30,13 @@ Settings lives in the site menu and connects repository access, website configur
 | Knot | One record with a stable identity. A Knot need not have a page. |
 | Field | A typed property of a Knot, including references and structured lists. |
 | Weave | A reusable operation that reads data or explicitly stages a change. |
+| Aggregate | A read-only Weave for grouped, numeric and relational calculations, with independent visualisation. |
 | Thread | A derived collection. Saved conditions can be reused across Pages; visitor filters remain local to each Page. |
 | Chain | A sequence or graph of connected stages with typed inputs and outputs. |
 | Page | An independent website destination with content, components and a layout. |
 | Fabric | The authoring and presentation layer connecting Pages, components, navigation and themes. |
 
-One collection can power many destinations. A boardgame collection, for example, can supply a shelf, a play-history view, a two-player shortlist and a game picker without duplicating its records. Recipe Book and Boardgame Shelf are independent examples of Knott's core and theme architecture.
+One collection can power many destinations. A boardgame collection, for example, can supply a shelf, a play-history view, a two-player shortlist, a game picker and connected statistics without duplicating its records. Recipe Book and Boardgame Shelf are independent examples of Knott's core and theme architecture.
 
 ## Start
 
@@ -52,7 +53,7 @@ Open `http://localhost:8000/knott/` for the authoring environment, `/` for the w
 ## Author and publish
 
 1. Define and edit Strings, Fields and Knots in Workbench.
-2. Create reusable Weaves and connect Chain stages in Loom.
+2. Create reusable Weaves and connect Chain stages in Loom. Use Aggregates to calculate and visualise stored or related information.
 3. Compose Collection, Content, Composed or Interaction Pages in Fabric. Attach saved Threads where a filtered collection is needed; arrange navigation independently of the data model.
 4. Choose a theme and configure the project through Settings. Themes control design, including opt-in Page layouts and navigation slots.
 5. Save drafts, mark records ready, and review changes before publishing.
@@ -74,6 +75,7 @@ The publisher builds the actual source files into `dist/`; unfinished browser ed
 - [Start and terminology](docs/handbook/start.md)
 - [Structured content](docs/handbook/content.md)
 - [Weaves and Chains](docs/handbook/weaves.md)
+- [Aggregate Weaves and visualisation](docs/aggregate.md)
 - [Fabric, Pages, Threads and navigation](docs/handbook/fabric.md)
 - [Publication and recovery](docs/handbook/publish.md)
 - [Extending Knott](docs/handbook/develop.md)
@@ -89,6 +91,6 @@ Published data is public, including records marked Entry only. Thread conditions
 
 ## Releases
 
-Knott 1.1 introduces independent authored Pages, Fabric navigation and reusable saved Threads on the stable 1.0 foundation. Historical 04.x releases and Git history are retained. Stable releases use major.minor.patch; companion themes have independent versions.
+Knott 1.2 introduces Aggregate Weaves, chart and table presentations, calendar grouping, connected statistics and relational calculations on the 1.1 Fabric Pages foundation. Aggregates are content analytics, not visitor tracking. Historical 04.x releases and Git history are retained. Stable releases use major.minor.patch; companion themes have independent versions.
 
 [Releases](https://github.com/haakmal/knott/releases) · [MIT licence](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

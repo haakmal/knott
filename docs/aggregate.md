@@ -1,6 +1,6 @@
-# Aggregation engine — development reference
+# Aggregate Weaves — reference
 
-**Knott 1.2.0-alpha.4.** Read-only statistical calculations, saved Aggregate Weaves and lightweight visualisations. Existing Counters are unchanged.
+**Knott 1.2.0.** Read-only statistical calculations, saved Aggregate Weaves and lightweight visualisations. Existing Counters are unchanged.
 
 ## Calculation
 

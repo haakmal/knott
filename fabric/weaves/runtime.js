@@ -1,5 +1,5 @@
-import {aggregateKnots,aggregateReferenceLabels,aggregateRelatedKnots,loadAggregateRelation} from '../../knott/core/aggregate.js?v=1.2.0-alpha.4';
-import {aggregateConfig,validateAggregateWeave,renderAggregate} from './aggregate-view.js?v=1.2.0-alpha.4';
+import {aggregateKnots,aggregateReferenceLabels,aggregateRelatedKnots,loadAggregateRelation} from '../../knott/core/aggregate.js?v=1.2.0';
+import {aggregateConfig,validateAggregateWeave,renderAggregate} from './aggregate-view.js?v=1.2.0';
 /** Small data operations shared by the Loom and ordinary HTML pages. */
 import { FILTER_WEAVE, validateFilterControls } from '../../knott/core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 import { createThreadRegistry } from '../../knott/core/threads.js?v=1.1.0';

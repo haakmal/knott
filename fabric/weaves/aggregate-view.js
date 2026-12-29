@@ -1,5 +1,5 @@
 /** Aggregate presentation, independent of storage and calculation. */
-import { aggregateOperations, aggregateIntervals, validateAggregate } from '../../knott/core/aggregate.js?v=1.2.0-alpha.4';
+import { aggregateOperations, aggregateIntervals, validateAggregate } from '../../knott/core/aggregate.js?v=1.2.0';
 export const aggregateCharts = Object.freeze(['value','table','bar','line','donut']);
 export const operationLabels = Object.freeze({count:'Count records',distinct:'Distinct count',sum:'Sum',mean:'Mean',median:'Median',min:'Minimum',max:'Maximum'});
 export const chartLabels = Object.freeze({value:'Value',table:'Table',bar:'Bar chart',line:'Line chart',donut:'Donut chart'});
