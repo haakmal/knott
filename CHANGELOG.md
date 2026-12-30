@@ -1,3 +1,12 @@
+## 1.4.1 — Reviewed browser updates
+
+- Restore the browser installation route from stable 1.4.0 using a legacy-compatible format 1 package.
+- Add format 2 release packages with decoded-byte SHA-256 checks for explicitly scoped PNG icons, and text support for shipped web manifests and server modules.
+- Install mixed byte/text packages through the existing GitHub transport with a reviewed immutable tree, explicit base64 blobs, a single commit and non-force branch update. Ordinary text publication is unchanged.
+- Retain package/file limits, contiguous release chains, conflict blocking, protected project paths and no-migration policy.
+- Provide a verified browser-package generator and catalogue merge helper. Update versioned asset references and release tests.
+- No changes to the persistence runtime, device databases, saved data, themes, UI styling or deployment configuration. Older installations still require the checked 1.4.0 terminal checkpoint.
+
 ## 1.4.0 — Persistence
 
 - Retain repository-backed authoring and publication, independent of Basic and Advanced experience.
