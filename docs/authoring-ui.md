@@ -93,3 +93,7 @@ Reference field selection reuses native controls; Also match uses existing toggl
 ## 1.5.0-alpha.3 — Event lifecycle
 
 No new production Workbench, Loom or Fabric controls. Existing Basic/Advanced visibility remains unchanged. The disposable Vitals event study reuses existing Input and Aggregate components, with ordinary bordered buttons, text status and a wrapping diagnostic event view. Verify narrow/mobile and dark/light layout, keyboard focus, error recovery, and that the event view clears without deleting observations. The diagnostic shows fictional values only, never a production audit log. Native browser review remains outstanding.
+
+## 1.5.0-alpha.4 — Consequential Chains
+
+Advanced Loom adds Watcher to the existing Add stage menu and stage inspector; reuses the eye icon, native selects, typed connections, existing label and bordered action patterns. Basic retains the existing Chain disclosure policy. Watcher preview is a read-only sample simulation, not the manual Chain's Stage mode. A placed Watcher starts disabled and exposes Enable/Stop, a concise text status and latest outcome rows, including partial failures and discarded pending events. No new stylesheet, workspace or global automation settings. Test long String/Field labels, keyboard and dialog focus, narrow widths, dark/light, activation confirmation and status while processing in a native browser. Controller tests verify authoring, saved conditions, simulation, activation and stop, not visual layout. The Vitals fixture uses isolated fictional observations and review entries.

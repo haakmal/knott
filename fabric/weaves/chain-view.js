@@ -1,13 +1,16 @@
 /** Shared Fabric and Loom Chain renderer. Explicit Actions only; no automatic publishing. */
-import {createWeaveChain,resolveChainActionValues} from './chain.js?v=1.5.0-alpha.3';
+import {createWeaveChain,resolveChainActionValues} from './chain.js?v=1.5.0-alpha.4';
 import {createThreadRegistry} from '../../knott/core/threads.js?v=1.1.0';
 import {inputContextKeys} from './input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 import {referenceChoices} from '../../knott/core/references.js?v=04.14.1';
+import {isWatcherChain} from '../../knott/core/watcher-config.js?v=1.5.0-alpha.4';
+import {mountWatcherView} from './watcher-view.js?v=1.5.0-alpha.4';
 const display=v=>Array.isArray(v)?v.map(i=>typeof i==='object'?JSON.stringify(i):String(i)).join(' · '):typeof v==='boolean'?(v?'Yes':'No'):v==null||v===''?'—':typeof v==='object'?JSON.stringify(v):String(v);
 const kindLabel=stage=>stage.kind==='input'?'Input':stage.kind==='selection'?'Selection':stage.kind==='action'?'Action':stage.weave.type==='randomiser'?'Randomiser':stage.weave.type==='counter'?'Counter':'Filtered list';
 
 export function mountChainView({host,knott,chain,onClose,onBusy=()=>{},notify=()=>{},writer,threads:pageThreads,definitions=[],initialMode,basePath="/",presentation="preview",showBack=true}){
   if(!["preview","standard"].includes(presentation))throw Error("Unknown Chain presentation.");
+  if(isWatcherChain(chain))return mountWatcherView({host,knott,chain,writer,presentation,onClose,onBusy,showBack,initialMode});
   const preview=presentation==="preview";
   const direct=knott?.kind==='device'&&knott.writeMode==='direct';
   const canWrite=!!writer&&(preview||initialMode!=="test");

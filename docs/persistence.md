@@ -194,3 +194,7 @@ Nested and combined inverse Reference paths share one resolver across repository
 ## 1.5.0-alpha.3 — Record event lifecycle
 
 The optional `subscribeRecordEvents` interface is now available on repository and device clients. See [Record events](record-events.md) for the envelope, origins, mutation boundaries, exclusions, synthetic Vitals test and delivery limitations. The existing reactive subscription remains separate. No persistent event history or Watcher execution is introduced. Server sync remains snapshot replication only. No data format migration.
+
+## 1.5.0-alpha.4 — Local consequential execution
+
+Watcher Chains run only on explicit activation in a session sharing one event-emitting read/write client. They stage repository drafts or create independent committed device records, with existing provenance for device Actions. No new persisted schema or backup format; Watcher definitions are accepted by device backup validation but session outcomes and queues are not included. No replay when restoring or synchronising, no background processing by the replica. See [Record events and Watchers](record-events.md#consequential-chains). A follow-up failure does not roll back the originating write. Device offline asset dependency closure and shell version advance; keep the explicit static asset list and never cache personal records. Real Vitals deployment remains pending.

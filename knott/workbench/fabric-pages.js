@@ -4,7 +4,7 @@ import {operators} from '../core/conditions.js?v=04.14.1';
 import {el, button, display, icon} from './dom.js';
 import {groupedOptions, weaveKind, threadOptions} from './authoring-choices.js?v=1.2.1';
 import {parse,stringify} from '../core/yaml.js';
-import {authoredPages,pageLayouts,pageTypes,pageRegions,hasPageSource,pageCatalogues} from '../core/pages.js?v=1.5.0-alpha.2';
+import {authoredPages,pageLayouts,pageTypes,pageRegions,hasPageSource,pageCatalogues} from '../core/pages.js?v=1.5.0-alpha.4';
 import {siteNavigation,resolveNavigation} from '../core/navigation.js?v=1.5.0-alpha.2';
 import {slugify,stringPath} from '../core/routes.js';
 import {loadThemeContract} from '../core/theme-contract.js?v=1.5.0-alpha.2';

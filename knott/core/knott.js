@@ -1,8 +1,8 @@
 import {createRecordEvents,recordOrigin} from './record-events.js?v=1.5.0-alpha.3';
 import {assertThreadSchemas,savedThreads} from './saved-threads.js?v=1.5.0-alpha.2';
-import {assertAuthoredPages, authoredPages, assertPageAssets} from './pages.js?v=1.5.0-alpha.2';
+import {assertAuthoredPages, authoredPages, assertPageAssets} from './pages.js?v=1.5.0-alpha.4';
 // Ordinary arrays, readable YAML, explicit drafts and commits.
-import {chainPath,chainPathAvailable,assertSavedChains} from './chains.js?v=04.20.2';
+import {chainPath,chainPathAvailable,assertSavedChains} from './chains.js?v=1.5.0-alpha.4';
 import { parse, stringify, validateData } from './yaml.js';
 import { assertSchema, assertRecords, isObject, validKey } from './validation.js?v=1.5.0-alpha.2';
 import { isEntryOnly, knotSlug, slugify, stringPath } from './routes.js';

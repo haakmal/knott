@@ -6,7 +6,7 @@ import {fieldDefaults} from './field-values.js?v=04.14.1';
 import {referenceSpecs} from './structured-list.js';
 import {assertRelationSchemas,resolveRelations} from './relations.js?v=1.5.0-alpha.2';
 import {sameData} from './layout.js';
-import {assertAuthoredPages} from './pages.js?v=1.5.0-alpha.2';
+import {assertAuthoredPages} from './pages.js?v=1.5.0-alpha.4';
 import {isEntryOnly,knotSlug,slugify,stringPath} from './routes.js';
 
 const copy = structuredClone;

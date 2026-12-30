@@ -1,10 +1,11 @@
 /** Developer-facing Chain adapter for existing read Weaves and explicit create Inputs.
  * Saved Chain definitions can be loaded without changing standalone Weaves. No DOM mounting or publication. */
-import {createChainContext,chainPath,chainPathAvailable,assertSavedChains} from '../../knott/core/chains.js?v=04.20.2';
+import {createChainContext,chainPath,chainPathAvailable,assertSavedChains} from '../../knott/core/chains.js?v=1.5.0-alpha.4';
 import {validateWeave,runWeave,conditionContextKeys} from './runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3';
 import {resolveInputValues,inputContextKeys,inputControl,inputMode} from './input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 import {assertRecords} from '../../knott/core/validation.js?v=1.5.0-alpha.2';
 import {validateData,parse} from '../../knott/core/yaml.js';
+import {describeWatcher,validateWatcherStages,consequentialOrigin} from '../../knott/core/watcher-config.js?v=1.5.0-alpha.4';
 import {filterKnots} from '../../knott/core/conditions.js?v=04.14.1';
 const own=(o,k)=>Object.hasOwn(o,k);
 const scalar=field=>{
@@ -47,6 +48,7 @@ function bindingsFor(weave,schema,connections,action){
 /** Inspect the same ports used by execution, even before all inputs are connected. */
 export function describeWeaveStage(stage,schema){
   const connections=stage.connections??{};
+  if(stage.kind==='watcher')return describeWatcher(stage,schema);
   if(stage.kind==='input')return {id:stage.id,kind:'input',inputs:{},outputs:stage.outputs,connections};
   if(stage.kind==='selection'){const source=stage.weave?.source;if(stage.weave?.type!=='selection'||!source||!schema)throw Error('Selection needs a source String.');return {id:stage.id,kind:'selection',inputs:{collection:records(source)},outputs:{record:record(source),id:{type:'reference',source}},connections};}
   if(!['read','action'].includes(stage.kind))throw Error('Unknown Chain stage kind.');
@@ -65,17 +67,19 @@ export async function loadSavedChains(knott){
 }
 /** Create a page-local Chain using explicit mappings. Input stages only supply data.
  * Read stages consume collection snapshots; Action stages stage one Knot via a supplied writer. */
-export async function createWeaveChain({knott,writer,threads,stages,onError,dryRun=false,random,chainId}={}){
+export async function createWeaveChain({knott,writer,threads,stages,onError,dryRun=false,random,chainId,consequential=false,allowAction=()=>true}={}){
   if(!knott?.schema||!knott?.get)throw Error('A Chain needs a Knott read client.');
   validateData(stages);const config=structuredClone(stages);
   if(!Array.isArray(config)||!config.length||config.length>100)throw Error('A Chain needs 1–100 stages.');
+  validateWatcherStages(config);
+  if(config.some(s=>s.kind==='watcher')&&!consequential)throw Error('Use a Watcher session for a consequential Chain.');
   const graph=[],handlers=Object.create(null),schemas=new Map();
   const schemaFor=async name=>{if(!schemas.has(name))schemas.set(name,await knott.schema(name));return schemas.get(name);};
   for(const stage of config){
     if(stage.kind==='input'){graph.push(describeWeaveStage(stage));continue;}
     const action=stage.kind==='action',weave=stage.weave,connections=stage.connections??{};
     const schema=await schemaFor(weave?.source),description=describeWeaveStage(stage,schema);
-    const {inputs}=description;graph.push(description);if(stage.kind==='selection')continue;
+    const {inputs}=description;graph.push(description);if(stage.kind==='selection'||stage.kind==='watcher')continue;
     handlers[stage.id]=async(values,{isCurrent})=>{
       const client=action&&!dryRun?writer:knott;
       if(action&&!dryRun&&(!client?.add||!client?.schema||!client?.get||client.status?.().storageAvailable!==true))throw Error('Chain Action requires an explicit durable draft writer.');
@@ -90,7 +94,8 @@ export async function createWeaveChain({knott,writer,threads,stages,onError,dryR
         const existing=await client.get(weave.source);let id='chain-check';while(existing.some(r=>r.id===id))id+='-new';
         await assertRecords([...existing,{...supplied,id}],currentSchema,name=>client.get(name));
         if(!isCurrent())throw Error('Chain Action no longer current.');
-        const created=dryRun?{...supplied,id}:await client.add(weave.source,supplied,...((client.writeMode==='direct'||client.subscribeRecordEvents)?[{provenance:{source:'fabric',origin:chainId?`${chainId}/${stage.id}`:stage.id}}]:[]));return {record:created,id:created.id};
+        if(!dryRun&&!allowAction())throw Error('Watcher stopped before the Action started.');
+        const created=dryRun?{...supplied,id}:await client.add(weave.source,supplied,...((client.writeMode==='direct'||client.subscribeRecordEvents)?[{provenance:{source:'fabric',origin:consequential?consequentialOrigin(chainId,stage.id):chainId?`${chainId}/${stage.id}`:stage.id}}]:[]));return {record:created,id:created.id};
       }
       let collection;
       if(weave.fromThread){if(!threads?.open)throw Error('Provide the page Thread registry.');const view=await threads.open(weave.fromThread,weave.source).ready();if(view.status!=='ready')throw Error(view.error||'Thread is not ready.');collection=view.records;}
