@@ -198,3 +198,7 @@ The optional `subscribeRecordEvents` interface is now available on repository an
 ## 1.5.0-alpha.4 — Local consequential execution
 
 Watcher Chains run only on explicit activation in a session sharing one event-emitting read/write client. They stage repository drafts or create independent committed device records, with existing provenance for device Actions. No new persisted schema or backup format; Watcher definitions are accepted by device backup validation but session outcomes and queues are not included. No replay when restoring or synchronising, no background processing by the replica. See [Record events and Watchers](record-events.md#consequential-chains). A follow-up failure does not roll back the originating write. Device offline asset dependency closure and shell version advance; keep the explicit static asset list and never cache personal records. Real Vitals deployment remains pending.
+
+## Alpha.5 — Application starter
+
+The standalone Vitals starter is now generated explicitly from an accepted alpha.5 checkout. See [Standalone applications](standalone-applications.md) for the CLI and test procedure. It uses an immutable versioned shell, isolated synthetic/empty datasets, native Aggregate count Weaves, typed observation Strings and custom interaction/report presentation. The core adapter, sync and Watcher contracts are unchanged. Protected deployment and real-device recovery remain alpha.6 work.
