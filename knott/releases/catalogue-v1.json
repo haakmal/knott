@@ -76,6 +76,17 @@
       "tag": "v1.4.0",
       "archive": "knott-1.4.0-persistence-update.tar",
       "manifest": "knott-1.4.0-persistence-manifest.json"
+    },
+    {
+      "version": "1.4.1",
+      "baseRelease": "1.4.0",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Restores reviewed browser installation from 1.4.0; adds explicit byte-aware packages for restricted core PNG icons, manifests and server modules. Existing project data, themes, storage and editorial publication are unchanged. No migration.",
+      "tag": "v1.4.1",
+      "archive": "knott-1.4.1-reviewed-updates-update.tar",
+      "manifest": "knott-1.4.1-reviewed-updates-manifest.json",
+      "browserSha256": "08381b3b52efa5783b1fb0520d743762dc461df7769b123d87cce4ee6d323ca8"
     }
   ]
 }
