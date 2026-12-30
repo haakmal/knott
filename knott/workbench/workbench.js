@@ -1,3 +1,4 @@
+import {createExperience} from './experience.js?v=1.3.0-alpha.1';
 import {mountFabricPages} from './fabric-pages.js?v=1.2.2';
 import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=04.20.2';
 import {openQuickAdd,validateQuickAdd} from './quick-add.js?v=04.19.3';
@@ -6,7 +7,7 @@ import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bul
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=1.2.2';
 import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=1.2.1';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.2.2';
+import {developmentRelease,installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.3.0-alpha.1';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -61,7 +62,7 @@ let benchPending = new Set(), benchRefresh = null;
 let projectManifest, projectConfigTicket=0;
 let projectEditor = null, projectReturnFocus = null, pendingProjectFocus = null;
 let settingsVisible=false, activeSettingsSection="appearance";
-const websiteSections={preferences:'settings-preferences',accessibility:'settings-accessibility',appearance:'appearance',content:'settings-content',connections:'settings-connections',regions:'settings-regions',mappings:'settings-mappings',advanced:'settings-advanced'};
+const websiteSections={experience:'settings-experience',preferences:'settings-preferences',accessibility:'settings-accessibility',appearance:'appearance',content:'settings-content',connections:'settings-connections',regions:'settings-regions',mappings:'settings-mappings',advanced:'settings-advanced'};
 const settingsSections={...websiteSections,'local-lock':'local-lock-settings',configuration:'configuration',drafts:'draft-recovery',updates:'update-settings',repository:'project-settings',publishing:'publishing-settings'};
 let connectionAttempt = 0, connecting = false;
 let stopObservingTable = () => {};
@@ -69,6 +70,7 @@ let recordSnapshot = null, renderedKnots = null, editorialFilter='all', readyBas
 let selectionMode=false, selectionScope=null, selectionKeys=new Set(), selectionAnchor=null, selectionItems=new Map();
 const workspaceFocus = { workbench: null, loom: null };
 const projectRoot = new URL('../../', import.meta.url).href;
+const experiencePreferences=createExperience({project:projectRoot});
 const updateChecks=updatePreference(projectRoot);
 const updates=createUpdateDiscovery({onChange:renderUpdateStatus});
 const localEditorialScope=draftScope(projectRoot);
@@ -1367,6 +1369,19 @@ function appearance(section='appearance') {
   const manifest=projectManifest;
   const current = projectPanel('Appearance', 'appearance');
   if (!current) return;
+  const experience=el('section',null,'settings-form-section');
+  const authoringLevel=formField('Authoring level',experiencePreferences.level,value=>{
+    if(!experiencePreferences.setLevel(value))notify('This preference will last for this visit only.');
+  },{options:[{value:'basic',label:'Basic'},{value:'advanced',label:'Advanced'}]});
+  authoringLevel.input.name=authoringLevel.input.id='authoring-level';
+  authoringLevel.wrapper.querySelector('label').htmlFor=authoringLevel.input.id;
+  const explanation=el('p','Basic: content, pages and common Weaves. Advanced: all authoring tools.','field-hint');
+  explanation.id='authoring-level-description';
+  authoringLevel.input.setAttribute('aria-describedby',explanation.id);
+  experience.append(authoringLevel.wrapper,explanation,el('p','This browser preference does not change project data or publication. Workspace disclosure will follow in later checkpoints.','hint'),button('Restore experience default',()=>{
+    if(!experiencePreferences.reset())notify('This preference will last for this visit only.');
+    authoringLevel.input.value=experiencePreferences.level;
+  },'settings-reset','undo'));
   const heading = el('div', null, 'section-heading');
   heading.append(el('h3', 'Workbench'), helpHint('Mode and density apply immediately in this browser. They do not change the website or create project drafts.', 'Help: Workbench appearance'));
   const mode = formField('Mode', appearancePreferences.mode, appearancePreferences.setMode, {
@@ -1400,7 +1415,7 @@ function appearance(section='appearance') {
   }
   accessibility.append(button('Restore accessibility defaults',()=>appearancePreferences.resetAccessibility(),'settings-reset','undo'));
   const websiteHost=el('div',null,'settings-website');
-  $('project-detail').append(preferences,accessibility,websiteHost);
+  $('project-detail').append(experience,preferences,accessibility,websiteHost);
   let website, activeSection=section;
   const saveAppearance = safe(async () => {
     if (projectEditor !== current || uiBusy || !website?.dirty || website.checking) return;
@@ -1423,17 +1438,17 @@ function appearance(section='appearance') {
       if (projectEditor !== current) return;
       current.dirty = dirty; $('project-state').textContent = dirty ? 'Unsaved' : '';
       save.disabled = !dirty || checking;
-      save.hidden=['preferences','accessibility'].includes(activeSection)&&!dirty;
+      save.hidden=['experience','preferences','accessibility'].includes(activeSection)&&!dirty;
     },
     onError: showError
   });
   const scope=el('span','Project settings · Save stages changes locally','field-hint');
   $('project-actions').append(scope,el('span', null, 'grow'), button('Done', () => closeProject(), ''), save);
   current.showSection=section=>{
-    activeSection=section;const local=['preferences','accessibility'].includes(section);preferences.hidden=section!=='preferences';accessibility.hidden=section!=='accessibility';websiteHost.hidden=local;save.hidden=local&&!website.dirty;
+    activeSection=section;const local=['experience','preferences','accessibility'].includes(section);experience.hidden=section!=='experience';preferences.hidden=section!=='preferences';accessibility.hidden=section!=='accessibility';websiteHost.hidden=local;save.hidden=local&&!website.dirty;
     website.showSection(local?'appearance':section);
     scope.textContent=local?(website.dirty?'Local preferences apply immediately. Website changes are pending.':'Local preferences apply immediately.'):'Project settings · Save stages changes locally';
-    selectSettingsSection(section,({preferences:'Preferences',accessibility:'Accessibility',appearance:'Appearance',content:'Content',connections:'Connections',regions:'Regions',mappings:'Field mappings',advanced:'Advanced'})[section]);
+    selectSettingsSection(section,({experience:'Experience',preferences:'Preferences',accessibility:'Accessibility',appearance:'Appearance',content:'Content',connections:'Connections',regions:'Regions',mappings:'Field mappings',advanced:'Advanced'})[section]);
     if(document.activeElement!==$('settings-section-select'))$(websiteSections[section]).focus();
   };
   current.showSection(section);
@@ -1668,6 +1683,7 @@ function renderUpdateStatus(){
 function openUpdates(){
   const current=projectPanel('Updates','updates');if(!current)return;
   const root=$('project-detail');
+  root.append(el('p','Development checkpoint. Use the local checkpoint installer, not public browser updates.','hint'));
   const source=el('a',releaseRepository);source.href=releaseRepository;source.target='_blank';source.rel='noopener noreferrer';root.append(source);
   const automatic=toggle('Check automatically when Workbench opens',updateChecks.automatic,value=>{
     if(!updateChecks.setAutomatic(value))notify('Could not save this preference in browser storage. It applies for this visit only.','error');
@@ -1683,7 +1699,7 @@ function renderUpdates(current){
   root.replaceChildren();current.updateCheck.disabled=state.status==='checking';
   if(updateReceipt){renderUpdateReceipt(root);return;}
   const versions=el('div',null,'update-versions');
-  for(const [label,value] of [['Installed version',installedRelease],['Available version',plan?.latest?.version||'—']]){
+  for(const [label,value] of [['Development checkpoint',developmentRelease],['Stable baseline',installedRelease],['Available version',plan?.latest?.version||'—']]){
     const col=el('div');col.append(el('p',label,'muted'),el('h3',value));versions.append(col);
   }root.append(versions);
   if(state.status==='idle')root.append(el('p','Not checked yet.'));

@@ -4,13 +4,16 @@ Workbench, Loom, Fabric and Settings share project context. Open Settings from t
 
 | Section group | Responsibility |
 | --- | --- |
-| Local | Preferences, Accessibility, Login |
+| Local | Experience, Preferences, Accessibility, Login |
 | Website | Appearance, Content, Connections, Regions, Field mappings, Advanced |
 | Project | Repository, Publishing, Configuration, Drafts, Updates |
 
 Website sections are populated by the selected theme's contract. Use named Weave and Chain selectors to connect existing configurations. A selector checks declared compatibility; a specific theme may require additional validation at runtime. Use theme value removes an override. Theme selection does not rewrite the authored homepage.
 
 ## Local preferences
+
+Experience selects Basic or Advanced authoring. In the alpha.1 foundation the preference is saved in this browser for the current project; workspace disclosure is not yet applied. Advanced is the fallback if no valid preference exists. The preference never stages a file or changes the project schema, and its reset is independent of appearance and accessibility. See the [Authoring UI contract](authoring-ui.md) for the development rules and review ledger.
+
 
 The appearance shortcut cycles Automatic, Light and Dark. Preferences includes mode, density and accent. Accessibility provides system/high contrast, inverted appearance, reduced motion, text size and typeface. Restore preference defaults and Restore accessibility defaults are independent. These controls affect the authoring application, not Fabric's visual identity. They do not establish WCAG conformance on their own.
 

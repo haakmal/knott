@@ -447,7 +447,7 @@ await test('Appearance separates browser preferences from pending website select
   const before=knott.changes(),original=(await knott.config()).fabric.theme;
   await $('appearance').fire('click');
   assert.deepEqual($('project-detail').querySelectorAll('h3').map(node=>node.textContent),['Workbench','Accessibility','Website']);
-  assert.deepEqual($('project-detail').querySelectorAll('select').map(node=>node.name),['appearance-mode','appearance-density','appearance-accent','accessibility-motion','accessibility-contrast','accessibility-invert','accessibility-textSize','accessibility-typeface','website-theme']);
+  assert.deepEqual($('project-detail').querySelectorAll('select').map(node=>node.name),['authoring-level','appearance-mode','appearance-density','appearance-accent','accessibility-motion','accessibility-contrast','accessibility-invert','accessibility-textSize','accessibility-typeface','website-theme']);
   assert.equal($('appearance-save').disabled,true);
   assert.equal($('theme-preview').href,new URL(`fabric/themes/${original}/`,projectBase).href);
   assert.equal($('theme-preview').target,'_blank');assert.equal($('theme-preview').rel,'noopener');
@@ -1286,7 +1286,7 @@ await test('control icons and menu order remain consistent across compact and de
   assert.match(css,/\.settings-mobile-navigation \{ display:block; \}/);
   assert.match(css,/\.settings-section-list \{ display:none; \}/);
   const sectionOptions=[...page.match(/<select id="settings-section-select"[\s\S]*?<\/select>/)[0].matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]);
-  assert.deepEqual(sectionOptions,['preferences','accessibility','local-lock','appearance','content','connections','regions','mappings','advanced','repository','publishing','configuration','drafts','updates']);
+  assert.deepEqual(sectionOptions,['experience','preferences','accessibility','local-lock','appearance','content','connections','regions','mappings','advanced','repository','publishing','configuration','drafts','updates']);
 });
 
 await test('inspector view switch persists in footer without losing edits or bypassing source validation',async()=>{
@@ -1509,7 +1509,7 @@ test('Updates settings discovers a newer release without staging files and suppo
       }return priorFetch(url,options);
     };
     await $('update-settings').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');
-    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('update-notice').getAttribute('aria-label'),/1\.2\.3/);assert.match($('project-detail').textContent,/1\.2\.2/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Installed version/);assert.equal(JSON.stringify(knott.changes()),before);
+    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('update-notice').getAttribute('aria-label'),/1\.2\.3/);assert.match($('project-detail').textContent,/1\.2\.2/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Development checkpoint/);assert.equal(JSON.stringify(knott.changes()),before);
     const automatic=$('project-detail').querySelector('input');automatic.checked=false;await automatic.fire('change');assert.equal(storage.get(`knott:update-check:${projectBase.href}`),'off');
     await $('project-close').fire('click');await $('update-notice').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');await $('project-close').fire('click');
   }finally{globalThis.fetch=priorFetch;storage.delete(`knott:update-check:${projectBase.href}`);}
@@ -1891,6 +1891,24 @@ await test('Accessibility is a dedicated local section and preserves pending Web
   }finally{confirmAnswer=true;if(projectOpen())await $('project-close').fire('click');await knott.resetDrafts();}
 });
 
+
+await test('Experience is a local preference and preserves pending website settings',async()=>{
+  await knott.resetDrafts();await settleUI();const before=JSON.stringify(knott.changes());
+  const key=`knott:experience:${projectBase.href}`;
+  try{
+    await $('settings-menu').fire('click');await chooseProject('website-theme','editorial');
+    const nav=$('settings-section-select');nav.focus();nav.value='experience';await nav.fire('change');
+    assert.equal(document.activeElement,nav);assert.equal($('project-title').textContent,'Experience');
+    assert.equal($('settings-experience').getAttribute('aria-pressed'),'true');assert.equal($('project-state').textContent,'Unsaved');
+    assert.equal(projectField('authoring-level').value,'advanced');
+    await chooseProject('authoring-level','basic');assert.equal(storage.get(key),'basic');assert.equal(JSON.stringify(knott.changes()),before);
+    await $('appearance').fire('click');assert.equal(projectField('website-theme').value,'editorial');
+    await $('settings-experience').fire('click');assert.equal(projectField('authoring-level').value,'basic');
+    await $('project-close').fire('click');await $('settings-experience').fire('click');
+    assert.equal(projectField('authoring-level').value,'basic');assert.equal($('appearance-save').hidden,true);
+    await click($('project-detail'),'Restore experience default');assert.equal(projectField('authoring-level').value,'advanced');assert.equal(storage.get(key),'advanced');assert.equal(JSON.stringify(knott.changes()),before);
+  }finally{confirmAnswer=true;if(projectOpen())await $('project-close').fire('click');await knott.resetDrafts();}
+});
 
 await test('mobile Settings dropdown uses existing sections and restores the active choice when departure is cancelled',async()=>{
   await knott.resetDrafts();await settleUI();const before=JSON.stringify(knott.changes());
