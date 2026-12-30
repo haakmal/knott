@@ -1,6 +1,6 @@
 # Persistence architecture
 
-Development checkpoint 1.4.0-alpha.2. The repository bridge and device record adapter are opt-in development modules, not selectable production storage modes. Repository-backed Knott remains the production path. The contract is intended for self-contained applications, not a Knott-operated cloud service or user-account system.
+Development checkpoint 1.4.0-alpha.3. The device record adapter now supports explicitly mounted Fabric inputs and Chains, but is not a selectable production storage mode. Repository-backed Knott remains the production path. The contract is intended for self-contained applications, not a Knott-operated cloud service or user-account system.
 
 ## Current source audit
 
@@ -39,7 +39,7 @@ The following are explicitly outside the record interface: YAML source editing, 
 ## Roadmap and safeguards
 
 - Alpha.2: device adapter using IndexedDB; project-scoped storage, transaction completion, schema validation, revision/conflict behavior and actual browser tests. Do not silently fall back to memory if persistence fails.
-- Alpha.3: wire direct recording in Fabric and suitable Workbench paths; provenance separate from author fields, recording time distinct from creation time. No identity system. Existing repository records need no metadata migration.
+- Alpha.3: opt-in direct recording through existing Fabric Input Weaves and Chain Actions, plus sidecar provenance. Workbench raw YAML, draft and schema editing remain repository-specific. No identity system. Existing repository records need no metadata migration.
 - Alpha.4: portable backup/restore, offline application shell and explicit data separation; no private records in generated public files. Test browser storage loss, interrupted transactions and restore validation.
 - Alpha.5: optional self-hosted service implementing the same contract, protected by deployment-level access controls, no public unauthenticated API. Define revisions, idempotency, sync conflicts and deletion semantics before wiring. No centrally operated service.
 - Stable: consolidate verified paths, documentation and UI review. Device and server options must not be shown as available before implemented. Basic and Advanced remain independent of persistence.
@@ -64,3 +64,29 @@ This bounded snapshot approach prioritises consistency for small manually record
 ### Testing
 
 Run `node --test knott/tests/device-record-adapter.test.js knott/tests/record-adapter.test.js`. The device unit tests use an asynchronous transaction model, not native IndexedDB. For a native browser check, start `npm run dev` and open `/knott/tests/device-browser.html` on the same local development server. Click Run browser check. It uses a uniquely named fictional database and deletes it after closing its connections. No production records are touched. Native browser execution remains unverified in the development container.
+
+
+## Device recording and provenance (alpha.3)
+
+Device-backed runtime callers must use the same explicit read/write client. Existing `mountWeave` and `mountWeaves` support direct Input saving through this client; `mountSavedChain` uses the same writer, and `openSavedChainSession` accepts explicit `mode: 'direct'`. Read-only and preview operations never persist. Repository clients still stage and optionally Push through their existing workflow. Direct device inputs say **Save** and **Saved on this device**; they have no Push action or Workbench draft link. A successful transaction notifies mounted Aggregates and Threads through the existing subscription interface. No automatic storage selection or repository import is introduced.
+
+```js
+import {openDeviceRecordAdapter} from './knott/core/device-record-adapter.js';
+import {createDeviceApplicationClient} from './knott/core/device-application.js';
+import {mountWeaves} from './fabric/weaves/runtime.js';
+const adapter = await openDeviceRecordAdapter({projectKey, config, schemas});
+const client = await createDeviceApplicationClient(adapter, {
+  'fabric/weaves/saved.yaml': savedWeaveYAML,
+  'fabric/weaves/chains.yaml': savedChainYAML
+});
+const dispose = await mountWeaves(document, {knott: client, writer: client});
+// At teardown: dispose(); adapter.close();
+```
+
+The optional definition map accepts only the configured saved Weave file and the managed Chain file, as explicitly supplied text; it does not expose arbitrary repository reads. Use a single client instance for all connected components. The existing normal Git embed loader still uses the repository client. Workbench editing, schema authoring, publisher, storage picker, automatic cross-tab refresh, backup, offline shell and sync are not device-integrated in this checkpoint.
+
+Provenance is a device-side snapshot array separate from record values. It is written in the same revision-checked transaction as the record. `adapter.provenance(string, id)` returns a detached entry or null. New records capture `createdAt`, `updatedAt`, `source`, `origin`, `lastSource`, `lastOrigin`, and `revision` (1 on first mutation). Timestamps use UTC ISO strings from the device clock; they are distinct from user-defined measurement dates. Updates preserve creation provenance and increment revision only for changed values. Existing alpha.2 or seeded records have no creation provenance; first edits retain unknown creation time/origin rather than inventing history. Removal removes the metadata alongside the record. No user identities, tamper-proof audit trail, medical interpretations or schema fields are introduced. Older alpha tabs should be closed before using this checkpoint.
+
+For explicitly authored device operations, `add(string,data,{provenance:{source:'api',origin:'example'}})` and `update(string,id,patch,{expected,provenance:{source:'import'}})` support sources `fabric`, `workbench`, `import`, `api`. Ordinary direct API calls default to `api`; Input Weaves automatically set `fabric` and their saved ID; Chain Actions set `fabric` and `chainId/stageId`. Workbench and import labels are supported for callers, but their UI entry points have not been wired to device storage. Repository records are unchanged. Provenance is not presently an Aggregate Field.
+
+Run the focused tests with `node --test knott/tests/device-record-adapter.test.js knott/tests/input-weaves.test.js knott/tests/chains.test.js`. Start the development server and open `/knott/tests/device-recording.html` for a manual native IndexedDB recording test. Record fictional numeric samples in the existing Input form and Chain, verify the live count and provenance, reload, then remove the dedicated test database. The test database is separate from all existing data. Native browser execution remains unverified in the container; use synthetic values only until backup/restore and offline operation are validated.

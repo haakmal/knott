@@ -73,3 +73,5 @@ Before consolidation, verify Advanced -> Basic -> Advanced with a project contai
 | 1.4.0-alpha.1 | Experience lists included capabilities only, existing check icon, shorter Basic column, same native radio selection. Shared processing spinner and fill use accent; success/error use semantic tokens. No new control patterns. | Desktop and stacked mobile comparison, long labels, all accents/light/dark/high contrast, stable progress and motion off. |
 
 | 1.4.0-alpha.2 | No production interface or CSS changes. Native browser storage test page uses minimal existing editorial conventions; no new workspace controls. | Run native IndexedDB check on desktop/mobile; prior visual checks remain open. |
+
+| 1.4.0-alpha.3 | Existing Input and Chain controls reused; direct saving has concise device-specific status, no publication controls, and unchanged form layout. No production CSS additions. | Test native recording page, reload, failed storage, focus, light/dark and narrow layouts; verify no publication messaging in device mode. |

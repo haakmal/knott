@@ -29,7 +29,7 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
     for(const {field} of referenceSpecs(structures[name]))if(!names.includes(field.string))throw new Error(`Unknown reference string: ${field.string}.`);
   }
   await assertRelationSchemas(names,n=>structures[n]);
-  const seed={format:1,projectKey,revision:0,config:manifest,schemas:structures,records:Object.fromEntries(names.map(n=>[n,copy(Object.hasOwn(records,n)?records[n]:[])]))};
+  const seed={format:1,projectKey,revision:0,provenance:[],config:manifest,schemas:structures,records:Object.fromEntries(names.map(n=>[n,copy(Object.hasOwn(records,n)?records[n]:[])]))};
   function known(name){if(!names.includes(name))throw new Error(`Unknown string: ${name}`);}
   async function validate(snapshot,name){
     const get=n=>{known(n);return snapshot.records[n];};
@@ -45,6 +45,9 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
   function assertSnapshot(s){
     if(!s||s.format!==1||s.projectKey!==projectKey||!Number.isSafeInteger(s.revision)||s.revision<0||!plain(s.records)||Object.keys(s.records).length!==names.length||names.some(n=>!Array.isArray(s.records[n])))throw errorWith('Device data is missing or incompatible. No records were replaced.','DEVICE_FORMAT');
     if(!sameData(s.config,manifest)||!sameData(s.schemas,structures))throw errorWith('Device project definitions changed. Migration is not supported in this checkpoint.','DEVICE_SCHEMA');
+    // Alpha.2 snapshots remain readable; legacy records have unknown origin.
+    if(s.provenance===undefined)s.provenance=[];
+    if(!Array.isArray(s.provenance))throw errorWith('Device provenance is incompatible.','DEVICE_FORMAT');
     return s;
   }
   const db=await new Promise((resolve,reject)=>{
@@ -80,13 +83,25 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
     if(existing===undefined){await validate(seed);await transaction('readwrite',(s,store)=>{if(s===undefined)store.add(seed,stateKey);else assertSnapshot(s);});}
     await validate(await read());
   }catch(error){close();throw error;}
-  async function mutate(name,operation){
+  async function mutate(name,operation,origin,kind){
     known(name);
     for(let attempt=0;attempt<5;attempt++){
       const snapshot=await read(),before=snapshot.revision;
       const result=operation(snapshot.records[name],snapshot);
       if(result.unchanged)return copy(result.value);
       snapshot.records[name]=result.records;
+      const entries=snapshot.provenance;
+      const id=kind==='remove'?origin:result.value.id;
+      const index=entries.findIndex(e=>e.string===name&&e.id===id);
+      if(kind==='remove'){if(index>=0)entries.splice(index,1);}
+      else {
+        const previous=index>=0?entries[index]:null;
+        const now=new Date().toISOString();
+        const entry={string:name,id,createdAt:previous?.createdAt??(kind==='add'?now:null),updatedAt:now,
+          source:previous?.source??(kind==='add'?origin.source:'unknown'),origin:previous?.origin??(kind==='add'?origin.origin:null),
+          lastSource:origin.source,lastOrigin:origin.origin,revision:(previous?.revision??0)+1};
+        if(index>=0)entries[index]=entry;else entries.push(entry);
+      }
       await validate(snapshot,name);
       if(before===Number.MAX_SAFE_INTEGER)throw new Error('Device revision limit reached.');
       snapshot.revision=before+1;
@@ -97,22 +112,33 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
     throw conflict();
   }
   function expect(options){
-    if(!plain(options)||Reflect.ownKeys(options).some(k=>k!=='expected'))throw new Error('Update options must contain only expected.');
+    if(!plain(options)||Reflect.ownKeys(options).some(k=>!['expected','provenance'].includes(k)))throw new Error('Update options must contain only expected and provenance.');
     const desc=Object.getOwnPropertyDescriptor(options,'expected');if(desc&&!Object.hasOwn(desc,'value'))throw new Error('Expected fields must be ordinary values.');
     if(desc?.value===undefined)return [];
     if(!plain(desc.value))throw new Error('Expected fields must be supplied as a plain object.');
     return Reflect.ownKeys(desc.value).map(k=>{const d=Object.getOwnPropertyDescriptor(desc.value,k);if(typeof k!=='string'||!Object.hasOwn(d,'value'))throw new Error('Expected fields must use text keys and ordinary values.');validateData({[k]:d.value===undefined?null:d.value});return [k,copy(d.value)];});
+  }
+  function inputOrigin(options,update=false){
+    if(!plain(options)||Reflect.ownKeys(options).some(k=>k!=='provenance'&&!(update&&k==='expected')))throw new Error('Unsupported device write options.');
+    const d=Object.getOwnPropertyDescriptor(options,'provenance');
+    if(d&&!Object.hasOwn(d,'value'))throw new Error('Provenance must be ordinary data.');
+    const value=d?.value??{source:'api'};
+    validateData(value);
+    if(!plain(value)||Object.keys(value).some(k=>!['source','origin'].includes(k))||!['fabric','workbench','import','api'].includes(value.source)||
+       (value.origin!==undefined&&(typeof value.origin!=='string'||!value.origin.trim()||value.origin.length>512)))throw new Error('Invalid input provenance.');
+    return {source:value.source,origin:value.origin??null};
   }
   const adapter={contractVersion:1,kind:'device',writeMode:'direct',close,
     async config(){return copy(manifest);},async schema(name){known(name);return copy(structures[name]);},
     async get(name,id){known(name);const rows=(await read()).records[name];return id===undefined?rows:rows.find(r=>r.id===id)??null;},
     async relations(name,{basePath='/'}={}){known(name);const s=await read();return resolveRelations({config:()=>manifest,schema:n=>structures[n],get:n=>s.records[n]},name,structures[name],{basePath,config:manifest,records:s.records[name]});},
     async refresh(name){const rows=await adapter.get(name);notify(name,'refresh');return rows;},
-    async add(name,data){known(name);if(!plain(data))return Promise.reject(new Error('A knot must be an object.'));validateData(data);const record={...fieldDefaults(structures[name]),...copy(data),id:data.id||globalThis.crypto.randomUUID()};
-      return mutate(name,rows=>{const next=copy(record);if(manifest.strings[name].publish?.enabled&&!isEntryOnly(next)&&!next.slug){const candidate=slugify(next[structures[name].presentation?.primary||structures[name].fields.find(f=>f.type!=='relation')?.name]||next.id)||slugify(next.id);const occupied=new Set(rows.filter(r=>!isEntryOnly(r)).map(knotSlug));let slug=candidate,suffix=2;while(occupied.has(slug))slug=`${candidate}-${suffix++}`;next.slug=slug;}return {records:[...rows,next],value:next};});},
-    async update(name,id,patch,options={}){if(!plain(patch))throw new Error('An update must be an object.');validateData(patch);patch=copy(patch);if(Object.hasOwn(patch,'id')&&patch.id!==id)throw new Error('A knot id is stable and cannot be changed.');const expected=expect(options);
-      return mutate(name,rows=>{const i=rows.findIndex(r=>r.id===id);if(i<0)throw new Error(`Knot not found: ${id}.`);for(const [field,value] of expected)if(!sameData(Object.hasOwn(rows[i],field)?rows[i][field]:undefined,value))throw errorWith('This knot changed after the form opened. Reload before saving again.','STALE_KNOT');const next={...rows[i],...patch,id};if(sameData(rows[i],next))return {unchanged:true,value:rows[i]};rows[i]=next;return {records:rows,value:next};});},
-    async remove(name,id){return mutate(name,(rows,s)=>{if(!rows.some(r=>r.id===id))throw new Error(`Knot not found: ${id}.`);const next=rows.filter(r=>r.id!==id);for(const n of names){const specs=referenceSpecs(structures[n]).filter(spec=>spec.field.string===name);const found=(n===name?next:s.records[n]).find(r=>specs.some(spec=>spec.values(r).includes(id)));if(found)throw new Error(`This knot is referenced by ${n} (${found.id}). Remove or change that reference first.`);}return {records:next,value:true};});},
+    async provenance(name,id){known(name);return (await read()).provenance.find(e=>e.string===name&&e.id===id)??null;},
+    async add(name,data,options={}){known(name);const origin=inputOrigin(options);if(!plain(data))return Promise.reject(new Error('A knot must be an object.'));validateData(data);const record={...fieldDefaults(structures[name]),...copy(data),id:data.id||globalThis.crypto.randomUUID()};
+      return mutate(name,rows=>{const next=copy(record);if(manifest.strings[name].publish?.enabled&&!isEntryOnly(next)&&!next.slug){const candidate=slugify(next[structures[name].presentation?.primary||structures[name].fields.find(f=>f.type!=='relation')?.name]||next.id)||slugify(next.id);const occupied=new Set(rows.filter(r=>!isEntryOnly(r)).map(knotSlug));let slug=candidate,suffix=2;while(occupied.has(slug))slug=`${candidate}-${suffix++}`;next.slug=slug;}return {records:[...rows,next],value:next};},origin,'add');},
+    async update(name,id,patch,options={}){if(!plain(patch))throw new Error('An update must be an object.');validateData(patch);patch=copy(patch);if(Object.hasOwn(patch,'id')&&patch.id!==id)throw new Error('A knot id is stable and cannot be changed.');const origin=inputOrigin(options,true),expected=expect(options);
+      return mutate(name,rows=>{const i=rows.findIndex(r=>r.id===id);if(i<0)throw new Error(`Knot not found: ${id}.`);for(const [field,value] of expected)if(!sameData(Object.hasOwn(rows[i],field)?rows[i][field]:undefined,value))throw errorWith('This knot changed after the form opened. Reload before saving again.','STALE_KNOT');const next={...rows[i],...patch,id};if(sameData(rows[i],next))return {unchanged:true,value:rows[i]};rows[i]=next;return {records:rows,value:next};},origin,'update');},
+    async remove(name,id){return mutate(name,(rows,s)=>{if(!rows.some(r=>r.id===id))throw new Error(`Knot not found: ${id}.`);const next=rows.filter(r=>r.id!==id);for(const n of names){const specs=referenceSpecs(structures[n]).filter(spec=>spec.field.string===name);const found=(n===name?next:s.records[n]).find(r=>specs.some(spec=>spec.values(r).includes(id)));if(found)throw new Error(`This knot is referenced by ${n} (${found.id}). Remove or change that reference first.`);}return {records:next,value:true};},id,'remove');},
     subscribe(name,callback){if(typeof callback!=='function')throw new Error('Subscribe needs a callback.');if(name!=='*')known(name);if(!listeners.has(name))listeners.set(name,new Set());listeners.get(name).add(callback);return ()=>listeners.get(name)?.delete(callback);},
     status(){return {storageAvailable:available&&!closed,storageWarning:warning,dirtyCount:0};}
   };

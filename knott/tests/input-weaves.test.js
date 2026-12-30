@@ -479,3 +479,33 @@ test('presentation-only changes retain live Input values, validation and the exi
   await new Promise(resolve=>setImmediate(resolve));assert.equal(node.dataset.knottPresentationResolved,'compact');assert.equal(control(node,'players'),original);assert.equal(original.value,'0');assert.match(message(node),/at least 1/);
   const count=(await store.get('plays')).length;await enter(node,'players','4');await submit(node);assert.equal((await store.get('plays')).length,count+1);assert.equal((await store.get('plays')).at(-1).players,4);assert.match(message(node),/Draft saved/);stop();
 });
+
+test('device Input writes directly, preserves failed form values and refreshes a mounted Aggregate',async()=>{
+  const {openDeviceRecordAdapter}=await import('../core/device-record-adapter.js');
+  const {createDeviceApplicationClient}=await import('../core/device-application.js');
+  const {indexedDBModel}=await import('./fixtures/indexeddb-model.js');
+  const {mountHeadlessWeave}=await import('../../fabric/weaves/runtime.js');
+  const {store}=await inputProject(),config=await store.config(),names=Object.keys(config.strings),schemas=Object.fromEntries(await Promise.all(names.map(async n=>[n,await store.schema(n)]))),records=Object.fromEntries(await Promise.all(names.map(async n=>[n,await store.get(n)]))),indexedDB=indexedDBModel();
+  const options={projectKey:'direct-input',config,schemas,records,indexedDB};const adapter=await openDeviceRecordAdapter(options),client=await createDeviceApplicationClient(adapter);
+  const node=root(),results=[];
+  const stop=await mountHeadlessWeave({knott:client,config:{type:'aggregate',source:'plays',aggregate:{operation:'count'}},onResult:r=>results.push(r),onStatus:()=>{}});
+  const dispose=await mountWeave(node,{knott:client,writer:client,config:{...createConfig,id:'record-play'},basePath:'/collection/'});
+  assert.ok(button(node,'Save'));assert.ok(node.querySelector('.knott-weave-workbench').hidden);assert.ok(button(node,'Push').hidden);
+  await enter(node,'game_id','azul');await enter(node,'date','2026-12-30');await enter(node,'players','3');
+  indexedDB.failWrite();await submit(node);assert.doesNotMatch(message(node),/Saved on this device/);assert.equal(control(node,'players').value,'3');assert.equal((await client.get('plays')).length,3);
+  await Promise.all([submit(node),submit(node)]);assert.equal((await client.get('plays')).length,4);assert.match(message(node),/Saved on this device/);assert.ok(button(node,'Push').hidden);assert.ok(node.querySelector('.knott-weave-workbench').hidden);
+  const saved=(await client.get('plays')).at(-1);assert.equal((await client.provenance('plays',saved.id)).origin,'record-play');assert.equal(store.changes().length,0);
+  await until(()=>results.some(r=>r.result?.rows?.[0]?.value===4||r.rows?.[0]?.value===4));
+  dispose();stop();adapter.close();const reopened=await openDeviceRecordAdapter(options);assert.equal((await reopened.get('plays',saved.id)).players,3);reopened.close();
+});
+
+test('device update Input keeps original provenance, validates previews without writes and refuses a mixed repository writer',async()=>{
+  const {openDeviceRecordAdapter}=await import('../core/device-record-adapter.js');const {indexedDBModel}=await import('./fixtures/indexeddb-model.js');
+  const {store}=await inputProject(),config=await store.config(),names=Object.keys(config.strings),schemas=Object.fromEntries(await Promise.all(names.map(async n=>[n,await store.schema(n)]))),records=Object.fromEntries(await Promise.all(names.map(async n=>[n,await store.get(n)])));
+  const client=await openDeviceRecordAdapter({projectKey:'direct-update',config,schemas,records,indexedDB:indexedDBModel()});
+  await client.add('plays',{id:'sample',game_id:'azul',date:'2026-12-30',players:2},{provenance:{source:'import'}});
+  const node=root(),settings={type:'form',id:'correct-play',source:'plays',name:'Correct a play',mode:'update',targetId:'sample',fields:['players']};
+  const stopPreview=await mountWeave(node,{knott:client,writer:client,config:settings,preview:true});await enter(node,'players','4');await submit(node);assert.equal((await client.get('plays','sample')).players,2);assert.match(message(node),/Preview only/);stopPreview();
+  const stop=await mountWeave(node,{knott:client,writer:client,config:settings});await enter(node,'players','4');await submit(node);assert.match(message(node),/Saved on this device/);assert.equal((await client.get('plays','sample')).players,4);const meta=await client.provenance('plays','sample');assert.equal(meta.source,'import');assert.equal(meta.lastSource,'fabric');assert.equal(meta.lastOrigin,'correct-play');assert.equal(meta.revision,2);stop();
+  const invalid=await mountWeave(node,{knott:client,writer:store,config:createConfig});assert.match(message(node),/same read and write client/);assert.equal(store.changes().length,0);invalid();client.close();
+});

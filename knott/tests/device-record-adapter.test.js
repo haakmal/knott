@@ -50,3 +50,18 @@ test('initial seed validation is atomic and generated IDs survive reopening',asy
   const a=await openDeviceRecordAdapter(f),newRecord=await a.add('plays',{game_id:'azul',date:'2026-12-30',players:2});assert.ok(newRecord.id);a.close();
   const b=await openDeviceRecordAdapter({...f,records:{}});assert.equal((await b.get('plays',newRecord.id)).players,2);b.close();
 });
+
+test('provenance commits atomically, preserves origin, distinguishes legacy records and removes deleted metadata',async()=>{
+  const f=await fixture(),a=await openDeviceRecordAdapter(f);
+  const legacy=f.records.plays[0].id;assert.equal(await a.provenance('plays',legacy),null);
+  await a.add('plays',play('origin'),{provenance:{source:'fabric',origin:'record-play'}});
+  const first=await a.provenance('plays','origin');assert.equal(first.source,'fabric');assert.equal(first.origin,'record-play');assert.equal(first.revision,1);assert.ok(first.createdAt);assert.equal(first.updatedAt,first.createdAt);
+  assert.equal(Object.hasOwn(await a.get('plays','origin'),'provenance'),false);
+  await a.update('plays','origin',{players:3},{expected:{players:2},provenance:{source:'workbench'}});
+  const updated=await a.provenance('plays','origin');assert.equal(updated.createdAt,first.createdAt);assert.equal(updated.source,'fabric');assert.equal(updated.lastSource,'workbench');assert.equal(updated.lastOrigin,null);assert.equal(updated.revision,2);
+  await a.update('plays','origin',{players:3});assert.deepEqual(await a.provenance('plays','origin'),updated);
+  f.indexedDB.failWrite();await assert.rejects(a.update('plays','origin',{players:4}));assert.deepEqual(await a.provenance('plays','origin'),updated);assert.equal((await a.get('plays','origin')).players,3);
+  await assert.rejects(a.add('plays',play('bad-origin'),{provenance:{source:'bogus'}}),/Invalid input provenance/);
+  await a.update('plays',legacy,{players:5},{provenance:{source:'import'}});const old=await a.provenance('plays',legacy);assert.equal(old.source,'unknown');assert.equal(old.createdAt,null);assert.equal(old.lastSource,'import');
+  a.close();const reopened=await openDeviceRecordAdapter(f);assert.deepEqual(await reopened.provenance('plays','origin'),updated);await reopened.remove('plays','origin');assert.equal(await reopened.provenance('plays','origin'),null);reopened.close();
+});
