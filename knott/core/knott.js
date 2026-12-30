@@ -1,17 +1,17 @@
-import {assertThreadSchemas,savedThreads} from './saved-threads.js?v=1.2.0';
-import {assertAuthoredPages, authoredPages, assertPageAssets} from './pages.js?v=1.2.0';
+import {assertThreadSchemas,savedThreads} from './saved-threads.js?v=1.5.0-alpha.2';
+import {assertAuthoredPages, authoredPages, assertPageAssets} from './pages.js?v=1.5.0-alpha.2';
 // Ordinary arrays, readable YAML, explicit drafts and commits.
 import {chainPath,chainPathAvailable,assertSavedChains} from './chains.js?v=04.20.2';
 import { parse, stringify, validateData } from './yaml.js';
-import { assertSchema, assertRecords, isObject, validKey } from './validation.js?v=04.14.1';
+import { assertSchema, assertRecords, isObject, validKey } from './validation.js?v=1.5.0-alpha.2';
 import { isEntryOnly, knotSlug, slugify, stringPath } from './routes.js';
 import { relocatePath, relocateManifest, sameData } from './layout.js';
-import { assertRelationSchemas, resolveRelations } from './relations.js';
+import { assertRelationSchemas, resolveRelations } from './relations.js?v=1.5.0-alpha.2';
 import { referenceSpecs } from './structured-list.js';
 import { fieldDefaults } from './field-values.js?v=04.14.1';
 import { isThemeSettings, themeSettingsPath, parseManagedSource, assertConfigurationLayout } from './configuration.js';
-import {assertThemeSettingsShape, mergeThemeSettings, validateThemeOverrides, loadThemeContract} from './theme-contract.js?v=1.2.0';
-import { assertThemeList, checkTheme } from './themes.js?v=0.6.0-rc.5';
+import {assertThemeSettingsShape, mergeThemeSettings, validateThemeOverrides, loadThemeContract} from './theme-contract.js?v=1.5.0-alpha.2';
+import { assertThemeList, checkTheme } from './themes.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 import {pageCompiledIndex, compiledDigest, readCompiled} from './compiled.js?v=04.11';
 
 const copy = value => structuredClone(value);

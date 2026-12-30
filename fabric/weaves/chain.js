@@ -1,16 +1,30 @@
 /** Developer-facing Chain adapter for existing read Weaves and explicit create Inputs.
  * Saved Chain definitions can be loaded without changing standalone Weaves. No DOM mounting or publication. */
 import {createChainContext,chainPath,chainPathAvailable,assertSavedChains} from '../../knott/core/chains.js?v=04.20.2';
-import {validateWeave,runWeave,conditionContextKeys} from './runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1';
-import {resolveInputValues,inputContextKeys,inputControl,inputMode} from './input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1';
-import {assertRecords} from '../../knott/core/validation.js?v=04.14.1';
+import {validateWeave,runWeave,conditionContextKeys} from './runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
+import {resolveInputValues,inputContextKeys,inputControl,inputMode} from './input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
+import {assertRecords} from '../../knott/core/validation.js?v=1.5.0-alpha.2';
 import {validateData,parse} from '../../knott/core/yaml.js';
+import {filterKnots} from '../../knott/core/conditions.js?v=04.14.1';
 const own=(o,k)=>Object.hasOwn(o,k);
 const scalar=field=>{
   if(!field||['relation','structured-list'].includes(field.type))throw Error('Chain bindings need a scalar Field.');
   return field.type==='reference'?{type:'reference',source:field.string}:['number','date','boolean'].includes(field.type)?{type:field.type}:{type:'text'};
 };
 const records=source=>({type:'records',source});
+export function collectionItem(field){return field?.type==='structured-list'&&field.fields?.length===1&&field.fields[0].type==='reference'&&field.fields[0].required===true?field.fields[0]:null;}
+export function resolveChainActionValues(weave,schema,context){
+ const config=structuredClone(weave);
+ for(const [name,binding] of Object.entries(weave.values||{})){const item=collectionItem(schema.fields.find(f=>f.name===name));if(!item||!binding||!own(binding,'context'))continue;const collection=context[binding.context];
+ if(!Array.isArray(collection)||collection.some(r=>!r||typeof r.id!=='string'||!r.id.trim())||new Set(collection.map(r=>r.id)).size!==collection.length)throw Error(`Provide a distinct record collection for ${name}.`);
+ config.values[name]=collection.map((r,i)=>({id:`item-${i+1}`,[item.name]:r.id}));}
+ return resolveInputValues(config,schema,context);
+}
+async function validateCollectionBindings(client,weave,schema,supplied){
+ for(const [name,binding] of Object.entries(weave.values||{})){const item=collectionItem(schema.fields.find(f=>f.name===name));if(!item||!binding||!own(binding,'context'))continue;
+ const [targetSchema,targets]=await Promise.all([client.schema(item.string),client.get(item.string)]);const eligible=new Set(filterKnots(targets,item.filters||[],{schema:targetSchema}).map(r=>r.id));
+ if(supplied[name].some(row=>!eligible.has(row[item.name])))throw Error(`${name}: a connected record is no longer eligible. Run the read stage again.`);}
+}
 const record=source=>({type:'record',source});
 const fieldFor=(schema,key,source)=>key==='id'?{type:'reference',string:source}:key==='slug'?{type:'text'}:schema.fields.find(f=>f.name===key);
 function addPort(ports,key,p){if(own(ports,key)&&JSON.stringify(ports[key])!==JSON.stringify(p))throw Error(`Incompatible uses of Chain input ${key}.`);Object.defineProperty(ports,key,{value:p,enumerable:true,configurable:true});}
@@ -18,7 +32,7 @@ function bindingsFor(weave,schema,connections,action){
   const inputs={};
   if(action){
     for(const [field,binding] of Object.entries(weave.values||{}))if(binding&&typeof binding==='object'&&own(binding,'context')){
-      const def=fieldFor(schema,field,weave.source);if(def?.type==='list')throw Error('List-valued Action bindings are not supported yet.');addPort(inputs,binding.context,scalar(def));
+      const def=fieldFor(schema,field,weave.source),item=collectionItem(def);if(def?.type==='list')throw Error('List-valued Action bindings are not supported yet.');addPort(inputs,binding.context,item?records(item.string):scalar(def));
     }
   }else{
     for(const rule of weave.filters||[])if(own(rule,'context'))addPort(inputs,rule.context,scalar(fieldFor(schema,rule.field,weave.source)));
@@ -71,7 +85,8 @@ export async function createWeaveChain({knott,writer,threads,stages,onError,dryR
       if(JSON.stringify(bindingsFor(weave,currentSchema,connections,action))!==JSON.stringify(inputs))throw Error('Chain binding schema changed; reopen the Chain.');
       const context=Object.fromEntries((action?inputContextKeys(weave):conditionContextKeys(weave)).map(k=>[k,values[k]]));
       if(action){
-        const supplied=resolveInputValues(weave,currentSchema,context);
+        const supplied=resolveChainActionValues(weave,currentSchema,context);
+        await validateCollectionBindings(client,weave,currentSchema,supplied);
         const existing=await client.get(weave.source);let id='chain-check';while(existing.some(r=>r.id===id))id+='-new';
         await assertRecords([...existing,{...supplied,id}],currentSchema,name=>client.get(name));
         if(!isCurrent())throw Error('Chain Action no longer current.');

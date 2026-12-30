@@ -85,3 +85,7 @@ Before consolidation, verify Advanced -> Basic -> Advanced with a project contai
 ## 1.5.0-alpha.1 — Contextual Inputs
 
 Advanced Loom create Forms expose Related selection only where a compatible optional Structured list, controlling Reference and inverse Relation exist (or an existing configuration must be reconciled). Use the existing field labels, native selects, compact help and checkbox rows. Initially select None/All. No new workspace or stylesheet. Basic inspects contextual definitions without rewriting them; runtime stays unchanged. The recording interface hides empty groups, preserves unrelated values, labels the group, and resets selection on controlling Reference change. Native browser review of focus, long labels, narrow widths, dark/light, error feedback and the disposable Vitals page remains an acceptance task. See [Contextual Inputs](contextual-inputs.md).
+
+### 1.5.0-alpha.2 — relational operations
+
+Reference field selection reuses native controls; Also match uses existing toggles in Advanced relation editing. Basic retains existing paths read-only. Collection values appears in Chain Action editing, uses existing checkbox and connection-name controls, and connects through existing typed ports. Relational chart notes explain overlapping groups; no new visual vocabulary. Verify long path labels, keyboard navigation, preview and narrow layouts in the browser. The source and DOM checks do not establish visual acceptance.

@@ -1,9 +1,9 @@
 /** Shared Input configuration and explicit page values. No DOM or data writes. */
-import { assertField, assertSchema, validKey } from '../../knott/core/validation.js?v=04.14.1';
+import { assertField, assertSchema, validKey } from '../../knott/core/validation.js?v=1.5.0-alpha.2';
 import { fieldDefaults } from '../../knott/core/field-values.js?v=04.14.1';
 import { validateData } from '../../knott/core/yaml.js';
 import { filterKnots } from '../../knott/core/conditions.js?v=04.14.1';
-import { assertRelationTarget } from '../../knott/core/relations.js';
+import { assertRelationTarget, relationReferenceSpecs, relationOwnerIds } from '../../knott/core/relations.js?v=1.5.0-alpha.2';
 import { fieldLabel } from '../../knott/core/field-values.js?v=04.14.1';
 
 const controls = new Set(['form', 'button', 'number', 'textarea', 'toggle']);
@@ -72,13 +72,14 @@ export async function loadRelatedSelection(client, schema, config) {
   const relation = relatedSelectionRelation(schema,rule,ownerSchema);
   const [owners, targets, targetSchema] = await Promise.all([client.get(via.string),client.get(item.string),client.schema(item.string)]);
   assertRelationTarget(relation,via.string,targetSchema);
+  const specs=relationReferenceSpecs(relation,via.string,targetSchema);
   const eligible = filterKnots(filterKnots(targets,relation.filters || [],{schema:targetSchema}),item.filters || [],{schema:targetSchema});
   const labelKey = item.display || relation.display || targetSchema.presentation?.primary || targetSchema.fields.find(f=>f.type!=='relation')?.name || 'id';
   const ownerIds = new Set(filterKnots(owners,via.filters || [],{schema:ownerSchema}).map(r=>r.id));
   return owner => {
     if (!owner) return [];
     if (!ownerIds.has(owner)) throw Error('The controlling Reference is unavailable. Choose an eligible record or refresh choices.');
-    const choices=eligible.filter(r=>r[relation.reference]===owner && !(via.string===item.string && r.id===owner)).map(r=>({value:r.id,label:fieldLabel(r[labelKey],r.id)}));
+    const choices=eligible.filter(r=>relationOwnerIds(specs,r).includes(owner) && !(via.string===item.string && r.id===owner)).map(r=>({value:r.id,label:fieldLabel(r[labelKey],r.id)}));
     if(relation.order!=='source')choices.sort((a,b)=>a.label.localeCompare(b.label)||a.value.localeCompare(b.value));
     return choices;
   };

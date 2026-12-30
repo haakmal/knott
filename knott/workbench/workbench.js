@@ -1,9 +1,9 @@
 import {createExperience, authoringLevels, allowsAuthoring, experienceComparison} from './experience.js?v=1.5.0-alpha.1';
-import {mountFabricPages} from './fabric-pages.js?v=1.3.0';
+import {mountFabricPages} from './fabric-pages.js?v=1.5.0-alpha.2';
 import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=04.20.2';
-import {openQuickAdd,validateQuickAdd} from './quick-add.js?v=04.19.3';
+import {openQuickAdd,validateQuickAdd} from './quick-add.js?v=1.5.0-alpha.2';
 import {queueItems,focusedChanges,queueProgress} from './sequential-edit.js?v=04.18.4';
-import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bulk-fields.js?v=04.18.3';
+import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bulk-fields.js?v=1.5.0-alpha.2';
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=1.2.2';
 import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=1.4.1';
@@ -13,34 +13,34 @@ import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
 import {mountHelpPopups} from './help-popups.js?v=04.16';
 import {sameData} from '../core/layout.js';
-import {createReferenceSummaries,summaryText} from './reference-summary.js?v=04.14.2';
+import {createReferenceSummaries,summaryText} from './reference-summary.js?v=1.5.0-alpha.2';
 import {structuredSchemaEditor} from './structured-editor.js?v=04.20.8';
 import {referenceSpecs,structuredText} from '../core/structured-list.js';
 import {disclosure} from './disclosure.js?v=04.13.2';
-import {loadThemeContract} from '../core/theme-contract.js?v=1.2.0';
+import {loadThemeContract} from '../core/theme-contract.js?v=1.5.0-alpha.2';
 import {directPublishingPreference} from '../core/site-publisher.js?v=04.14.1';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.14';
-import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=1.2.0';
+import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 import { parse, stringify } from '../core/yaml.js';
 import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.14.1';
 import { createRepositorySession } from '../core/repository-session.js';
 import { monitorPublication } from '../core/publishing.js';
-import { referenceEditor, visibilityEditor, relationEditor } from './reference-editor.js?v=04.14.1';
-import { resolveRelations } from '../core/relations.js';
+import { referenceEditor, visibilityEditor, relationEditor } from './reference-editor.js?v=1.5.0-alpha.2';
+import { resolveRelations } from '../core/relations.js?v=1.5.0-alpha.2';
 import { referenceLabels as buildReferenceLabels } from '../core/references.js?v=04.14.1';
 import { validateConditions } from '../core/conditions.js?v=04.14.1';
-import { assertSchema, assertRecords } from '../core/validation.js?v=04.14.1';
+import { assertSchema, assertRecords } from '../core/validation.js?v=1.5.0-alpha.2';
 import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
-import { mountConfiguration } from './configuration.js?v=04.9.4';
+import { mountConfiguration } from './configuration.js?v=1.5.0-alpha.2';
 import { createAppearance, accentOptions } from './appearance.js?v=04.20.10';
-import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=1.4.0';
-import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.18.5';
+import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
+import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.16';
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js?v=04.14.1';
 import { orderedList } from '../core/list-order.js';
-import { recordFields, fieldTypes } from './fields.js?v=04.20.8';
+import { recordFields, fieldTypes } from './fields.js?v=1.5.0-alpha.2';
 import { createToast } from '../core/toast.js?v=04.9';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
@@ -234,7 +234,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty() || !!fabricPages?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -1194,7 +1194,7 @@ async function renderStructure(current,ticket) {
     // record forms. Basic inspects their definition without rewriting it.
     const canConfigureRelation=experiencePreferences.allows('workbench.relations');
     if(field.type==='relation'&&!canConfigureRelation){
-      for(const [name,value] of [['Label',field.label||field.name],['Field key',field.name],['Type','Relation'],['Source string',manifest.strings[field.string]?.label||field.string],['Reference field',field.reference]]){
+      for(const [name,value] of [['Label',field.label||field.name],['Field key',field.name],['Type','Relation'],['Source string',manifest.strings[field.string]?.label||field.string],['Reference field',[field.reference,...(field.additionalReferences||[])].join(' / ')]]){
         body.append(formField(name,value||'',()=>{},{readOnly:true}).wrapper);
       }
       body.append(el('p','Switch to Advanced in Settings > Experience to configure this Relation.','hint'));
@@ -1204,7 +1204,7 @@ async function renderStructure(current,ticket) {
     const isExisting=current.originalKeys.has(field.name);
     const key=formField('Field key',field.name,value=>{field.name=value.trim();modified();},{readOnly:isExisting,hint:isExisting?'Saved field keys stay stable. Change the label instead.':'Use a key such as title or player_count.'});
     if(isExisting){key.wrapper.append(el('p','Saved key — change its label instead.','muted'));key.input.addEventListener('keydown',event=>{if((event.key.length===1||['Backspace','Delete'].includes(event.key))&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();notify('Field key cannot be changed. Change its label instead.','error');}});}
-    const type=formField('Type',field.type,value=>{field.type=value;delete field.default;delete field.order;if(value!=='structured-list'){delete field.fields;delete field.itemFormat;}if(value!=='markdown')delete field.internalReferences;if(!['reference','relation'].includes(value)){delete field.string;delete field.display;delete field.filters;} if(value!=='reference')delete field.excludeSelf;if(value!=='relation'){delete field.reference;delete field.perKnot;delete field.order;delete field.hideEmpty;}else{delete field.required;delete field.default;}modified();safe(renderEditor)();},{options:fieldTypes.filter(value=>value!=='relation'||canConfigureRelation).map(value=>({value,label:value==='structured-list'?'structured list':value})),hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
+    const type=formField('Type',field.type,value=>{field.type=value;delete field.default;delete field.order;if(value!=='structured-list'){delete field.fields;delete field.itemFormat;}if(value!=='markdown')delete field.internalReferences;if(!['reference','relation'].includes(value)){delete field.string;delete field.display;delete field.filters;} if(value!=='reference')delete field.excludeSelf;if(value!=='relation'){delete field.reference;delete field.additionalReferences;delete field.perKnot;delete field.order;delete field.hideEmpty;}else{delete field.required;delete field.default;}modified();safe(renderEditor)();},{options:fieldTypes.filter(value=>value!=='relation'||canConfigureRelation).map(value=>({value,label:value==='structured-list'?'structured list':value})),hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
     const flags=el('div',null,'checkbox-grid');flags.setAttribute('role','group');flags.setAttribute('aria-label','Field options');
     if(field.type!=='relation')flags.append(toggle('Required',field.required===true,value=>{field.required=value;modified();}));
     if(field.type==='number')flags.append(toggle('Whole numbers only',field.integer===true,value=>{field.integer=value;modified();}));
@@ -1228,7 +1228,7 @@ async function renderStructure(current,ticket) {
     }
     if(field.type==='relation'){
       if(!field.string)field.string=stringName;
-      body.append(formField('Source string',field.string,value=>{field.string=value;delete field.reference;delete field.display;delete field.filters;modified();safe(renderEditor)();},{options:Object.entries(manifest.strings).map(([value,def])=>({value,label:def.label||value}))}).wrapper);
+      body.append(formField('Source string',field.string,value=>{field.string=value;delete field.reference;delete field.additionalReferences;delete field.display;delete field.filters;modified();safe(renderEditor)();},{options:Object.entries(manifest.strings).map(([value,def])=>({value,label:def.label||value}))}).wrapper);
       const target=field.string===stringName?structure:await knott.schema(field.string);
       if(editor!==current || ticket!==renderTicket)return;
       body.append(relationEditor(field,target,stringName,modified));

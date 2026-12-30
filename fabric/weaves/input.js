@@ -2,13 +2,13 @@
 import {createSitePublisher} from "../../knott/core/site-publisher.js?v=04.14.1";
 import {siteToast} from "../../knott/core/toast.js?v=04.9";
 import { fieldVisible } from '../../knott/core/visibility.js';
-import { assertRecords } from '../../knott/core/validation.js?v=04.14.1';
+import { assertRecords } from '../../knott/core/validation.js?v=1.5.0-alpha.2';
 import { referenceChoices as sharedReferenceChoices } from '../../knott/core/references.js?v=04.14.1';
 import { sameData } from '../../knott/core/layout.js';
 import { fieldInputValue, fieldInputText, fieldLabel, hasFieldValue as present } from '../../knott/core/field-values.js?v=04.14.1';
-import { inputControl, inputMode, inputField, resolveInputValues, resolveInputTarget, normaliseInputContext, loadRelatedSelection, relatedSelectionValue } from './input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1';
+import { inputControl, inputMode, inputField, resolveInputValues, resolveInputTarget, normaliseInputContext, loadRelatedSelection, relatedSelectionValue } from './input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 
-export { validateInputWeave } from './input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1';
+export { validateInputWeave } from './input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 
 const copy = value => structuredClone(value);
 let sequence = 0;

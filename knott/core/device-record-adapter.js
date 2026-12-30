@@ -1,11 +1,11 @@
 import {assertRecordAdapter} from './record-adapter.js';
-import {assertSchema,assertRecords,isObject} from './validation.js?v=04.14.1';
+import {assertSchema,assertRecords,isObject} from './validation.js?v=1.5.0-alpha.2';
 import {validateData} from './yaml.js';
 import {fieldDefaults} from './field-values.js?v=04.14.1';
 import {referenceSpecs} from './structured-list.js';
-import {assertRelationSchemas,resolveRelations} from './relations.js';
+import {assertRelationSchemas,resolveRelations} from './relations.js?v=1.5.0-alpha.2';
 import {sameData} from './layout.js';
-import {assertAuthoredPages} from './pages.js?v=1.2.0';
+import {assertAuthoredPages} from './pages.js?v=1.5.0-alpha.2';
 import {isEntryOnly,knotSlug,slugify,stringPath} from './routes.js';
 
 const copy = structuredClone;

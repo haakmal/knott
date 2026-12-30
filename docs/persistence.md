@@ -186,3 +186,7 @@ Copy the displayed fictional-test installation token. Open `http://127.0.0.1:878
 ## 1.5.0-alpha.1 — Applied contextual recording
 
 See [Contextual Inputs](contextual-inputs.md). The same relationship-aware create Form runs against repository drafts or the direct device writer. A contextual selection is part of the new Knot's data; no consequential write occurs. A dedicated fictional Vitals test page uses the standalone device entry point and a separate test dataset. This does not change the stable snapshot/sync/backup contract, storage schema, service worker policy, or introduce real Vitals records. The test offline shell advances its version because its dependency bytes changed. Vitals deployment and recovery still require native acceptance. The next checkpoints extend nested Reference operations, then the common mutation event lifecycle and authored Watcher stages; background server automation remains deferred.
+
+## 1.5.0-alpha.2
+
+Nested and combined inverse Reference paths share one resolver across repository and device adapters. A collection-valued Chain create Action validates the list against current records before the ordinary single-Knot write. This does not introduce a multi-record transaction or trigger system. Relational Vitals study has an independent fictional database. Existing schemas and persisted observations are not migrated. Event lifecycle and Watchers remain later checkpoints.
