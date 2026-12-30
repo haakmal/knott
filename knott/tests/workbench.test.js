@@ -21,6 +21,7 @@ class Element {
   getAttribute(k){return this.attributes[k]??null;}
   getBoundingClientRect(){return {width:360,height:80};}
   addEventListener(k,fn,options){(this.events[k]??=[]).push(fn);options?.signal?.addEventListener('abort',()=>{this.events[k]=this.events[k].filter(handler=>handler!==fn);},{once:true});}
+  removeEventListener(k,fn){this.events[k]=(this.events[k]||[]).filter(handler=>handler!==fn);}
   async fire(k,values={}){const event={target:this,preventDefault(){},...values};await this['on'+k]?.(event);for(const fn of this.events[k]||[])await fn(event);}
   get classList(){return {toggle:(k,on)=>{const parts=new Set(this.className.split(' ').filter(Boolean));on?parts.add(k):parts.delete(k);this.className=[...parts].join(' ');},remove:k=>{this.className=this.className.split(' ').filter(x=>x!==k).join(' ');}};}
   matches(selector){
@@ -2171,4 +2172,18 @@ await test('Basic Settings removes specialised options from both navigation surf
 await test('Storage is informational and available in both authoring levels without staging changes',async()=>{
  const before=JSON.stringify(knott.changes());
  await $('storage-settings').fire('click');assert.equal($('project-title').textContent,'Storage');assert.match($('project-detail').textContent,/Active for this authoring project/);assert.match($('project-detail').textContent,/Standalone Fabric applications/);assert.equal($('project-detail').querySelectorAll('input').length,0);assert.equal($('storage-settings').hidden,false);assert.equal(JSON.stringify(knott.changes()),before);await $('project-close').fire('click');
+});
+
+await test('Loom authors a related selection from existing Reference and Relation Fields, preserving it in Basic',async()=>{
+ const change=async level=>{await $('settings-experience').fire('click');await chooseProject('authoring-level',level);await $('project-close').fire('click');};
+ await knott.resetDrafts();await settleUI();const path=(await knott.config()).weaves;
+ try{
+  const games=await knott.schema('games'),plays=await knott.schema('plays');games.fields.push({name:'base_game',type:'reference',string:'games'},{name:'expansions',label:'Expansions',type:'relation',string:'games',reference:'base_game'});plays.fields.push({name:'expansions_used',label:'Expansions used',type:'structured-list',fields:[{name:'game',type:'reference',string:'games',required:true}]});
+  await knott.setSchema('games',games);await knott.setSchema('plays',plays);
+  const saved=parse(await knott.readFile(path));await knott.stageFile(path,stringify([...saved,{id:'contextual-test',name:'Contextual test',type:'form',source:'plays',fields:['game_id','date','players']}]));await $('loom-view').fire('click');await settleUI();await select('loom-weave','contextual-test');
+  const host=$('loom-workspace'),field=name=>host.querySelectorAll('input,select').find(n=>n.name===name);
+  const choice=field('relatedSelection');assert.ok(choice);assert.ok(choice.children.some(o=>o.value==='expansions_used/game_id/expansions'));choice.value='expansions_used/game_id/expansions';await choice.fire('change');const initial=field('relatedInitial');initial.value='all';await initial.fire('change');await $('loom-save').fire('click');await settleUI();
+  const config=parse(await knott.readFile(path)).find(w=>w.id==='contextual-test');assert.deepEqual(config.relatedSelection,{field:'expansions_used',via:'game_id',relation:'expansions',initial:'all'});
+  const before=JSON.stringify(knott.changes());await change('basic');await settleUI();assert.equal(field('relatedSelection'),undefined);assert.match(host.textContent,/Advanced/);assert.equal(JSON.stringify(knott.changes()),before);await change('advanced');await settleUI();assert.equal(field('relatedSelection').value,'expansions_used/game_id/expansions');
+ }finally{confirmAnswer=true;if(projectOpen())await $('project-close').fire('click');await change('advanced');await $('workbench-view').fire('click');await knott.resetDrafts();await settleUI();}
 });

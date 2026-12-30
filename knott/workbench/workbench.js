@@ -1,4 +1,4 @@
-import {createExperience, authoringLevels, allowsAuthoring, experienceComparison} from './experience.js?v=1.3.0';
+import {createExperience, authoringLevels, allowsAuthoring, experienceComparison} from './experience.js?v=1.5.0-alpha.1';
 import {mountFabricPages} from './fabric-pages.js?v=1.3.0';
 import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=04.20.2';
 import {openQuickAdd,validateQuickAdd} from './quick-add.js?v=04.19.3';
@@ -234,7 +234,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty() || !!fabricPages?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.4.0').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };

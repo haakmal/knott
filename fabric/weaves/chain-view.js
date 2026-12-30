@@ -1,7 +1,7 @@
 /** Shared Fabric and Loom Chain renderer. Explicit Actions only; no automatic publishing. */
 import {createWeaveChain} from './chain.js?v=1.4.0';
 import {createThreadRegistry} from '../../knott/core/threads.js?v=1.1.0';
-import {resolveInputValues,inputContextKeys} from './input-config.js?v=0.6.0-rc.5&patch=04.14.1';
+import {resolveInputValues,inputContextKeys} from './input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1';
 import {referenceChoices} from '../../knott/core/references.js?v=04.14.1';
 const display=v=>Array.isArray(v)?v.join(' · '):typeof v==='boolean'?(v?'Yes':'No'):v==null||v===''?'—':typeof v==='object'?JSON.stringify(v):String(v);
 const kindLabel=stage=>stage.kind==='input'?'Input':stage.kind==='selection'?'Selection':stage.kind==='action'?'Action':stage.weave.type==='randomiser'?'Randomiser':stage.weave.type==='counter'?'Counter':'Filtered list';

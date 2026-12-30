@@ -1,5 +1,5 @@
 // Explicit application shell generated from static dependency graph.
-export const version='1.4.0';
+export const version='1.5.0-alpha.1';
 export const assets=[
   "../../../fabric/weaves/aggregate-view.js?v=1.2.0",
   "../../../fabric/weaves/chain-embed.js?v=1.4.0",
@@ -7,9 +7,9 @@ export const assets=[
   "../../../fabric/weaves/chain.css?v=04.20.7",
   "../../../fabric/weaves/chain.js?v=1.4.0",
   "../../../fabric/weaves/filter.js?v=0.6.0-rc.5&patch=1.1.0",
-  "../../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=04.14.1",
-  "../../../fabric/weaves/input.js?v=0.6.0-rc.5&patch=1.4.0",
-  "../../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.4.0",
+  "../../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1",
+  "../../../fabric/weaves/input.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1",
+  "../../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1",
   "../../../fabric/weaves/style.css?v=1.2.0",
   "../../core/aggregate.js?v=1.2.0",
   "../../core/chains.js?v=04.20.2",

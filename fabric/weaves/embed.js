@@ -1,6 +1,6 @@
 // The publisher rebases this module's script src; its own imports stay stable.
 import { createKnott } from '../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.16';
-import { mountWeaves } from './runtime.js?v=0.6.0-rc.5&patch=1.4.0';
+import { mountWeaves } from './runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1';
 import { pageKnotContext } from '../../knott/core/routes.js?v=1.1.0';
 import { applyThemeChromeSettings } from '../../knott/core/theme-chrome.js?v=04.14.3';
 

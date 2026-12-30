@@ -3,7 +3,7 @@ import {createDeviceApplicationClient} from './device-application.js?v=1.4.0';
 import {exportDeviceBackup} from './device-backup.js?v=1.4.0';
 import {createDeviceSync,createSnapshotTransport} from './device-sync.js?v=1.4.0';
 import {createThreadRegistry} from './threads.js?v=1.1.0';
-import {mountWeaves} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.4.0';
+import {mountWeaves} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1';
 import {mountSavedChains} from '../../fabric/weaves/chain-embed.js?v=1.4.0';
 
 /** Explicit standalone application entry point. No repository reads, writes,

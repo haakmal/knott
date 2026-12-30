@@ -1,4 +1,4 @@
-import {allowsAuthoring} from './experience.js?v=1.3.0';
+import {allowsAuthoring} from './experience.js?v=1.5.0-alpha.1';
 import {validateAggregate} from '../core/aggregate.js?v=1.2.0';
 import {weaveKinds,weaveOptions,groupedOptions} from './authoring-choices.js?v=1.2.1';
 import {renderAggregateEditor} from './loom-aggregate.js?v=1.2.0';
@@ -20,8 +20,8 @@ import { assertField } from '../core/validation.js?v=04.14.1';
 import { fieldInputValue, fieldInputText } from '../core/field-values.js?v=04.14.1';
 import { el, button, icon, helpHint } from './dom.js';
 import { labelledField } from './forms.js';
-import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed, weavePresentations } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.4.0';
-import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=04.14.1';
+import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed, weavePresentations } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1';
+import { inputControl, inputMode, inputContextKeys, relatedSelectionFields, relatedSelectionRelation } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1';
 
 const copy = value => structuredClone(value);
 const serialise = value => JSON.stringify(value);
@@ -78,7 +78,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   const allows=capability=>allowsAuthoring(authoringLevel,capability);
   const canType=type=>Object.hasOwn(types,type)&&allows(`loom.weave.${type}`);
   // Existing specialised definitions are inspected and previewed, never rewritten in Basic.
-  const inspectOnly=()=>!!current&&(!canType(current.type)||(!allows('loom.page-values')&&(current.targetContext!==undefined||(current.filters||[]).some(rule=>Object.hasOwn(rule,'context'))||Object.values(current.values||{}).some(value=>value&&typeof value==='object'&&Object.hasOwn(value,'context')))));
+  const inspectOnly=()=>!!current&&(!canType(current.type)||(!allows('loom.contextual-inputs')&&current.relatedSelection!==undefined)||(!allows('loom.page-values')&&(current.targetContext!==undefined||(current.filters||[]).some(rule=>Object.hasOwn(rule,'context'))||Object.values(current.values||{}).some(value=>value&&typeof value==='object'&&Object.hasOwn(value,'context')))));
   const previewSubscribers = new Set();
   const visible = () => active && isVisible();
   const relevant = event => !event || event.string==='*'||event.string===current?.source||(schema.fields?.some(field=>['reference','relation'].includes(field.type)&&field.string===event.string)||matcherFields(schema).some(spec=>spec.field.string===event.string));
@@ -262,6 +262,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     try {
       validateWeave(current, schema);
       if(current.type==='aggregate'&&current.aggregate?.relation){const relation=schema.fields.find(f=>f.name===current.aggregate.relation);const related=relationSchemas.get(relation?.string);if(!related)throw Error('Related String is unavailable.');validateAggregate({...current.aggregate,source:current.source},schema,related);}
+      if(current.type==='form'&&current.relatedSelection){const {via}=relatedSelectionFields(schema,current.relatedSelection);const owner=relationSchemas.get(via.string);if(!owner)throw Error('Controlling String is unavailable.');relatedSelectionRelation(schema,current.relatedSelection,owner);}
       if (current.type === 'form' && inputMode(current) === 'update' && current.targetId && recordsReady && !conditionContextKeys(current).length && !select(records, current).some(record => record.id === current.targetId)) {
         return 'The chosen entry is unavailable. Adjust the conditions or selected knots, or choose another entry.';
       }
@@ -532,6 +533,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     control.value = inputControl(current);
     control.addEventListener('change', async () => {
       if (!Object.hasOwn(inputControls, control.value)) { control.value = inputControl(current); return; }
+      if(current.relatedSelection&&control.value!=='form'){control.value=inputControl(current);notify('Remove the related selection before changing the control.','error');return;}
       const previous = inputControl(current);
       current.control = control.value;
       if (['number', 'textarea', 'toggle'].includes(control.value)) current.mode = 'update';
@@ -549,6 +551,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     mode.value = inputMode(current);
     mode.addEventListener('change', async () => {
       if (!['create', 'update'].includes(mode.value)) { mode.value = inputMode(current); return; }
+      if(current.relatedSelection&&mode.value!=='create'){mode.value=inputMode(current);notify('Remove the related selection before changing the action.','error');return;}
       current.mode = mode.value;
       if (inputControl(current) === 'button' && mode.value === 'create') valuesOpen = true;
       chooseCompactField(); includeRequiredInputs(); onModeChange(); update();
@@ -665,6 +668,33 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     if (!valueFields.length) valuesPanel.append(el('p', 'Add fields to this String in Workbench.', 'loom-muted'));
     valuesPanel.append(addValueGroup);
     valuesSection.append(valuesHead, valuesPanel); section.append(valuesSection);
+    const relatedSection=el('section',null,'loom-input-values');
+    const relatedChoice=el('select');relatedChoice.name='relatedSelection';
+    const initial=el('select');initial.name='relatedInitial';initial.append(option('none','None selected'),option('all','All selected'));
+    const initialGroup=field('Initially select',initial,'Applied when the controlling Reference changes. The person recording can change the selection.');
+    const relatedCandidates=[];
+    for(const target of schema.fields||[])for(const via of schema.fields||[]){
+      if(via.type!=='reference'||target.type!=='structured-list')continue;
+      const owner=relationSchemas.get(via.string);if(!owner)continue;
+      for(const relation of owner.fields||[]){
+        const rule={field:target.name,via:via.name,relation:relation.name};
+        try{relatedSelectionRelation(schema,rule,owner);relatedCandidates.push({rule,label:`${target.label||target.name} — ${via.label||via.name} / ${relation.label||relation.name}`});}catch{}
+      }
+    }
+    const key=rule=>rule?`${rule.field}/${rule.via}/${rule.relation}`:'';
+    relatedChoice.append(option('','None'));
+    for(const {rule,label} of relatedCandidates)relatedChoice.append(option(key(rule),label));
+    if(current.relatedSelection&&!relatedCandidates.some(c=>key(c.rule)===key(current.relatedSelection)))relatedChoice.append(option(key(current.relatedSelection),'Existing selection — unavailable'));
+    relatedChoice.value=key(current.relatedSelection);initial.value=current.relatedSelection?.initial||'none';
+    relatedChoice.addEventListener('change',async()=>{
+      if(!relatedChoice.value)delete current.relatedSelection;
+      else{const picked=relatedCandidates.find(c=>key(c.rule)===relatedChoice.value);if(!picked)return;current.relatedSelection={...picked.rule,initial:initial.value};}
+      update();await changed();
+    });
+    initial.addEventListener('change',async()=>{if(current.relatedSelection){current.relatedSelection.initial=initial.value;await changed();}});
+    relatedSection.append(el('h3','Related selection'),field('Source relation',relatedChoice,'Choose an optional Structured list, a controlling Reference and its Relation. The choices appear only when related Knots are available.'),initialGroup);
+    if(!relatedCandidates.length&&!current.relatedSelection)relatedSection.append(el('p','Add an optional Structured list with one required Reference item and a compatible Relation in Workbench.','loom-muted'));
+    if(allows('loom.contextual-inputs')&&!stageEdit&&(relatedCandidates.length||current.relatedSelection))section.append(relatedSection);
     let targetFingerprint = '', compactFingerprint = '', valueChoicesFingerprint = '', modeControl = '';
     function update(rebuild = false) {
       section.hidden = current.type !== 'form';
@@ -682,6 +712,8 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       targetContextField.hidden = !targetFromPage.checked;
       targetRetry.hidden = !recordsError;
       fields.hidden = chosenControl !== 'form';
+      relatedSection.hidden=chosenControl!=='form'||chosenMode!=='create';
+      relatedChoice.value=key(current.relatedSelection);initialGroup.hidden=!current.relatedSelection;initial.value=current.relatedSelection?.initial||'none';
       compactGroup.hidden = chosenControl === 'form' || (chosenControl === 'button' && chosenMode === 'create');
       stepGroup.hidden = chosenControl !== 'button' || chosenMode !== 'update';
       labelGroup.hidden = !['button', 'number', 'textarea'].includes(chosenControl);
@@ -755,6 +787,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       if (!alive || busy || chainPreviewBusy || refreshing || sourceLoading || !canType(next)) { typeSelect.value = current.type; return; }
       if (next === current.type) return;
       const wasFilter = current.type === FILTER_WEAVE || current.type === MATCHER_WEAVE || current.type === 'aggregate';
+      if(current.relatedSelection&&next!=='form'){typeSelect.value=current.type;notify('Remove the related selection before changing the type.','error');return;}
       current.type = next;
       if(next==='aggregate'){current.aggregate??={operation:'count'};delete current.display;}
       if (next === FILTER_WEAVE) { current.thread ||= `${current.source || 'collection'}-view`; current.controls ??= []; }
@@ -783,9 +816,9 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     sourceSelect.addEventListener('change', async () => {
       const next = sourceSelect.value;
       if (!alive || busy || chainPreviewBusy || refreshing || sourceLoading || next === current.source) { sourceSelect.value = current.source; return; }
-      if ((current.filters?.length || selectionMode === 'selected' || current.display || current.fields || current.targetId || current.targetContext || current.values || current.controls?.length || current.thread || current.fromThread || current.matchField || current.aggregate?.field || current.aggregate?.groupBy || current.aggregate?.relation) && !globalThis.confirm('Changing the String clears this weave’s conditions, selected knots, result label, input fields, supplied values and Filter controls. Continue?')) { sourceSelect.value = current.source; return; }
+      if ((current.filters?.length || selectionMode === 'selected' || current.display || current.fields || current.targetId || current.targetContext || current.values || current.relatedSelection || current.controls?.length || current.thread || current.fromThread || current.matchField || current.aggregate?.field || current.aggregate?.groupBy || current.aggregate?.relation) && !globalThis.confirm('Changing the String clears this weave’s conditions, selected knots, result label, input fields, supplied values and Filter controls. Continue?')) { sourceSelect.value = current.source; return; }
       const form = current, ticket = sourceTicket + 1;
-      current.source = next; current.filters = []; delete current.selectedIds; delete current.display; delete current.fields; delete current.targetId; delete current.targetContext; delete current.values; delete current.thread; delete current.fromThread; delete current.controls; delete current.matchField;delete current.aggregate;delete current.chart;
+      current.source = next; current.filters = []; delete current.selectedIds; delete current.display; delete current.fields; delete current.targetId; delete current.targetContext; delete current.values; delete current.relatedSelection; delete current.thread; delete current.fromThread; delete current.controls; delete current.matchField;delete current.aggregate;delete current.chart;
       if(current.type === FILTER_WEAVE){current.thread = `${next || "collection"}-view`;current.controls=[];}
       previewContext = {}; contextFingerprint = '';
       selectionMode = 'all'; selectionQuery = ''; resetRecords();
@@ -927,7 +960,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       }));
       if (!alive || ticket !== sourceTicket) return;
       results.forEach((result, index) => { if (result.status === 'fulfilled') references.set(links[index].name, result.value); });
-      const related=[...new Set(schema.fields.filter(f=>f.type==='relation').map(f=>f.string))];
+      const related=[...new Set(schema.fields.filter(f=>['relation','reference'].includes(f.type)).map(f=>f.string))];
       const structures=await Promise.allSettled(related.map(s=>s===current.source?Promise.resolve(next):knott.schema(s)));
       if(!alive||ticket!==sourceTicket)return;
       structures.forEach((result,i)=>{if(result.status==='fulfilled')relationSchemas.set(related[i],result.value);});

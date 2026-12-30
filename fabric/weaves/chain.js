@@ -1,8 +1,8 @@
 /** Developer-facing Chain adapter for existing read Weaves and explicit create Inputs.
  * Saved Chain definitions can be loaded without changing standalone Weaves. No DOM mounting or publication. */
 import {createChainContext,chainPath,chainPathAvailable,assertSavedChains} from '../../knott/core/chains.js?v=04.20.2';
-import {validateWeave,runWeave,conditionContextKeys} from './runtime.js?v=0.6.0-rc.5&patch=1.4.0';
-import {resolveInputValues,inputContextKeys,inputControl,inputMode} from './input-config.js?v=0.6.0-rc.5&patch=04.14.1';
+import {validateWeave,runWeave,conditionContextKeys} from './runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1';
+import {resolveInputValues,inputContextKeys,inputControl,inputMode} from './input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1';
 import {assertRecords} from '../../knott/core/validation.js?v=04.14.1';
 import {validateData,parse} from '../../knott/core/yaml.js';
 const own=(o,k)=>Object.hasOwn(o,k);

@@ -1,7 +1,7 @@
 import {groupedOptions,weaveOptions,weaveKind} from './authoring-choices.js?v=1.2.1';
 import {chainPath,chainPathAvailable,assertSavedChains,validateChain} from '../core/chains.js?v=04.20.2';
 import {describeWeaveStage} from '../../fabric/weaves/chain.js?v=1.4.0';
-import {inputControl,inputMode} from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=04.14.1';
+import {inputControl,inputMode} from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1';
 import {parse,stringify} from '../core/yaml.js';
 import {el,button,icon} from './dom.js';
 const clone=structuredClone, json=JSON.stringify;

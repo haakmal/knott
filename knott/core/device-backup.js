@@ -1,7 +1,7 @@
 import {openDeviceRecordAdapter,validateDeviceSnapshot} from './device-record-adapter.js?v=1.4.0';
 import {validateData,parse} from './yaml.js';
 import {assertSavedChains,chainPath} from './chains.js?v=04.20.2';
-import {loadWeaves,validateWeave} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.4.0';
+import {loadWeaves,validateWeave} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.1';
 
 export const deviceBackupLimit=16*1024*1024;
 const plain=v=>v!==null&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype;
