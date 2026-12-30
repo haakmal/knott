@@ -1,6 +1,6 @@
 # Persistence architecture
 
-Development checkpoint 1.4.0-alpha.1. This is a contract and source audit, not a new persistence mode. Repository-backed Knott remains the production path. The contract is intended for self-contained applications, not a Knott-operated cloud service or user-account system.
+Development checkpoint 1.4.0-alpha.2. The repository bridge and device record adapter are opt-in development modules, not selectable production storage modes. Repository-backed Knott remains the production path. The contract is intended for self-contained applications, not a Knott-operated cloud service or user-account system.
 
 ## Current source audit
 
@@ -32,7 +32,7 @@ Development checkpoint 1.4.0-alpha.1. This is a contract and source audit, not a
 | subscribe(string or '*', callback) | Notify after effective changes; return an unsubscribe function. |
 | status() | Synchronous current storage status, including storageAvailable and warnings. Repository also exposes dirtyCount. Direct-mode status semantics will be extended with real implementation. |
 
-Read/write methods are asynchronous except subscribe and status. Failed validation or conflict must not modify the stored record collection. The repository bridge retains existing behavior even when browser storage is unavailable; the caller must check status and must not claim durable saving. The adapter declares kind and writeMode: repository/staged, device/direct, server/direct. A direct adapter must confirm a completed local transaction or server acknowledgement before reporting success; offline queued writes will need an explicit separate receipt state. No direct adapter exists yet. Runtime code must not infer that staged equals published, or that an offline queue equals server-synced.
+Read/write methods are asynchronous except subscribe and status. Failed validation or conflict must not modify the stored record collection. The repository bridge retains existing behavior even when browser storage is unavailable; the caller must check status and must not claim durable saving. The adapter declares kind and writeMode: repository/staged, device/direct, server/direct. A direct adapter must confirm a completed local transaction or server acknowledgement before reporting success; offline queued writes will need an explicit separate receipt state. The device adapter now confirms completed IndexedDB transactions; server acknowledgements remain future work. Runtime code must not infer that staged equals published, or that an offline queue equals server-synced.
 
 The following are explicitly outside the record interface: YAML source editing, multi-file schema/manifest changes, Git staging and publication, project asset reads, application setup, storage migration and credentials. Future checkpoints must define transaction boundaries for multi-record changes, preserve existing project configuration separately, and test compatibility of both authoring and runtime callers. A mode switch is a migration/backup decision, not an appearance setting.
 
@@ -44,4 +44,23 @@ The following are explicitly outside the record interface: YAML source editing, 
 - Alpha.5: optional self-hosted service implementing the same contract, protected by deployment-level access controls, no public unauthenticated API. Define revisions, idempotency, sync conflicts and deletion semantics before wiring. No centrally operated service.
 - Stable: consolidate verified paths, documentation and UI review. Device and server options must not be shown as available before implemented. Basic and Advanced remain independent of persistence.
 
-Vitals will use synthetic data until private persistence and export/restore are validated. Knott Lite remains deferred. This checkpoint changes no data, schemas, runtime, production storage selection or publication behavior.
+Vitals will use synthetic data until private persistence and export/restore are validated. Knott Lite remains deferred. This checkpoint changes no application data, schemas, runtime, production storage selection or publication behavior.
+
+## Device record adapter (alpha.2)
+
+`knott/core/device-record-adapter.js` exports `openDeviceRecordAdapter({projectKey, config, schemas, records})`. Supply an explicit stable project key, the project manifest and all String schemas. Optional initial records are used only on first initialization; omitting them creates empty Strings. No repository data is imported automatically. The database is origin-scoped and named `knott:device:v1:<projectKey>`. The adapter deliberately refuses a changed schema or manifest until explicit migration exists. Never reuse a project key for a different dataset.
+
+```js
+const adapter = await openDeviceRecordAdapter({projectKey: 'demo', config, schemas});
+await adapter.add('observations', {id: 'example', value: 42});
+const rows = await adapter.get('observations');
+adapter.close();
+```
+
+The example assumes a compatible observations schema. The stored project snapshot contains configuration, schemas, record arrays and a monotonically increasing revision. Validation occurs outside the IDB transaction; a readwrite transaction compares the current revision and replaces the snapshot atomically, retrying up to five attempts on contention. Expected-field checks prevent stale edits, including after a retry. References and inverse Relations use the existing validators; deletion checks all Strings. Successful writes resolve and notify subscribers only after transaction completion. Validation failure, conflict or transaction abort does not change stored records. No fallback to volatile storage. Changes in other connections are seen on the next read or explicit refresh, not automatically broadcast.
+
+This bounded snapshot approach prioritises consistency for small manually recorded collections. It rewrites the project snapshot on a mutation, is not an indexed query engine, and has not been benchmarked for large collections. Storage is browser-origin-specific and can be cleared or evicted. Do not use it for real personal records until backup/restore and runtime integration are validated. No automatic migration, provenance, server sync, offline shell, storage selector or Git publication integration in this checkpoint.
+
+### Testing
+
+Run `node --test knott/tests/device-record-adapter.test.js knott/tests/record-adapter.test.js`. The device unit tests use an asynchronous transaction model, not native IndexedDB. For a native browser check, start `npm run dev` and open `/knott/tests/device-browser.html` on the same local development server. Click Run browser check. It uses a uniquely named fictional database and deletes it after closing its connections. No production records are touched. Native browser execution remains unverified in the development container.
