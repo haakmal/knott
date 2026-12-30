@@ -1,8 +1,7 @@
-import {openDeviceRecordAdapter} from '../../core/device-record-adapter.js?v=1.4.0-alpha.5';
-import {createDeviceApplicationClient} from '../../core/device-application.js?v=1.4.0-alpha.3';
-import {exportDeviceBackup,inspectDeviceBackup,restoreDeviceBackup,deviceBackupLimit} from '../../core/device-backup.js?v=1.4.0-alpha.5';
-import {offlineShellPlan} from '../../core/offline-shell.js?v=1.4.0-alpha.4';
-import {mountWeaves} from '../../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.4.0-alpha.3';
+import {openDeviceRecordAdapter} from '../../core/device-record-adapter.js?v=1.4.0';
+import {openDeviceProject} from '../../core/device-project.js?v=1.4.0';
+import {exportDeviceBackup,inspectDeviceBackup,restoreDeviceBackup,deviceBackupLimit} from '../../core/device-backup.js?v=1.4.0';
+import {offlineShellPlan} from '../../core/offline-shell.js?v=1.4.0';
 import {sameData} from '../../core/layout.js';
 import {stringify} from '../../core/yaml.js';
 import {version,assets} from './shell-assets.js';
@@ -39,4 +38,4 @@ $('restore').addEventListener('click',async()=>{if(!reviewed||restoring||resetti
 function deleteDB(key){return new Promise((resolve,reject)=>{const req=indexedDB.deleteDatabase('knott:device:v1:'+key);req.onsuccess=resolve;req.onerror=()=>reject(req.error);req.onblocked=()=>status.textContent='Close other copies of this test page to finish removal.';});}
 $('reset').addEventListener('click',async()=>{if(restoring||!confirm('Remove only the two fictional portability test databases?'))return;resetting=true;$('reset').disabled=true;$('backup').disabled=true;$('restore').disabled=true;$('file').disabled=true;dispose?.();adapter?.close();try{await deleteDB(sourceKey);await deleteDB(restoreKey);status.textContent='Test databases removed. Reload to start again.';}catch(e){status.textContent=message(e);}});
 $('uninstall').addEventListener('click',async()=>{try{const reg=await navigator.serviceWorker?.getRegistration(scope);if(reg?.scope===scope&&[reg.active,reg.waiting,reg.installing].filter(Boolean).every(w=>w.scriptURL===workerURL))await reg.unregister();for(const name of await caches.keys())if(name.startsWith(plan.prefix))await caches.delete(name);offline.textContent='Offline shell removed. Close this page before reopening online. Records are unchanged.';}catch(e){offline.textContent=message(e);}});
-try{adapter=await openDeviceRecordAdapter({projectKey:sourceKey,config,schemas});const client=await createDeviceApplicationClient(adapter,definitions);dispose=await mountWeaves(document,{knott:client,writer:client});status.textContent='Ready. Record a fictional value, then export or test offline.';$('backup').disabled=false;$('file').disabled=false;$('reset').disabled=false;}catch(e){adapter?.close();status.textContent=message(e);}
+try{const project=await openDeviceProject({scope:document,projectKey:sourceKey,config,schemas,definitions});adapter=project.client;dispose=project.close;status.textContent='Ready. Record a fictional value, then export or test offline.';$('backup').disabled=false;$('file').disabled=false;$('reset').disabled=false;}catch(e){adapter?.close();status.textContent=message(e);}

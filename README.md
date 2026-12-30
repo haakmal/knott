@@ -5,11 +5,11 @@
 
 # Knott
 
-**A Git-based authoring system for structured content and composable websites.**
+**A self-contained authoring system for structured information, composable websites and personal applications.**
 
-Knott separates what information exists, what it does and where it appears. Manage structured content, author reusable interactions, interpret information through visualisations, and compose a website from the same underlying data — in a browser, with your repository as the source of truth.
+Knott separates what information exists, what it does and where it appears. Manage structured content, author reusable interactions, interpret information through visualisations, and compose a website from the same underlying data — in a browser. Repository-backed authoring retains Git as its source of truth.
 
-Content lives in human-readable YAML. Themes use ordinary HTML, CSS and JavaScript. Git preserves the history. The standard deployment needs no application server or database. Statistical results are calculated from existing records, not stored as duplicate data.
+Content lives in human-readable YAML. Themes use ordinary HTML, CSS and JavaScript. Git preserves the history. The standard repository deployment needs no application server or database. Standalone device applications can save directly to IndexedDB, export and restore records, and optionally synchronise with a self-hosted SQLite service. No Knott account or cloud service is required. See [Persistence architecture and setup](docs/persistence.md). Statistical results are calculated from existing records, not stored as duplicate data.
 
 [Handbook](docs/handbook/start.md) · [Reference guides](docs/README.md) · [Releases](https://github.com/haakmal/knott/releases)
 
@@ -29,7 +29,7 @@ Settings lives in the site menu and connects repository access, website configur
 | String | A named collection of related records. |
 | Knot | One record with a stable identity. A Knot need not have a page. |
 | Field | A typed property of a Knot, including references and structured lists. |
-| Weave | A reusable operation that reads data or explicitly stages a change. |
+| Weave | A reusable operation that reads data or explicitly writes a change according to the storage workflow. |
 | Aggregate | A read-only Weave for grouped, numeric and relational calculations, with independent visualisation. |
 | Thread | A derived collection. Saved conditions can be reused across Pages; visitor filters remain local to each Page. |
 | Chain | A sequence or graph of connected stages with typed inputs and outputs. |

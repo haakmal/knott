@@ -7,7 +7,7 @@ import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bul
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=1.2.2';
 import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=1.2.1';
-import {developmentRelease,installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.4.0-alpha.5';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.4.0';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -34,7 +34,7 @@ import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=04.9.4';
 import { createAppearance, accentOptions } from './appearance.js?v=04.20.10';
-import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=1.4.0-alpha.3';
+import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=1.4.0';
 import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.18.5';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.16';
 import { tarFiles } from '../core/archive.js';
@@ -63,7 +63,7 @@ let projectManifest, projectConfigTicket=0;
 let projectEditor = null, projectReturnFocus = null, pendingProjectFocus = null;
 let settingsVisible=false, activeSettingsSection="appearance";
 const websiteSections={experience:'settings-experience',preferences:'settings-preferences',accessibility:'settings-accessibility',appearance:'appearance',content:'settings-content',connections:'settings-connections',regions:'settings-regions',mappings:'settings-mappings',advanced:'settings-advanced'};
-const settingsSections={...websiteSections,'local-lock':'local-lock-settings',configuration:'configuration',drafts:'draft-recovery',updates:'update-settings',repository:'project-settings',publishing:'publishing-settings'};
+const settingsSections={...websiteSections,'local-lock':'local-lock-settings',configuration:'configuration',drafts:'draft-recovery',updates:'update-settings',repository:'project-settings',publishing:'publishing-settings',storage:'storage-settings'};
 let connectionAttempt = 0, connecting = false;
 let stopObservingTable = () => {};
 let recordSnapshot = null, renderedKnots = null, editorialFilter='all', readyBaseCache=null;
@@ -234,7 +234,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty() || !!fabricPages?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.4.0-alpha.3').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.4.0').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -1630,6 +1630,12 @@ async function reconnectSavedRepository() {
     if(result?.warning)notify(result.warning);
   }catch(error){showError(error);}
 }
+function openStorage(){
+  if(!projectPanel('Storage','storage'))return;
+  const root=$('project-detail');
+  root.append(el('h3','Repository','section-heading'),el('p','Active for this authoring project. Records are staged and published through Git.','hint'),el('h3','Device applications','section-heading'),el('p','Standalone Fabric applications can save directly on the device, with optional self-hosted synchronisation. Their records are separate from this repository.','hint'),el('p','Configure device storage in the application entry point. Existing projects are not migrated by changing a preference.','hint'));
+  const guide=el('a','Device application setup');guide.href='../docs/index.html?guide=persistence';guide.target='_blank';guide.rel='noopener noreferrer';root.append(guide);
+}
 async function openRepository() {
   const current=projectPanel('Repository','repository');if(!current)return;
   const saved=repositorySession.load();
@@ -1756,7 +1762,7 @@ function renderUpdates(current){
   root.replaceChildren();current.updateCheck.disabled=state.status==='checking';
   if(updateReceipt){renderUpdateReceipt(root);return;}
   const versions=el('div',null,'update-versions');
-  for(const [label,value] of [['Development checkpoint',developmentRelease],['Stable baseline',installedRelease],['Available version',plan?.latest?.version||'—']]){
+  for(const [label,value] of [['Installed version',installedRelease],['Available version',plan?.latest?.version||'—']]){
     const col=el('div');col.append(el('p',label,'muted'),el('h3',value));versions.append(col);
   }root.append(versions);
   if(state.status==='idle')root.append(el('p','Not checked yet.'));
@@ -2058,7 +2064,7 @@ for(const [section,id] of Object.entries(websiteSections))$(id).onclick=safe(()=
 $('configuration').onclick=safe(configuration);$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
 $('getting-started').onclick=openGettingStarted;
 $('connection-button').onclick=safe(openRepository);
-$('publishing-settings').onclick=safe(openPublishing);
+$('publishing-settings').onclick=safe(openPublishing);$('storage-settings').onclick=safe(openStorage);
 $('settings-section-select').onchange=async()=>{
   const selector=$('settings-section-select'),target=selector.value;
   // Reuse the normal navigation and its dirty-form guard. Restore the actual

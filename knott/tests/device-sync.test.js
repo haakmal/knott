@@ -39,3 +39,9 @@ test('demo runtime dependency paths are served but repository and unrelated test
  const f=await fixture(t);const {assets}=await import('./device-offline/shell-assets.js');for(const asset of assets){const u=new URL(asset,f.url+'/knott/tests/device-offline/');if(u.pathname.startsWith('/knott/core/')||u.pathname.startsWith('/knott/vendor/')||u.pathname.startsWith('/knott/workbench/icons/')||u.pathname.startsWith('/fabric/weaves/'))assert.equal((await fetch(u)).status,200,u.pathname);}
  assert.equal((await fetch(f.url+'/knott/core/device-sync.js')).status,200);assert.equal((await fetch(f.url+'/knott/tests/device-offline/')).status,404);
 });
+
+test('standalone project can pair and synchronise through real HTTP without a repository client',async t=>{
+ const {openDeviceProject}=await import('../core/device-project.js');const f=await fixture(t);
+ const project=await openDeviceProject({...demoSeed,indexedDB:indexedDBModel(),scope:{querySelectorAll:()=>[]}});
+ try{const opts={endpoint:f.url+'/api/snapshot',token};assert.equal((await project.synchronise(opts)).state,'paired');await project.client.add('samples',{id:'standalone',value:19});assert.equal((await project.synchronise(opts)).state,'pushed');assert.equal((await f.transport().read()).snapshot.records.samples[0].value,19);assert.equal(JSON.parse(await project.exportBackup()).snapshot.records.samples.length,1);}finally{project.close();}
+});

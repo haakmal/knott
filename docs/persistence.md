@@ -1,8 +1,39 @@
 # Persistence architecture
 
-Development checkpoint 1.4.0-alpha.3. The device record adapter now supports explicitly mounted Fabric inputs and Chains, but is not a selectable production storage mode. Repository-backed Knott remains the production path. The contract is intended for self-contained applications, not a Knott-operated cloud service or user-account system.
+Stable Knott 1.4.0. Repository-backed authoring continues unchanged. Standalone device applications explicitly initialize a device project; optional server replication never becomes a prerequisite for recording. There is no central service or account system. The Storage section in Settings describes the current repository authoring mode rather than offering an unsafe migration switch.
 
-## Current source audit
+## Start a standalone device application
+
+Author the configuration, schemas and saved Weave/Chain definitions in the repository. Supply them as static, non-sensitive application definitions. Keep personal records out of repository files, generated site output and the service worker cache. Use an explicit stable project key and a separate key for fictional demonstration data. Changing the web origin or project key changes the browser storage location. Do not change schemas of an existing device dataset without an explicit migration; 1.4 refuses incompatible definitions.
+
+In an application module served through HTTPS or localhost:
+
+```js
+import {openDeviceProject} from './knott/core/device-project.js?v=1.4.0';
+import {stringify} from './knott/core/yaml.js';
+const project = await openDeviceProject({
+  scope: document,
+  projectKey: 'example-observations-v1',
+  config: {strings:{samples:{label:'Samples', schema:'samples.schema.yaml', data:'samples.yaml'}}},
+  schemas: {samples:{fields:[{name:'value',label:'Value',type:'number',required:true}]}},
+  definitions: {'fabric/weaves/saved.yaml': stringify([
+    {id:'record-sample',name:'Record sample',type:'form',source:'samples',fields:['value']},
+    {id:'count-samples',name:'Observations',type:'aggregate',source:'samples',aggregate:{operation:'count'},chart:'value'}
+  ])}
+});
+// Mount matching data-knott-weave sections and data-knott-chain sections in HTML.
+// Include fabric/weaves/style.css in the application shell.
+// Export: await project.exportBackup() returns JSON text. Download/store it securely.
+// Optional same-origin server: await project.synchronise({token});
+// Close the project when unmounting: project.close();
+```
+
+The entry point mounts saved Weaves and Chains with one device client and shared Thread registry; optional `threadDefinitions` supplies authored Thread baselines. It returns the client for record reads, backup and explicit synchronisation. It does not use the normal repository embed loader. Existing records are never imported implicitly; `records` is an optional explicit first-use seed. Definitions and application assets stay separate from data. Saved Thread definitions remain part of the application configuration and are not automatically included in the backup. Restore uses the existing separate-dataset helper and supplied Weave/Chain definitions. Use the offline-shell helper with an explicit versioned static asset list, an application-local worker and web manifest. The disposable portability and server pages use the same entry point and provide runnable examples. Server provisioning accepts an explicit matching seed snapshot or backup via `--seed`, and uses the same-origin protected API; see the server section below. Keep tokens out of source and storage. No automatic background sync, schema migration, device Workbench editor, or complete app reconstruction is provided.
+
+A full Vitals starter with synthetic data, installation instructions and phone/GP-report acceptance tests is planned for the 1.5 cycle; it is not included in this release. Real medical data should wait until device export/restore and the intended protected deployment have been validated.
+
+
+## Repository architecture audit (development background)
 
 | Boundary | Existing implementation | Implication |
 | --- | --- | --- |
@@ -44,9 +75,9 @@ The following are explicitly outside the record interface: YAML source editing, 
 - Alpha.5: optional self-hosted service implementing the same contract, protected by deployment-level access controls, no public unauthenticated API. Define revisions, idempotency, sync conflicts and deletion semantics before wiring. No centrally operated service.
 - Stable: consolidate verified paths, documentation and UI review. Device and server options must not be shown as available before implemented. Basic and Advanced remain independent of persistence.
 
-Vitals will use synthetic data until private persistence and export/restore are validated. Knott Lite remains deferred. This checkpoint changes no application data, schemas, runtime, production storage selection or publication behavior.
+Vitals will use synthetic data until private persistence and export/restore are validated. Knott Lite remains deferred. The stable release does not migrate existing project data or change the repository publication workflow.
 
-## Device record adapter (alpha.2)
+## Device record adapter
 
 `knott/core/device-record-adapter.js` exports `openDeviceRecordAdapter({projectKey, config, schemas, records})`. Supply an explicit stable project key, the project manifest and all String schemas. Optional initial records are used only on first initialization; omitting them creates empty Strings. No repository data is imported automatically. The database is origin-scoped and named `knott:device:v1:<projectKey>`. The adapter deliberately refuses a changed schema or manifest until explicit migration exists. Never reuse a project key for a different dataset.
 
@@ -59,14 +90,14 @@ adapter.close();
 
 The example assumes a compatible observations schema. The stored project snapshot contains configuration, schemas, record arrays and a monotonically increasing revision. Validation occurs outside the IDB transaction; a readwrite transaction compares the current revision and replaces the snapshot atomically, retrying up to five attempts on contention. Expected-field checks prevent stale edits, including after a retry. References and inverse Relations use the existing validators; deletion checks all Strings. Successful writes resolve and notify subscribers only after transaction completion. Validation failure, conflict or transaction abort does not change stored records. No fallback to volatile storage. Changes in other connections are seen on the next read or explicit refresh, not automatically broadcast.
 
-This bounded snapshot approach prioritises consistency for small manually recorded collections. It rewrites the project snapshot on a mutation, is not an indexed query engine, and has not been benchmarked for large collections. Storage is browser-origin-specific and can be cleared or evicted. Do not use it for real personal records until backup/restore and runtime integration are validated. No automatic migration, provenance, server sync, offline shell, storage selector or Git publication integration in this checkpoint.
+This bounded snapshot approach prioritises consistency for small manually recorded collections. It rewrites the project snapshot on a mutation, is not an indexed query engine, and has not been benchmarked for large collections. Storage is browser-origin-specific and can be cleared or evicted. Do not use it for real personal records until backup/restore and runtime integration are validated. No automatic migration or Git publication integration. Provenance, offline shell and optional sync are separate mechanisms described below.
 
 ### Testing
 
 Run `node --test knott/tests/device-record-adapter.test.js knott/tests/record-adapter.test.js`. The device unit tests use an asynchronous transaction model, not native IndexedDB. For a native browser check, start `npm run dev` and open `/knott/tests/device-browser.html` on the same local development server. Click Run browser check. It uses a uniquely named fictional database and deletes it after closing its connections. No production records are touched. Native browser execution remains unverified in the development container.
 
 
-## Device recording and provenance (alpha.3)
+## Device recording and provenance
 
 Device-backed runtime callers must use the same explicit read/write client. Existing `mountWeave` and `mountWeaves` support direct Input saving through this client; `mountSavedChain` uses the same writer, and `openSavedChainSession` accepts explicit `mode: 'direct'`. Read-only and preview operations never persist. Repository clients still stage and optionally Push through their existing workflow. Direct device inputs say **Save** and **Saved on this device**; they have no Push action or Workbench draft link. A successful transaction notifies mounted Aggregates and Threads through the existing subscription interface. No automatic storage selection or repository import is introduced.
 
@@ -83,15 +114,15 @@ const dispose = await mountWeaves(document, {knott: client, writer: client});
 // At teardown: dispose(); adapter.close();
 ```
 
-The optional definition map accepts only the configured saved Weave file and the managed Chain file, as explicitly supplied text; it does not expose arbitrary repository reads. Use a single client instance for all connected components. The existing normal Git embed loader still uses the repository client. Workbench editing, schema authoring, publisher, storage picker, automatic cross-tab refresh, backup, offline shell and sync are not device-integrated in this checkpoint.
+The optional definition map accepts only the configured saved Weave file and the managed Chain file, as explicitly supplied text; it does not expose arbitrary repository reads. Use a single client instance for all connected components. The existing normal Git embed loader still uses the repository client. Workbench schema editing and publication remain repository-backed. Device backup, offline shell and sync are available independently; automatic cross-tab refresh is not implemented.
 
-Provenance is a device-side snapshot array separate from record values. It is written in the same revision-checked transaction as the record. `adapter.provenance(string, id)` returns a detached entry or null. New records capture `createdAt`, `updatedAt`, `source`, `origin`, `lastSource`, `lastOrigin`, and `revision` (1 on first mutation). Timestamps use UTC ISO strings from the device clock; they are distinct from user-defined measurement dates. Updates preserve creation provenance and increment revision only for changed values. Existing alpha.2 or seeded records have no creation provenance; first edits retain unknown creation time/origin rather than inventing history. Removal removes the metadata alongside the record. No user identities, tamper-proof audit trail, medical interpretations or schema fields are introduced. Older alpha tabs should be closed before using this checkpoint.
+Provenance is a device-side snapshot array separate from record values. It is written in the same revision-checked transaction as the record. `adapter.provenance(string, id)` returns a detached entry or null. New records capture `createdAt`, `updatedAt`, `source`, `origin`, `lastSource`, `lastOrigin`, and `revision` (1 on first mutation). Timestamps use UTC ISO strings from the device clock; they are distinct from user-defined measurement dates. Updates preserve creation provenance and increment revision only for changed values. Existing alpha.2 or seeded records have no creation provenance; first edits retain unknown creation time/origin rather than inventing history. Removal removes the metadata alongside the record. No user identities, tamper-proof audit trail, medical interpretations or schema fields are introduced. Close older alpha tabs before using the stable release.
 
 For explicitly authored device operations, `add(string,data,{provenance:{source:'api',origin:'example'}})` and `update(string,id,patch,{expected,provenance:{source:'import'}})` support sources `fabric`, `workbench`, `import`, `api`. Ordinary direct API calls default to `api`; Input Weaves automatically set `fabric` and their saved ID; Chain Actions set `fabric` and `chainId/stageId`. Workbench and import labels are supported for callers, but their UI entry points have not been wired to device storage. Repository records are unchanged. Provenance is not presently an Aggregate Field.
 
 Run the focused tests with `node --test knott/tests/device-record-adapter.test.js knott/tests/input-weaves.test.js knott/tests/chains.test.js`. Start the development server and open `/knott/tests/device-recording.html` for a manual native IndexedDB recording test. Record fictional numeric samples in the existing Input form and Chain, verify the live count and provenance, reload, then remove the dedicated test database. The test database is separate from all existing data. Native browser execution remains unverified in the container; use synthetic values only until backup/restore and offline operation are validated.
 
-## Device portability and offline shell (alpha.4)
+## Device portability and offline shell
 
 The portable format is a versioned JSON document, not a Git update or a database file. `exportDeviceBackup(adapter, {definitions})` reads a single committed snapshot containing project configuration, schemas, all records, snapshot revision and available provenance. Pass the explicit saved Weave and Chain YAML map if the backup must carry those definitions. It does not copy application code, theme assets, authentication credentials from browser sessions, unfinished Workbench drafts, or other browser databases. Any information in the supplied project configuration and records is included: do not put secrets in the manifest. Backups are **unencrypted** and may contain sensitive information. Keep an independent copy in protected storage. The format is limited to 16 MiB of UTF-8 JSON in this checkpoint.
 
@@ -119,9 +150,9 @@ Run `npm run dev` and open `http://localhost:8000/knott/tests/device-offline/` (
 
 The automated tests use a simulated IndexedDB transaction model and Cache Storage/worker event model, plus the actual static JS/CSS dependency graph. Real browser installation, cache activation, offline reload and mobile home-screen installation remain local acceptance checks. Use synthetic data until the end-to-end workflow and backup recovery have been verified.
 
-## Alpha.5 — Optional server synchronisation
+## Optional server synchronisation
 
-The server is an optional replica of the device's record dataset, not a dependency of recording. `device-sync.js` connects an existing device adapter to a versioned snapshot transport. Existing Input Weaves, Chains, Aggregates and Threads keep reading and writing the device client. This checkpoint does not implement a direct server-only record adapter, automatic background synchronisation, per-record merge, or a production storage selector. Repository workflows are unchanged.
+The server is an optional replica of the device's record dataset, not a dependency of recording. `device-sync.js` connects an existing device adapter to a versioned snapshot transport. Existing Input Weaves, Chains, Aggregates and Threads keep reading and writing the device client. This release does not implement a direct server-only record adapter, automatic background synchronisation, per-record merge, or a migration switch. Repository workflows are unchanged.
 
 ### Contract and conflicts
 
@@ -137,7 +168,7 @@ This whole-project snapshot protocol is intentionally conservative for small per
 
 ### API and protected deployment
 
-`knott/server/storage.mjs` uses built-in Node HTTP and SQLite, binds only `127.0.0.1`, requires a random installation bearer token (`KNOTT_STORAGE_TOKEN`, 32–256 printable non-space characters), rejects unexpected hosts/origins, sends no-store responses and does not expose arbitrary files or CORS. This is installation access protection, not user management. Keep the database outside the repository, on a private filesystem with file mode 0600. Do not place the token in the source, public shell, URL or browser persistent storage. The transport accepts HTTPS or loopback HTTP; tokens are supplied in memory. For a non-demo deployment, the operator may specify `--origin https://private.example` (replace with the exact protected HTTPS origin); a separately configured trusted reverse proxy must preserve the original Host, terminate TLS, enforce access and forward only intended API paths to loopback. The API does not serve an application shell in normal mode. No reverse proxy is installed or tested by this checkpoint. Do not expose the demo to a LAN or internet. No cloud infrastructure or hosting fees required for local testing.
+`knott/server/storage.mjs` uses built-in Node HTTP and SQLite, binds only `127.0.0.1`, requires a random installation bearer token (`KNOTT_STORAGE_TOKEN`, 32–256 printable non-space characters), rejects unexpected hosts/origins, sends no-store responses and does not expose arbitrary files or CORS. This is installation access protection, not user management. Keep the database outside the repository, on a private filesystem with file mode 0600. Do not place the token in the source, public shell, URL or browser persistent storage. The transport accepts HTTPS or loopback HTTP; tokens are supplied in memory. For a non-demo deployment, the operator may specify `--origin https://private.example` (replace with the exact protected HTTPS origin); a separately configured trusted reverse proxy must preserve the original Host, terminate TLS, enforce access and forward only intended API paths to loopback. The API does not serve an application shell in normal mode. No reverse proxy is installed or tested by this release. Do not expose the demo to a LAN or internet. No cloud infrastructure or hosting fees required for local testing.
 
 ### Native acceptance
 

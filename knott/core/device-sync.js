@@ -1,4 +1,4 @@
-import {validateCompleteDeviceSnapshot} from './device-record-adapter.js?v=1.4.0-alpha.5';
+import {validateCompleteDeviceSnapshot} from './device-record-adapter.js?v=1.4.0';
 import {sameData} from './layout.js';
 
 export const syncLimit=16*1024*1024;

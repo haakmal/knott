@@ -509,3 +509,23 @@ test('device update Input keeps original provenance, validates previews without 
   const stop=await mountWeave(node,{knott:client,writer:client,config:settings});await enter(node,'players','4');await submit(node);assert.match(message(node),/Saved on this device/);assert.equal((await client.get('plays','sample')).players,4);const meta=await client.provenance('plays','sample');assert.equal(meta.source,'import');assert.equal(meta.lastSource,'fabric');assert.equal(meta.lastOrigin,'correct-play');assert.equal(meta.revision,2);stop();
   const invalid=await mountWeave(node,{knott:client,writer:store,config:createConfig});assert.match(message(node),/same read and write client/);assert.equal(store.changes().length,0);invalid();client.close();
 });
+
+test('standalone device project mounts saved Input and Aggregate, exports and reopens without repository writes',async()=>{
+ const {openDeviceProject}=await import('../core/device-project.js');
+ const {indexedDBModel}=await import('./fixtures/indexeddb-model.js');
+ const {inspectDeviceBackup}=await import('../core/device-backup.js');
+ const {store}=await inputProject(),config=await store.config(),names=Object.keys(config.strings),schemas=Object.fromEntries(await Promise.all(names.map(async n=>[n,await store.schema(n)]))),records=Object.fromEntries(await Promise.all(names.map(async n=>[n,await store.get(n)]))),indexedDB=indexedDBModel();
+ const scope=root(),input=root(),count=root();input.dataset.knottWeave='record-play';count.dataset.knottWeave='count-plays';scope.append(input,count);
+ const definitions={[config.weaves||'fabric/weaves/saved.yaml']:stringify([{...createConfig,id:'record-play'},{type:'aggregate',name:'Observations',id:'count-plays',source:'plays',aggregate:{operation:'count'},chart:'value'}])};
+ const options={scope,projectKey:'standalone-integration',config,schemas,records,definitions,indexedDB};
+ const project=await openDeviceProject(options);
+ try{
+  assert.equal(project.client.kind,'device');assert.ok(button(input,'Save'));
+  await enter(input,'game_id','azul');await enter(input,'date','2026-12-30');await enter(input,'players','3');await submit(input);assert.match(message(input),/Saved on this device/);
+  await until(()=>count.textContent.includes('4'));assert.equal((await project.client.get('plays')).length,4);
+  const backup=await inspectDeviceBackup(await project.exportBackup());assert.equal(backup.snapshot.records.plays.length,4);assert.equal(backup.snapshot.provenance.length,1);assert.deepEqual(backup.definitions,definitions);assert.equal(store.changes().length,0);
+ }finally{project.close();project.close();}
+ assert.throws(()=>project.exportBackup(),/closed/);assert.equal(input.textContent,'');
+ const reopened=await openDeviceProject({...options,records:{}});try{assert.equal((await reopened.client.get('plays')).length,4);}finally{reopened.close();}
+ await assert.rejects(openDeviceProject({...options,scope:null}),/DOM scope/);
+});

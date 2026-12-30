@@ -1,3 +1,14 @@
+## 1.4.0 — Persistence
+
+- Retain repository-backed authoring and publication, independent of Basic and Advanced experience.
+- Introduce explicit device application initialization, with a common record adapter, transactional IndexedDB, shared Weaves, Chains and reactive Aggregates.
+- Record origin and revisions separately from user Fields, and confirm device saves only after committed transactions.
+- Portable JSON backups, non-destructive restoration and optional scoped offline application caching.
+- Optional self-hosted Node/SQLite replication, single installation access token, explicit synchronisation, conflict protection and recovery from lost acknowledgements. No accounts or Knott cloud service.
+- Storage information in Settings, stable asset URLs, revised experience comparison and accent-aware progress feedback.
+- Updated branded README, Handbook, persistence architecture and UI review ledger.
+- Checked terminal installer from 1.3.0; server files, manifest and PNGs are outside the existing text-only browser updater. No project data migration or theme update.
+
 ## 1.3.0 — Authoring experience
 
 - Basic and Advanced local authoring levels across Workbench, Loom, Fabric and Settings.

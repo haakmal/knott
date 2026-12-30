@@ -5,7 +5,7 @@ import {randomUUID,timingSafeEqual,createHash} from 'node:crypto';
 import {readFile,stat,mkdir,realpath,lstat} from 'node:fs/promises';
 import {resolve,dirname,extname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {validateCompleteDeviceSnapshot} from '../core/device-record-adapter.js?v=1.4.0-alpha.5';
+import {validateCompleteDeviceSnapshot} from '../core/device-record-adapter.js?v=1.4.0';
 import {sameData} from '../core/layout.js';
 import {syncLimit} from '../core/device-sync.js';
 import {assets} from '../tests/device-offline/shell-assets.js';

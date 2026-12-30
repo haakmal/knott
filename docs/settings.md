@@ -26,3 +26,7 @@ Preview has its own Weave / Chain selector. A changed Chain definition invalidat
 ## Access and data
 
 Repository connection authorizes GitHub writes. Local login is only an interface gate. Drafts can be exported and restored for recovery; retain a separate backup before changing browsers or clearing site storage. See [Publishing](publishing.md) for review and conflict handling and [Releases](stable-releases.md) for checked code updates.
+
+## Storage
+
+Storage identifies the active repository authoring workflow and links to the [device application setup](persistence.md). Device applications are initialized explicitly by their entry point, not by changing an authoring preference. Server synchronisation is optional for a device project. Both authoring levels retain access to Storage.
