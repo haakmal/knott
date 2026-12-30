@@ -1,4 +1,4 @@
-import {openDeviceRecordAdapter,validateDeviceSnapshot} from './device-record-adapter.js?v=1.4.0-alpha.4';
+import {openDeviceRecordAdapter,validateDeviceSnapshot} from './device-record-adapter.js?v=1.4.0-alpha.5';
 import {validateData,parse} from './yaml.js';
 import {assertSavedChains,chainPath} from './chains.js?v=04.20.2';
 import {loadWeaves,validateWeave} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.4.0-alpha.3';

@@ -39,17 +39,7 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
     seed.provenance=copy(restoreSnapshot.provenance??[]);
   }
   function known(name){if(!names.includes(name))throw new Error(`Unknown string: ${name}`);}
-  async function validate(snapshot,name){
-    const get=n=>{known(n);return snapshot.records[n];};
-    for(const n of name===undefined?names:[name])await assertRecords(get(n),structures[n],get);
-    await assertAuthoredPages(manifest,get);
-    const paths=new Set();
-    for(const n of names){const path=stringPath(manifest,n);if(path===null)continue;
-      for(const endpoint of [path,...get(n).filter(r=>!isEntryOnly(r)).map(r=>`${path}/${knotSlug(r)}`)]){
-        if(paths.has(endpoint))throw new Error(`Duplicate publishing path or page slug: ${endpoint}.`);paths.add(endpoint);
-      }
-    }
-  }
+  const validate=(snapshot,name)=>validateRecordCollections(snapshot,manifest,structures,name);
   function assertSnapshot(s){
     if(!s||s.format!==1||s.projectKey!==projectKey||!Number.isSafeInteger(s.revision)||s.revision<0||!plain(s.records)||Object.keys(s.records).length!==names.length||names.some(n=>!Array.isArray(s.records[n])))throw errorWith('Device data is missing or incompatible. No records were replaced.','DEVICE_FORMAT');
     if(!sameData(s.config,manifest)||!sameData(s.schemas,structures))throw errorWith('Device project definitions changed. Migration is not supported in this checkpoint.','DEVICE_SCHEMA');
@@ -139,7 +129,19 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
     return {source:value.source,origin:value.origin??null};
   }
   const adapter={contractVersion:1,kind:'device',writeMode:'direct',close,
-    async exportSnapshot(){return copy(await read());},
+    async exportSnapshot(){const {_sync,...snapshot}=await read();return copy(snapshot);},
+    // Synchronisation bookkeeping is local to this installation, never exported
+    // in backups or transferred as record data. CAS protects both state and receipt.
+    async syncState(){const {_sync,...snapshot}=await read();return {snapshot:copy(snapshot),receipt:copy(_sync??null)};},
+    async commitSync({expectedRevision,expectedReceipt,receipt,snapshot}={}){
+      validateData(receipt);if(snapshot!==undefined){await validateCompleteDeviceSnapshot(snapshot);if(snapshot.projectKey!==projectKey||!sameData(snapshot.config,manifest)||!sameData(snapshot.schemas,structures))throw new Error('Sync project definitions differ.');}
+      await transaction('readwrite',(current,store)=>{
+        const s=assertSnapshot(current);if(s.revision!==expectedRevision||!sameData(s._sync??null,expectedReceipt))throw conflict();
+        let next=s;if(snapshot!==undefined){const revision=Math.max(s.revision,snapshot.revision);if(revision===Number.MAX_SAFE_INTEGER)throw new Error('Device revision limit reached.');next={...copy(snapshot),provenance:copy(snapshot.provenance??[]),revision:revision+1};}
+        next._sync=copy(receipt);store.put(next,stateKey);
+      });
+      if(snapshot!==undefined)for(const name of names)notify(name,'refresh');
+    },
     async config(){return copy(manifest);},async schema(name){known(name);return copy(structures[name]);},
     async get(name,id){known(name);const rows=(await read()).records[name];return id===undefined?rows:rows.find(r=>r.id===id)??null;},
     async relations(name,{basePath='/'}={}){known(name);const s=await read();return resolveRelations({config:()=>manifest,schema:n=>structures[n],get:n=>s.records[n]},name,structures[name],{basePath,config:manifest,records:s.records[name]});},
@@ -173,4 +175,25 @@ export function validateDeviceSnapshot(s){
     seen.add(JSON.stringify([e.string,e.id]));
   }
   return s;
+}
+
+/** Shared collection checks used by both device and server persistence. */
+async function validateRecordCollections(snapshot,manifest,structures,name){
+  const names=Object.keys(manifest.strings),get=n=>{if(!names.includes(n))throw new Error(`Unknown string: ${n}`);return snapshot.records[n];};
+  for(const n of name===undefined?names:[name])await assertRecords(get(n),structures[n],get);
+  await assertAuthoredPages(manifest,get);
+  const paths=new Set();
+  for(const n of names){const path=stringPath(manifest,n);if(path===null)continue;
+    for(const endpoint of [path,...get(n).filter(r=>!isEntryOnly(r)).map(r=>`${path}/${knotSlug(r)}`)]){
+      if(paths.has(endpoint))throw new Error(`Duplicate publishing path or page slug: ${endpoint}.`);paths.add(endpoint);
+    }
+  }
+}
+/** Validate an entire external snapshot, without opening browser storage. */
+export async function validateCompleteDeviceSnapshot(snapshot){
+  validateDeviceSnapshot(snapshot);
+  const {config,schemas}=snapshot,names=Object.keys(config.strings);
+  if(Object.keys(schemas).length!==names.length||names.some(n=>!Object.hasOwn(schemas,n)))throw new Error('Snapshot schemas must match its Strings.');
+  for(const n of names){assertSchema(schemas[n]);for(const {field} of referenceSpecs(schemas[n]))if(!names.includes(field.string))throw new Error(`Unknown reference string: ${field.string}.`);}
+  await assertRelationSchemas(names,n=>schemas[n]);await validateRecordCollections(snapshot,config,schemas);return snapshot;
 }

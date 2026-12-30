@@ -1,5 +1,5 @@
 // Exact offline dependency closure; regenerate when the shell changes.
-export const version='1.4.0-alpha.4';
+export const version='1.4.0-alpha.5';
 export const assets=[
   "../../../fabric/weaves/aggregate-view.js?v=1.2.0",
   "../../../fabric/weaves/filter.js?v=0.6.0-rc.5&patch=1.1.0",
@@ -12,8 +12,8 @@ export const assets=[
   "../../core/conditions.js?v=04.14.1",
   "../../core/content.js?v=04.14.1",
   "../../core/device-application.js?v=1.4.0-alpha.3",
-  "../../core/device-backup.js?v=1.4.0-alpha.4",
-  "../../core/device-record-adapter.js?v=1.4.0-alpha.4",
+  "../../core/device-backup.js?v=1.4.0-alpha.5",
+  "../../core/device-record-adapter.js?v=1.4.0-alpha.5",
   "../../core/field-values.js?v=04.14.1",
   "../../core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1",
   "../../core/github.js?v=0.6.0-rc.5&patch=04.14.1",
@@ -49,7 +49,7 @@ export const assets=[
   "../../workbench/icons/plus.svg",
   "../../workbench/icons/shuffle.svg",
   "./",
-  "app.js?v=1.4.0-alpha.4",
+  "app.js?v=1.4.0-alpha.5",
   "icon-192.png",
   "icon-512.png",
   "index.html",

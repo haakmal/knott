@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {parse} from '../vendor/acorn.mjs';
 const root=new URL('../../',import.meta.url);
 const scope=new URL('knott/tests/device-offline/',root);
-const roots=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','style.css','app.js?v=1.4.0-alpha.4','../../../fabric/weaves/style.css?v=1.2.0'];
+const roots=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','style.css','app.js?v=1.4.0-alpha.5','../../../fabric/weaves/style.css?v=1.2.0'];
 export async function deviceShellAssets(){
  const seen=new Set();
  async function visit(url){

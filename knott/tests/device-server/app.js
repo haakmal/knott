@@ -1,0 +1,15 @@
+import {openDeviceRecordAdapter} from '../../core/device-record-adapter.js?v=1.4.0-alpha.5';
+import {createDeviceApplicationClient} from '../../core/device-application.js?v=1.4.0-alpha.3';
+import {createDeviceSync,createSnapshotTransport} from '../../core/device-sync.js';
+import {exportDeviceBackup} from '../../core/device-backup.js?v=1.4.0-alpha.5';
+import {mountWeaves} from '../../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.4.0-alpha.3';
+import {stringify} from '../../core/yaml.js';
+import {demoSeed} from './fixture.js';
+const $=id=>document.getElementById(id),projectKey=demoSeed.projectKey;
+const definitions={'fabric/weaves/saved.yaml':stringify([{id:'record-sample',name:'Record a sample',type:'form',source:'samples',fields:['value']},{id:'count-samples',name:'Stored observations',type:'aggregate',source:'samples',aggregate:{operation:'count'},chart:'value'}])};
+let adapter,dispose,busy=false;
+async function sync(adoptRemote=false){if(busy)return;busy=true;$('sync').disabled=$('adopt').disabled=$('reset').disabled=true;$('sync-status').textContent='Synchronising…';try{const transport=createSnapshotTransport({token:$('token').value});const result=await createDeviceSync(adapter,transport).sync({adoptRemote});$('sync-status').textContent=`${({paired:'Paired',current:'Already synchronised',pushed:'Saved to server',pulled:'Server records retrieved'})[result.state]} · Server revision ${result.revision}.`;}catch(e){$('sync-status').textContent=e.message;}finally{busy=false;$('sync').disabled=$('adopt').disabled=$('reset').disabled=false;}}
+$('sync').onclick=()=>sync();$('adopt').onclick=()=>{if(confirm('Retrieve server records into this unused fictional device dataset?'))sync(true);};
+$('backup').onclick=async()=>{try{const text=await exportDeviceBackup(adapter,{definitions});const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='knott-fictional-device-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){$('status').textContent=e.message;}};
+$('reset').onclick=()=>{if(busy||!confirm('Remove this fictional device dataset? Server data remains unchanged.'))return;dispose?.();adapter.close();for(const id of ['sync','adopt','backup','reset'])$(id).disabled=true;const req=indexedDB.deleteDatabase(`knott:device:v1:${projectKey}`);req.onsuccess=()=>$('status').textContent='Device removed. Reload to create a new empty device.';req.onerror=()=>$('status').textContent='Could not remove device.';req.onblocked=()=>$('status').textContent='Close other copies to finish removal.';};
+try{adapter=await openDeviceRecordAdapter(demoSeed);const client=await createDeviceApplicationClient(adapter,definitions);dispose=await mountWeaves(document,{knott:client,writer:client});$('status').textContent='Ready. Pair before recording, then synchronise explicitly.';for(const id of ['sync','adopt','backup','reset'])$(id).disabled=false;}catch(e){adapter?.close();$('status').textContent=e.message;}

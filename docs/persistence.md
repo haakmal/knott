@@ -118,3 +118,36 @@ Device records are stored in IndexedDB, not Cache Storage. Removing the offline 
 Run `npm run dev` and open `http://localhost:8000/knott/tests/device-offline/` (trailing slash). Use fictional samples only. Save observations; export a backup; select the downloaded JSON and inspect its record/provenance counts; restore the separate test copy and confirm its reopened snapshot matches. A second restore must refuse to overwrite the existing copy. Prepare offline access and wait until the page reports the shell ready. Disconnect in browser developer tools (do not enable bypass service worker), reload normally, save another observation, and reload again to verify it persists. Reconnect; export a new backup. Try Add to Home Screen or Install where available. Cleanup removes only the two named fictional test databases and the scoped worker/cache, through separate actions. Close other copies of the test page first. This page is under knott/tests and is not published by the normal Knott publisher.
 
 The automated tests use a simulated IndexedDB transaction model and Cache Storage/worker event model, plus the actual static JS/CSS dependency graph. Real browser installation, cache activation, offline reload and mobile home-screen installation remain local acceptance checks. Use synthetic data until the end-to-end workflow and backup recovery have been verified.
+
+## Alpha.5 — Optional server synchronisation
+
+The server is an optional replica of the device's record dataset, not a dependency of recording. `device-sync.js` connects an existing device adapter to a versioned snapshot transport. Existing Input Weaves, Chains, Aggregates and Threads keep reading and writing the device client. This checkpoint does not implement a direct server-only record adapter, automatic background synchronisation, per-record merge, or a production storage selector. Repository workflows are unchanged.
+
+### Contract and conflicts
+
+The server stores one explicitly initialized project in SQLite (`node:sqlite`, Node 24 recommended). `GET /api/snapshot` returns `{version:1,serverId,revision,snapshot}`. `PUT /api/snapshot` supplies the same envelope with the expected server revision. The service validates the complete snapshot, matching project identity and immutable schemas, then performs an atomic conditional update. Stale revision/identity returns 409. The server revision is independent of the device mutation revision. Both request and response are bounded to 16 MiB; no partial writes. No schema migration or definition-file transfer. The local device stores its sync receipt (server identity, revision, content digest and optional pending push intent) atomically with its state. Receipts are not exported or sent to the server.
+
+- First sync pairs identical data. A nonidentical local copy never silently replaces server records. An explicit adoption is permitted only into an unused, empty device (revision zero). Pair before recording.
+- If only the device changed, push the snapshot using server compare-and-swap. Record the push intent locally before sending. An exact matching committed intent on retry acknowledges a lost response, even after further local edits.
+- If only the server changed, validate and pull in a local compare-and-swap transaction. A local edit during the request prevents replacement. Notify local Weaves after commit.
+- If both changed, stop and retain both datasets. No record-level merge or overwrite override. Export both copies before resolving manually. Changed server identity, backwards server revision or inconsistent content at a previously acknowledged revision also stops sync.
+- Failure to reach the service does not affect local saving. Sync is explicit while the application is open. Browser/OS storage loss remains possible; keep independent backups. A disconnected device may have unsynchronised observations. Same-origin tabs do not automatically receive change events.
+
+This whole-project snapshot protocol is intentionally conservative for small personal tools. It is not a high-frequency telemetry or multi-user collaboration system. No medical interpretation, identity or account system. A server is not an independent backup until synced; stop the service before copying its SQLite file to a protected backup location. Restoring an older server database may require a new pairing workflow (not automated here). Backups and DB files are not encrypted by Knott.
+
+### API and protected deployment
+
+`knott/server/storage.mjs` uses built-in Node HTTP and SQLite, binds only `127.0.0.1`, requires a random installation bearer token (`KNOTT_STORAGE_TOKEN`, 32–256 printable non-space characters), rejects unexpected hosts/origins, sends no-store responses and does not expose arbitrary files or CORS. This is installation access protection, not user management. Keep the database outside the repository, on a private filesystem with file mode 0600. Do not place the token in the source, public shell, URL or browser persistent storage. The transport accepts HTTPS or loopback HTTP; tokens are supplied in memory. For a non-demo deployment, the operator may specify `--origin https://private.example` (replace with the exact protected HTTPS origin); a separately configured trusted reverse proxy must preserve the original Host, terminate TLS, enforce access and forward only intended API paths to loopback. The API does not serve an application shell in normal mode. No reverse proxy is installed or tested by this checkpoint. Do not expose the demo to a LAN or internet. No cloud infrastructure or hosting fees required for local testing.
+
+### Native acceptance
+
+Start the fictional demonstration with a temporary DB outside the repo:
+
+```bash
+export KNOTT_STORAGE_TOKEN="$(node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))")"
+TEST_DIR=$(mktemp -d)
+printf 'Demo token: %s\n' "$KNOTT_STORAGE_TOKEN"
+node knott/server/storage.mjs --demo --db "$TEST_DIR/samples.sqlite" --port 8787
+```
+
+Copy the displayed fictional-test installation token. Open `http://127.0.0.1:8787/knott/tests/device-server/`. Paste the token; select Synchronise to pair before saving. Record a fictional sample, then Synchronise. Open an independent browser profile or private window (same origin, independent IndexedDB); enter token and explicitly adopt server data into the unused device. Record on one, sync, then sync the other; the count should update. Stop server while page remains open; record and attempt sync (local save succeeds, sync fails). Restart the same DB with same token and sync. For conflict testing, pair both profiles to the same revision, record separately, then sync A followed by B: B must report a conflict without losing either copy. Export local backup before cleanup. Remove this test device in each profile and close tabs. Stop the service, then remove the specific temporary SQLite file and directory when no longer needed. Unset token. No actual health data. Native browser and protected HTTPS deployment remain to be verified separately; Node tests use real HTTP and SQLite, simulated IndexedDB.
