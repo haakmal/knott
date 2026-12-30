@@ -280,7 +280,7 @@ test('adjustment buttons read the latest draft, guard expected values, and obey 
   const writer={...store,subscribe(){return()=>{};},update(...args){expected.push(args[3]);return store.update(...args);}};
   await mountWeave(node,{knott:store,writer,config:adjustConfig});assert.equal(value(node),'0');
   await store.update('games','azul',{count:3});assert.equal(value(node),'0');
-  await click(node);assert.equal((await store.get('games','azul')).count,4);assert.equal(value(node),'4');assert.deepEqual(expected[0],{expected:{count:3}});
+  await click(node);assert.equal((await store.get('games','azul')).count,4);assert.equal(value(node),'4');assert.deepEqual(expected[0],{expected:{count:3},provenance:{source:'fabric'}});
   await click(node);assert.equal(value(node),'5');await click(node);assert.match(message(node),/at most 5/);assert.equal((await store.get('games','azul')).count,5);
   const decrement=root();await mountWeave(decrement,{knott:store,writer:store,config:{...adjustConfig,step:-2,buttonLabel:'Remove two'}});
   await click(decrement);assert.equal(value(decrement),'3');await click(decrement);assert.equal(value(decrement),'1');await click(decrement);
@@ -487,14 +487,14 @@ test('device Input writes directly, preserves failed form values and refreshes a
   const {mountHeadlessWeave}=await import('../../fabric/weaves/runtime.js');
   const {store}=await inputProject(),config=await store.config(),names=Object.keys(config.strings),schemas=Object.fromEntries(await Promise.all(names.map(async n=>[n,await store.schema(n)]))),records=Object.fromEntries(await Promise.all(names.map(async n=>[n,await store.get(n)]))),indexedDB=indexedDBModel();
   const options={projectKey:'direct-input',config,schemas,records,indexedDB};const adapter=await openDeviceRecordAdapter(options),client=await createDeviceApplicationClient(adapter);
-  const node=root(),results=[];
+  const node=root(),results=[],events=[];client.subscribeRecordEvents(e=>events.push(e));
   const stop=await mountHeadlessWeave({knott:client,config:{type:'aggregate',source:'plays',aggregate:{operation:'count'}},onResult:r=>results.push(r),onStatus:()=>{}});
   const dispose=await mountWeave(node,{knott:client,writer:client,config:{...createConfig,id:'record-play'},basePath:'/collection/'});
   assert.ok(button(node,'Save'));assert.ok(node.querySelector('.knott-weave-workbench').hidden);assert.ok(button(node,'Push').hidden);
   await enter(node,'game_id','azul');await enter(node,'date','2026-12-30');await enter(node,'players','3');
-  indexedDB.failWrite();await submit(node);assert.doesNotMatch(message(node),/Saved on this device/);assert.equal(control(node,'players').value,'3');assert.equal((await client.get('plays')).length,3);
+  indexedDB.failWrite();await submit(node);assert.doesNotMatch(message(node),/Saved on this device/);assert.equal(control(node,'players').value,'3');assert.equal((await client.get('plays')).length,3);assert.equal(events.length,0);
   await Promise.all([submit(node),submit(node)]);assert.equal((await client.get('plays')).length,4);assert.match(message(node),/Saved on this device/);assert.ok(button(node,'Push').hidden);assert.ok(node.querySelector('.knott-weave-workbench').hidden);
-  const saved=(await client.get('plays')).at(-1);assert.equal((await client.provenance('plays',saved.id)).origin,'record-play');assert.equal(store.changes().length,0);
+  const saved=(await client.get('plays')).at(-1);assert.equal((await client.provenance('plays',saved.id)).origin,'record-play');assert.equal(events.length,1);assert.equal(events[0].origin.origin,'record-play');assert.equal(events[0].after.id,saved.id);assert.equal(store.changes().length,0);
   await until(()=>results.some(r=>r.result?.rows?.[0]?.value===4||r.rows?.[0]?.value===4));
   dispose();stop();adapter.close();const reopened=await openDeviceRecordAdapter(options);assert.equal((await reopened.get('plays',saved.id)).players,3);reopened.close();
 });

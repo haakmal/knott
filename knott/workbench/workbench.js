@@ -20,7 +20,7 @@ import {disclosure} from './disclosure.js?v=04.13.2';
 import {loadThemeContract} from '../core/theme-contract.js?v=1.5.0-alpha.2';
 import {directPublishingPreference} from '../core/site-publisher.js?v=04.14.1';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.14';
-import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
+import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3';
 import { parse, stringify } from '../core/yaml.js';
 import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.14.1';
 import { createRepositorySession } from '../core/repository-session.js';
@@ -34,7 +34,7 @@ import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=1.5.0-alpha.2';
 import { createAppearance, accentOptions } from './appearance.js?v=04.20.10';
-import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
+import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3';
 import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.16';
 import { tarFiles } from '../core/archive.js';
@@ -234,7 +234,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty() || !!fabricPages?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -684,7 +684,7 @@ async function saveSequence(current,ready){
     if(ready){
       const targets=new Map([[current.string,Promise.resolve(plan.records)]]),getTarget=name=>{if(!targets.has(name))targets.set(name,knott.get(name));return targets.get(name);};
       await assertRecords(plan.affected,liveSchema,getTarget);
-      await knott.stageFile(path,stringify(plan.records),{expected});
+      await knott.stageFile(path,stringify(plan.records),{expected,provenance:{source:'workbench',origin:'mark-ready'}});
       try{store.removeMany(plan.entries.filter(x=>x.expected!==null).map(x=>({id:x.entry.id,revision:x.expected})));}catch(error){warning=`Marked ready, but draft cleanup failed. Do not mark the same draft ready again: ${error.message}`;}
       const record=plan.affected[0];replacement={key:recordKey(record.id),kind:'record',record};
     }else{
@@ -770,7 +770,7 @@ async function applyBulkSelection(current,ready){
       const targets=new Map([[current.string,Promise.resolve(plan.records)]]);
       const getTarget=name=>{if(!targets.has(name))targets.set(name,knott.get(name));return targets.get(name);};
       for(const row of plan.affected){try{await assertRecords([row],liveSchema,getTarget);}catch(error){throw new Error(`${titleOf(row)} (${row.id}): ${error.message}`);}}
-      await knott.stageFile(path,stringify(plan.records),{expected});
+      await knott.stageFile(path,stringify(plan.records),{expected,provenance:{source:'workbench',origin:'mark-ready'}});
       try{store.removeMany(plan.entries.filter(x=>x.expected!==null).map(x=>({id:x.entry.id,revision:x.expected})));}catch(error){warning=`Changes marked ready, but draft cleanup failed. Do not mark the same drafts ready again: ${error.message}`;}
       completedKeys=plan.affected.map(record=>record.id);
       if(editorialFilter==='drafts'||editorialFilter==='published')editorialFilter='all';
@@ -794,7 +794,7 @@ async function deleteSelected(current){
     const path=manifest.strings[current.string].data, expected=await knott.readFile(path,{fresh:true});
     const drafts=editorialDrafts();if(editorialWarning)throw new Error(editorialWarning);
     const next=planKnotDeletion(parse(expected),records.map(item=>item.record),drafts.filter(d=>d.string===current.string));
-    await knott.stageFile(path,stringify(next),{expected});
+    await knott.stageFile(path,stringify(next),{expected,provenance:{source:'workbench',origin:'bulk-remove'}});
     for(const item of records)selectionKeys.delete(item.key);
     editor=null;$('inspector').hidden=true;await reloadCollection();
   });
@@ -962,7 +962,7 @@ async function quickAddToRecord(current, field, reference, trigger) {
           if(!sameData(liveParent,originalSchema)||!sameData(liveParent.fields.find(f=>f.name===field.name),field)||!sameData(liveTarget,targetSchema))throw new Error('A String schema changed. Cancel and reopen the parent Knot.');
           const rows=structured&&Array.isArray(current.data[field.name])?current.data[field.name]:[];
           const entry=await validateQuickAdd({client:knott,source,parentId:current.data.id,field,reference,targetSchema:liveTarget,target,item,rows});
-          const record=await knott.add(reference.string,target);
+          const record=await knott.add(reference.string,target,{provenance:{source:'workbench',origin:'quick-add'}});
           current.data[field.name]=structured?[...rows,{...entry,[reference.name]:record.id}]:record.id;
           modified();return record;
         });
@@ -1022,7 +1022,7 @@ async function renderEditor() {
     $('record-menu').hidden = false;
     $('record-actions').append(button('Delete',safe(async()=>{
       if (!confirm(`Delete “${titleOf(current.data)}”? This change will be a local draft until committed.`)) return;
-      await operation(async()=>{await knott.remove(stringName,current.originalId); editor = null; dismiss(true); await reloadCollection();}); notify(draftNotice('Knot removal saved'),'success');
+      await operation(async()=>{await knott.remove(stringName,current.originalId,{provenance:{source:'workbench',origin:'remove'}}); editor = null; dismiss(true); await reloadCollection();}); notify(draftNotice('Knot removal saved'),'success');
     }),'quiet','trash'));
     $('record-actions').append(button('Duplicate',safe(async()=>{
       if (!canLeave()) return;
@@ -1065,8 +1065,8 @@ async function saveEditor() {
         if (index<0) throw new Error('This knot no longer exists. Close the inspector and reload the string.');
         if(!sameData(current.base,records[index]))throw new Error('The underlying knot changed since this draft was created. Your draft is preserved. Review the current version before copying or merging your edits.');
         record = structuredClone(current.data); records[index] = record;
-        await knott.stageFile(dataPath,stringify(records),{expected});
-      } else record=await knott.add(stringName,current.draftId&&!current.data.id?{...current.data,id:current.draftId}:current.data);
+        await knott.stageFile(dataPath,stringify(records),{expected,provenance:{source:'workbench',origin:'mark-ready'}});
+      } else record=await knott.add(stringName,current.draftId&&!current.data.id?{...current.data,id:current.draftId}:current.data,{provenance:{source:'workbench',origin:'mark-ready'}});
       current.data=record; completedKeys=[record.id]; current.originalId=record.id; selected=record.id;current.base=structuredClone(record);current.ready=true;
       if(current.draftId){
         try{editorialStore(current.scope).remove(current.draftId,current.draftRevision);}catch(error){cleanupWarning=`Knot marked ready, but the unfinished draft could not be removed. Do not mark the same draft ready again: ${error.message}`;}

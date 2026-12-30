@@ -357,7 +357,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
         onResult({mode, preview: true, result: copy(candidate)});
       } else if (mode === 'create') {
         const start=await publisher?.begin(config.source);
-        const record = await client.add(config.source, values, ...(direct?[{provenance:{source:'fabric',...(config.id?{origin:config.id}:{})}}]:[]));
+        const record = await client.add(config.source, values, ...((direct||client.subscribeRecordEvents)?[{provenance:{source:'fabric',...(config.id?{origin:config.id}:{})}}]:[]));
         if (!current()) return;
         completed = true; fresh.hidden = false;
         workbench.hidden = direct;
@@ -365,7 +365,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
         onResult({mode: 'create', preview: false, result: record});
       } else if (Object.keys(values).length) {
         const start=await publisher?.begin(config.source);
-        const record = await client.update(config.source, activeId, values, {expected,...(direct?{provenance:{source:'fabric',...(config.id?{origin:config.id}:{})}}:{})});
+        const record = await client.update(config.source, activeId, values, {expected,...((direct||client.subscribeRecordEvents)?{provenance:{source:'fabric',...(config.id?{origin:config.id}:{})}}:{})});
         if (!current()) return;
         baseline = copy(record); touched.clear(); schema = nextSchema;
         // Another editor may have changed a field this form did not submit.

@@ -89,3 +89,7 @@ Advanced Loom create Forms expose Related selection only where a compatible opti
 ### 1.5.0-alpha.2 — relational operations
 
 Reference field selection reuses native controls; Also match uses existing toggles in Advanced relation editing. Basic retains existing paths read-only. Collection values appears in Chain Action editing, uses existing checkbox and connection-name controls, and connects through existing typed ports. Relational chart notes explain overlapping groups; no new visual vocabulary. Verify long path labels, keyboard navigation, preview and narrow layouts in the browser. The source and DOM checks do not establish visual acceptance.
+
+## 1.5.0-alpha.3 — Event lifecycle
+
+No new production Workbench, Loom or Fabric controls. Existing Basic/Advanced visibility remains unchanged. The disposable Vitals event study reuses existing Input and Aggregate components, with ordinary bordered buttons, text status and a wrapping diagnostic event view. Verify narrow/mobile and dark/light layout, keyboard focus, error recovery, and that the event view clears without deleting observations. The diagnostic shows fictional values only, never a production audit log. Native browser review remains outstanding.

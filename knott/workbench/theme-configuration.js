@@ -3,7 +3,7 @@ import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?
 import {parse} from '../core/yaml.js';
 import {el, button, icon} from './dom.js';
 import {formField,toggle} from './forms.js';
-import {loadWeaves} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
+import {loadWeaves} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3';
 import {loadThemeContext, resolveThemeContext, mergeThemeSettings, roleSource, compatibleRoleFields} from '../core/theme-contract.js?v=1.5.0-alpha.2';
 import {THEME_CHROME_OPTIONS} from '../core/theme-chrome.js?v=1.5.0-alpha.2';
 

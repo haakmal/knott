@@ -1,5 +1,5 @@
 // Optional presentation layer. The API still returns ordinary records and arrays.
-import { knott } from '../knott/core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
+import { knott } from '../knott/core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3';
 import { isEntryOnly, knotHref, normalizeBasePath, stringPath } from '../knott/core/routes.js';
 import { escapeHTML, renderKnotDetails } from '../knott/core/content.js?v=1.5.0-alpha.2';
 import { resolveRelations, showRelation } from '../knott/core/relations.js?v=1.5.0-alpha.2';

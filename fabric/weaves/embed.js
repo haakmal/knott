@@ -1,6 +1,6 @@
 // The publisher rebases this module's script src; its own imports stay stable.
-import { createKnott } from '../../knott/core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
-import { mountWeaves } from './runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
+import { createKnott } from '../../knott/core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3';
+import { mountWeaves } from './runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3';
 import { pageKnotContext } from '../../knott/core/routes.js?v=1.1.0';
 import { applyThemeChromeSettings } from '../../knott/core/theme-chrome.js?v=1.5.0-alpha.2';
 
@@ -28,15 +28,15 @@ const definition=threadForPath(projectConfig,globalThis.location?.pathname,baseP
 const threads = createPageThreadRegistry({knott,definition});
 await mountWeaves(document, { knott, writer, context, basePath, threads });
 if(definition&&document.querySelector?.('[data-knott-page-collection]')){
-  const {mountPageThreadCollections}=await import('./page-thread.js?v=1.5.0-alpha.2');
+  const {mountPageThreadCollections}=await import('./page-thread.js?v=1.5.0-alpha.3');
   await mountPageThreadCollections(document,{knott,threads,definition,basePath});
 }
 if(document.querySelector?.('[data-knott-chain]')) {
-  const {mountSavedChains}=await import('./chain-embed.js?v=1.5.0-alpha.2');
+  const {mountSavedChains}=await import('./chain-embed.js?v=1.5.0-alpha.3');
   await mountSavedChains(document,{knott,writer,basePath,threads});
 }
 if(document.querySelector?.('main[data-string][data-view][data-knott-thread]')) {
-  const {mountConnectedCollections} = await import('../app.js?v=1.5.0-alpha.2');
+  const {mountConnectedCollections} = await import('../app.js?v=1.5.0-alpha.3');
   await mountConnectedCollections(document,{knott,threads,basePath});
 }
 if(document.querySelector?.('[data-knott-string], [data-knott-knot]')) {

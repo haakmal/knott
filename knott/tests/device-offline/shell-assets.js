@@ -1,25 +1,25 @@
-// Explicit application shell generated from static dependency graph.
-export const version='1.5.0-alpha.2';
-export const assets=[
+// Exact static shell dependency list. No private data.
+export const version='1.5.0-alpha.3';
+export const assets=Object.freeze([
   "../../../fabric/weaves/aggregate-view.js?v=1.5.0-alpha.2",
-  "../../../fabric/weaves/chain-embed.js?v=1.5.0-alpha.2",
-  "../../../fabric/weaves/chain-view.js?v=1.5.0-alpha.2",
+  "../../../fabric/weaves/chain-embed.js?v=1.5.0-alpha.3",
+  "../../../fabric/weaves/chain-view.js?v=1.5.0-alpha.3",
   "../../../fabric/weaves/chain.css?v=04.20.7",
-  "../../../fabric/weaves/chain.js?v=1.5.0-alpha.2",
+  "../../../fabric/weaves/chain.js?v=1.5.0-alpha.3",
   "../../../fabric/weaves/filter.js?v=0.6.0-rc.5&patch=1.1.0",
   "../../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2",
-  "../../../fabric/weaves/input.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2",
-  "../../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2",
+  "../../../fabric/weaves/input.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3",
+  "../../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3",
   "../../../fabric/weaves/style.css?v=1.2.0",
   "../../core/aggregate.js?v=1.5.0-alpha.2",
   "../../core/chains.js?v=04.20.2",
   "../../core/conditions.js?v=04.14.1",
   "../../core/content.js?v=1.5.0-alpha.2",
-  "../../core/device-application.js?v=1.4.0",
-  "../../core/device-backup.js?v=1.5.0-alpha.2",
-  "../../core/device-project.js?v=1.5.0-alpha.2",
-  "../../core/device-record-adapter.js?v=1.5.0-alpha.2",
-  "../../core/device-sync.js?v=1.5.0-alpha.2",
+  "../../core/device-application.js?v=1.5.0-alpha.3",
+  "../../core/device-backup.js?v=1.5.0-alpha.3",
+  "../../core/device-project.js?v=1.5.0-alpha.3",
+  "../../core/device-record-adapter.js?v=1.5.0-alpha.3",
+  "../../core/device-sync.js?v=1.5.0-alpha.3",
   "../../core/field-values.js?v=04.14.1",
   "../../core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1",
   "../../core/github.js?v=0.6.0-rc.5&patch=04.14.1",
@@ -30,7 +30,8 @@ export const assets=[
   "../../core/pages.js?v=1.5.0-alpha.2",
   "../../core/path.js",
   "../../core/publishing.js",
-  "../../core/record-adapter.js",
+  "../../core/record-adapter.js?v=1.5.0-alpha.3",
+  "../../core/record-events.js?v=1.5.0-alpha.3",
   "../../core/reference-matcher.js?v=04.15",
   "../../core/references.js?v=04.14.1",
   "../../core/relations.js?v=1.5.0-alpha.2",
@@ -54,11 +55,11 @@ export const assets=[
   "../../workbench/icons/plus.svg",
   "../../workbench/icons/shuffle.svg",
   "./",
-  "app.js?v=1.5.0-alpha.2",
+  "app.js?v=1.5.0-alpha.3",
   "icon-192.png",
   "icon-512.png",
   "index.html",
   "manifest.webmanifest",
   "shell-assets.js",
   "style.css"
-];
+]);

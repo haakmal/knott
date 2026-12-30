@@ -190,3 +190,7 @@ See [Contextual Inputs](contextual-inputs.md). The same relationship-aware creat
 ## 1.5.0-alpha.2
 
 Nested and combined inverse Reference paths share one resolver across repository and device adapters. A collection-valued Chain create Action validates the list against current records before the ordinary single-Knot write. This does not introduce a multi-record transaction or trigger system. Relational Vitals study has an independent fictional database. Existing schemas and persisted observations are not migrated. Event lifecycle and Watchers remain later checkpoints.
+
+## 1.5.0-alpha.3 — Record event lifecycle
+
+The optional `subscribeRecordEvents` interface is now available on repository and device clients. See [Record events](record-events.md) for the envelope, origins, mutation boundaries, exclusions, synthetic Vitals test and delivery limitations. The existing reactive subscription remains separate. No persistent event history or Watcher execution is introduced. Server sync remains snapshot replication only. No data format migration.

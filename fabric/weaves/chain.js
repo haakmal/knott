@@ -1,7 +1,7 @@
 /** Developer-facing Chain adapter for existing read Weaves and explicit create Inputs.
  * Saved Chain definitions can be loaded without changing standalone Weaves. No DOM mounting or publication. */
 import {createChainContext,chainPath,chainPathAvailable,assertSavedChains} from '../../knott/core/chains.js?v=04.20.2';
-import {validateWeave,runWeave,conditionContextKeys} from './runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
+import {validateWeave,runWeave,conditionContextKeys} from './runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3';
 import {resolveInputValues,inputContextKeys,inputControl,inputMode} from './input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 import {assertRecords} from '../../knott/core/validation.js?v=1.5.0-alpha.2';
 import {validateData,parse} from '../../knott/core/yaml.js';
@@ -90,7 +90,7 @@ export async function createWeaveChain({knott,writer,threads,stages,onError,dryR
         const existing=await client.get(weave.source);let id='chain-check';while(existing.some(r=>r.id===id))id+='-new';
         await assertRecords([...existing,{...supplied,id}],currentSchema,name=>client.get(name));
         if(!isCurrent())throw Error('Chain Action no longer current.');
-        const created=dryRun?{...supplied,id}:await client.add(weave.source,supplied,...(client.writeMode==='direct'?[{provenance:{source:'fabric',origin:chainId?`${chainId}/${stage.id}`:stage.id}}]:[]));return {record:created,id:created.id};
+        const created=dryRun?{...supplied,id}:await client.add(weave.source,supplied,...((client.writeMode==='direct'||client.subscribeRecordEvents)?[{provenance:{source:'fabric',origin:chainId?`${chainId}/${stage.id}`:stage.id}}]:[]));return {record:created,id:created.id};
       }
       let collection;
       if(weave.fromThread){if(!threads?.open)throw Error('Provide the page Thread registry.');const view=await threads.open(weave.fromThread,weave.source).ready();if(view.status!=='ready')throw Error(view.error||'Thread is not ready.');collection=view.records;}
