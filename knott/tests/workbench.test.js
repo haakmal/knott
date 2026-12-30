@@ -65,6 +65,7 @@ for(const match of page.matchAll(/<(\/?)([a-z][\w-]*)\b([^>]*)>/g)) {
   node.ownerDocument=document;
   node.className=attrs.match(/\bclass="([^"]+)"/)?.[1]||'';
   node.hidden=/\bhidden(?:\s|$)/.test(attrs);
+  if(tag==='option')node.value=attrs.match(/\bvalue="([^"]*)"/)?.[1]||'';
   if(stack.length)stack.at(-1).append(node);
   if(!voidTags.has(tag))stack.push(node);
 }
@@ -2114,4 +2115,45 @@ await test('Switching to Basic keeps unfinished schema Source and hides the tab 
     await $('source-tab').fire('click');assert.equal($('source-tab').hidden,true);assert.equal($('detail').querySelector('#yaml-source'),null);
     await change('advanced');assert.equal($('source-tab').hidden,false);await $('source-tab').fire('click');assert.deepEqual(parse($('detail').querySelector('textarea').value),edited);assert.equal(JSON.stringify(knott.changes()),before);
   }finally{confirmAnswer=true;if(projectOpen())await $('project-close').fire('click');await change('advanced');await mode('knots');await knott.resetDrafts();await settleUI();await select('strings','games');}
+});
+
+await test('Basic Fabric preserves connected Pages and advanced saved components while permitting ordinary edits',async()=>{
+ const change=async level=>{await $('settings-experience').fire('click');await chooseProject('authoring-level',level);await $('project-close').fire('click');};
+ const path='fabric/weaves/saved.yaml',chainPath='fabric/weaves/chains.yaml';
+ const aggregate={id:'stats',name:'Play statistics',type:'aggregate',source:'games',aggregate:{operation:'count',groupBy:'min_players'},chart:'bar'};
+ const chain={id:'choose',name:'Choose players',stages:[{id:'players',name:'Players',kind:'input',outputs:{value:{type:'number'}},connections:{}}]};
+ await knott.resetDrafts();await settleUI();
+ const saved=parse(await knott.readFile(path));fixtureOverrides.set(path,stringify([...saved,aggregate]));fixtureOverrides.set(chainPath,stringify([chain]));
+ try{
+   await $('fabric-view').fire('click');const host=$('fabric-workspace');await click(host,'Pages');await $('workbench-view').fire('click');
+   await knott.setFabric({threads:[{id:'all-games',name:'All games',source:'games',filters:[]}],pages:[{id:'stats',title:'Statistics',path:'stats',type:'composed',source:{},thread:'all-games',components:[{kind:'weave',id:'stats',region:'main',thread:true},{kind:'chain',id:'choose',region:'main'}]}]});
+   await $('fabric-view').fire('click');await settleUI();await click(host,'Pages');const field=name=>host.querySelectorAll('input,select').find(n=>n.name===name);
+   const before=structuredClone((await knott.config()).fabric),changes=JSON.stringify(knott.changes());
+   await change('basic');assert.ok(!host.querySelectorAll('button').some(b=>b.textContent==='Threads'));assert.equal(field('page-page-thread').readOnly,true);assert.equal(field('page-page-thread').value,'All games');
+   assert.match(host.textContent,/Play statistics/);assert.match(host.textContent,/Choose players/);const checkbox=host.querySelector('.fabric-placement').querySelector('input');assert.equal(checkbox.checked,true);assert.equal(checkbox.disabled,true);
+   assert.equal(JSON.stringify(knott.changes()),changes);
+   const type=field('page-page-type');type.value='collection';await type.fire('change');assert.equal(field('page-page-type').value,'composed');assert.match($('toast-message').textContent,/Switch to Advanced/);
+   const title=field('page-title');title.value='Updated statistics';await title.fire('input');await click(host,'Save Page');await settleUI();
+   const after=(await knott.config()).fabric;assert.deepEqual(after,{...before,pages:[{...before.pages[0],title:'Updated statistics'}]});
+   await change('advanced');assert.ok(host.querySelectorAll('button').some(b=>b.textContent==='Threads'));assert.equal(field('page-page-thread').tagName,'SELECT');assert.equal(host.querySelector('.fabric-placement').querySelector('input').disabled,false);
+   await click(host,'Threads');await settleUI();const name=field('thread-name');name.value='Pending thread name';await name.fire('input');const pending=JSON.stringify(knott.changes());
+   await change('basic');assert.equal(host.dataset.mode,'threads');assert.ok(host.contains(name));assert.equal(name.value,'Pending thread name');assert.equal(JSON.stringify(knott.changes()),pending);
+   await click(host,'Save Threads');await settleUI();assert.equal(host.dataset.mode,'pages');assert.ok(!host.querySelectorAll('button').some(b=>b.textContent==='Threads'));assert.equal((await knott.config()).fabric.threads[0].name,'Pending thread name');assert.deepEqual((await knott.config()).fabric.pages,after.pages);
+ }finally{confirmAnswer=true;if(projectOpen())await $('project-close').fire('click');await change('advanced');await $('workbench-view').fire('click');fixtureOverrides.delete(path);fixtureOverrides.delete(chainPath);await knott.resetDrafts();await settleUI();}
+});
+
+await test('Basic Settings removes specialised options from both navigation surfaces without discarding hidden edits',async()=>{
+ const id='experience-theme',path=`fabric/themes/${id}/theme.yaml`;await mockTheme(id);fixtureOverrides.set(path,stringify({format:1,name:'Experience theme',settings:[{key:'title',label:'Title',type:'text',default:'Original',group:'appearance'},{key:'count',label:'Count',type:'number',default:5,group:'advanced'}]}));
+ await knott.resetDrafts();await settleUI();
+ try{
+   await $('appearance').fire('click');await edit('theme-folder',id);await $('theme-add').fire('click');await settleUI();
+   await $('settings-advanced').fire('click');await edit('theme-setting-count','8');await $('settings-experience').fire('click');const before=JSON.stringify(knott.changes());await chooseProject('authoring-level','basic');
+   const hidden=['connections','mappings','advanced','configuration'],selector=$('settings-section-select'),options=()=>selector.querySelectorAll('option').map(o=>o.value);
+   for(const key of hidden){assert.equal($(key==='configuration'?key:`settings-${key}`).hidden,true);assert.ok(!options().includes(key));}
+   for(const key of ['experience','preferences','accessibility','local-lock','appearance','content','regions','repository','publishing','drafts','updates'])assert.ok(options().includes(key),key);
+   assert.equal(JSON.stringify(knott.changes()),before);assert.equal($('project-state').textContent,'Unsaved');selector.value='advanced';await selector.fire('change');assert.equal(selector.value,'experience');await $('configuration').fire('click');assert.equal($('project-title').textContent,'Experience');
+   await $('appearance').fire('click');await edit('theme-setting-title','Basic title');await click($('project-actions'),'Save');assert.deepEqual((await knott.config()).fabric.themeSettings[id].settings,{title:'Basic title',count:8});
+   await $('settings-experience').fire('click');await chooseProject('authoring-level','advanced');for(const key of hidden){assert.equal($(key==='configuration'?key:`settings-${key}`).hidden,false);assert.ok(options().includes(key));}
+   await $('settings-advanced').fire('click');await settleUI();assert.equal(Number(projectField('theme-setting-count').value),8);
+ }finally{confirmAnswer=true;if(projectOpen())await $('project-close').fire('click');await $('settings-experience').fire('click');await chooseProject('authoring-level','advanced');await $('project-close').fire('click');await knott.resetDrafts();clearMockTheme(id);fixtureOverrides.delete(path);await settleUI();}
 });

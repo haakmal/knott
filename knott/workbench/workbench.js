@@ -1,5 +1,5 @@
 import {createExperience} from './experience.js?v=1.3.0-alpha.3';
-import {mountFabricPages} from './fabric-pages.js?v=1.2.2';
+import {mountFabricPages} from './fabric-pages.js?v=1.3.0-alpha.4';
 import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=04.20.2';
 import {openQuickAdd,validateQuickAdd} from './quick-add.js?v=04.19.3';
 import {queueItems,focusedChanges,queueProgress} from './sequential-edit.js?v=04.18.4';
@@ -7,7 +7,7 @@ import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bul
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=1.2.2';
 import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=1.2.1';
-import {developmentRelease,installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.3.0-alpha.3';
+import {developmentRelease,installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.3.0-alpha.4';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -284,7 +284,7 @@ async function switchWorkspace(next) {
     const refreshing=loom.setActive(true);
     if(!wasMounted && document.activeElement===host)restoreFocus();
     await refreshing;
-  } else if(next==='fabric'){fabricPages??=mountFabricPages({host,knott,notify,onDirty:updateStatus});await fabricPages.refresh();}
+  } else if(next==='fabric'){fabricPages??=mountFabricPages({host,knott,notify,onDirty:updateStatus,getAuthoringLevel:()=>experiencePreferences.level});await fabricPages.refresh();}
   else await flushBenchChanges();
 }
 function canLeaveProject() {
@@ -303,6 +303,7 @@ function setSettingsVisible(visible) {
   }else{
     dialog.append($('project-head'),$('publishing-tabs'),$('project-detail'),$('project-actions'));
     if(activeWorkspace==='loom')void loom?.setActive(true).catch(showError);
+    if(activeWorkspace==='fabric')fabricPages?.applyExperience();
   }
   $('settings-workspace').hidden=!visible;
   $('workspace').hidden=visible||activeWorkspace!=='workbench';$('loom-workspace').hidden=visible||activeWorkspace!=='loom';
@@ -316,14 +317,26 @@ function setSettingsVisible(visible) {
   $('project-close').setAttribute('aria-label',visible?'Return to workspace':'Close project dialog');
   $('project-close').title=visible?'Return to workspace':'Close project dialog';
 }
+const specialisedSettings={connections:'settings.advanced',mappings:'settings.advanced',advanced:'settings.advanced',configuration:'settings.configuration'};
+const sectionAllowed=section=>!specialisedSettings[section]||experiencePreferences.allows(specialisedSettings[section]);
+let settingsOptionGroups,settingsLevel;
+function updateSettingsAvailability(){
+  if(settingsLevel===experiencePreferences.level)return;
+  const selector=$('settings-section-select');
+  settingsOptionGroups??=Array.from(selector.querySelectorAll('optgroup'),group=>({group,options:Array.from(group.querySelectorAll('option'))}));
+  for(const [section,id] of Object.entries(settingsSections))$(id).hidden=!sectionAllowed(section);
+  for(const {group,options} of settingsOptionGroups)group.replaceChildren(...options.filter(o=>sectionAllowed(o.value)));
+  settingsLevel=experiencePreferences.level;selector.value=activeSettingsSection;
+}
 function selectSettingsSection(section,title){
+  updateSettingsAvailability();
   for(const [key,id] of Object.entries(settingsSections))$(id).setAttribute('aria-pressed',String(key===section));
   if(Object.hasOwn(settingsSections,section)){activeSettingsSection=section;$('settings-section-select').value=section;}
   $('project-title').textContent=title;
   $('project-detail').scrollTop=0;
 }
 function projectPanel(title,kind) {
-  if(!canLeaveProject())return null;
+  if(!canLeaveProject()||!sectionAllowed(kind))return null;
   const dialog=$('project-dialog'),page=Object.hasOwn(settingsSections,kind);
   if(!projectEditor)projectReturnFocus=document.activeElement;
   projectEditor={kind,dirty:false};
@@ -1383,7 +1396,7 @@ async function configuration() {
   if(mounted && projectEditor===current) current.save=mounted.submit;
 }
 function appearance(section='appearance') {
-  if(uiBusy)return;
+  if(uiBusy||!sectionAllowed(section))return;
   if(projectEditor?.kind==='appearance'&&settingsVisible){projectEditor.showSection(section);return;}
   const manifest=projectManifest;
   const current = projectPanel('Appearance', 'appearance');
@@ -1391,17 +1404,17 @@ function appearance(section='appearance') {
   const experience=el('section',null,'settings-form-section');
   const authoringLevel=formField('Authoring level',experiencePreferences.level,value=>{
     if(!experiencePreferences.setLevel(value))notify('This preference will last for this visit only.');
-    markNav();
+    markNav();updateSettingsAvailability();
   },{options:[{value:'basic',label:'Basic'},{value:'advanced',label:'Advanced'}]});
   authoringLevel.input.name=authoringLevel.input.id='authoring-level';
   authoringLevel.wrapper.querySelector('label').htmlFor=authoringLevel.input.id;
   const explanation=el('p','Basic: content, pages and common Weaves. Advanced: all authoring tools.','field-hint');
   explanation.id='authoring-level-description';
   authoringLevel.input.setAttribute('aria-describedby',explanation.id);
-  experience.append(authoringLevel.wrapper,explanation,el('p','This browser preference does not change project data or publication. Workbench and Loom use this preference. Open inspectors and unfinished editing sessions are retained. Fabric follows in the next checkpoint.','hint'),button('Restore experience default',()=>{
+  experience.append(authoringLevel.wrapper,explanation,el('p','This browser preference does not change project data or publication. Workbench, Loom, Fabric and Settings use this preference. Open inspectors and unfinished editing sessions are retained.','hint'),button('Restore experience default',()=>{
     if(!experiencePreferences.reset())notify('This preference will last for this visit only.');
     authoringLevel.input.value=experiencePreferences.level;
-    markNav();
+    markNav();updateSettingsAvailability();
   },'settings-reset','undo'));
   const heading = el('div', null, 'section-heading');
   heading.append(el('h3', 'Workbench'), helpHint('Mode and density apply immediately in this browser. They do not change the website or create project drafts.', 'Help: Workbench appearance'));
@@ -2027,7 +2040,7 @@ $('settings-section-select').onchange=async()=>{
   const selector=$('settings-section-select'),target=selector.value;
   // Reuse the normal navigation and its dirty-form guard. Restore the actual
   // selection if navigation is refused or fails.
-  try { if(Object.hasOwn(settingsSections,target)&&target!==activeSettingsSection)await $(settingsSections[target]).onclick?.(); }
+  try { if(Object.hasOwn(settingsSections,target)&&sectionAllowed(target)&&target!==activeSettingsSection)await $(settingsSections[target]).onclick?.(); }
   finally { selector.value=activeSettingsSection; }
 };
 $('workbench-view').onclick=safe(()=>switchWorkspace('workbench'));
