@@ -1512,7 +1512,7 @@ test('Updates settings discovers a newer release without staging files and suppo
       }return priorFetch(url,options);
     };
     await $('update-settings').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');
-    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('update-notice').getAttribute('aria-label'),/1\.3\.1/);assert.match($('project-detail').textContent,/1\.3\.0/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Installed version/);assert.equal(JSON.stringify(knott.changes()),before);
+    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('update-notice').getAttribute('aria-label'),/1\.3\.1/);assert.match($('project-detail').textContent,/1\.3\.0/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Stable baseline/);assert.equal(JSON.stringify(knott.changes()),before);
     const automatic=$('project-detail').querySelector('input');automatic.checked=false;await automatic.fire('change');assert.equal(storage.get(`knott:update-check:${projectBase.href}`),'off');
     await $('project-close').fire('click');await $('update-notice').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');await $('project-close').fire('click');
   }finally{globalThis.fetch=priorFetch;storage.delete(`knott:update-check:${projectBase.href}`);}
@@ -1906,8 +1906,12 @@ await test('Experience is a local preference and preserves pending website setti
     assert.equal(selectedExperience(),'advanced');
     assert.deepEqual(experienceRadios().map(r=>[r.type,r.value]),[['radio','basic'],['radio','advanced']]);
     assert.equal($('project-detail').querySelectorAll('.experience-option').length,2);
-    assert.match($('project-detail').querySelectorAll('.experience-option')[0].textContent,/Aggregates and visualisationsHidden/);
-    assert.match($('project-detail').querySelectorAll('.experience-option')[1].textContent,/Aggregates and visualisationsVisible/);
+    const [basic,advanced]=$('project-detail').querySelectorAll('.experience-option');
+    assert.doesNotMatch(basic.textContent,/Aggregates and visualisations|Hidden|Visible/);
+    assert.match(advanced.textContent,/Aggregates and visualisations/);
+    assert.doesNotMatch(advanced.textContent,/Hidden|Visible/);
+    assert.ok(basic.querySelectorAll('.experience-feature').length<advanced.querySelectorAll('.experience-feature').length);
+    for(const card of [basic,advanced])for(const row of card.querySelectorAll('.experience-feature'))assert.equal(row.querySelector('.icon').dataset.icon,'check');
     await chooseProject('authoring-level','basic');assert.equal(storage.get(key),'basic');assert.equal(JSON.stringify(knott.changes()),before);
     await $('appearance').fire('click');assert.equal(projectField('website-theme').value,'editorial');
     await $('settings-experience').fire('click');assert.equal(selectedExperience(),'basic');
@@ -2072,7 +2076,7 @@ await test('Processing feedback keeps the message and icon in place while measur
   assert.equal(progress.hidden,true);assert.equal(message.textContent,'ReviewingChecking files');assert.equal(message.querySelector('progress'),null);
   view.set({title:'Reviewing',detail:'Checking files',checked:2,total:4});assert.equal(view.node.querySelector('.icon'),symbol);assert.equal(view.node.querySelector('.processing-message'),message);assert.equal(progress.hidden,false);assert.equal(progress.getAttribute('value'),'2');
   view.set({state:'success',title:'Review complete'});assert.equal(progress.hidden,true);assert.equal(symbol.dataset.icon,'circle-check');
-  const css=await readFile(new URL('../workbench/styles/ui.css',import.meta.url),'utf8');assert.match(css,/\.processing-status>\.icon \{ grid-column:1; grid-row:1;/);assert.match(css,/\.processing-message \{ grid-column:2; grid-row:1;/);
+  const css=await readFile(new URL('../workbench/styles/ui.css',import.meta.url),'utf8');assert.match(css,/\.processing-status>\.icon \{ grid-column:1; grid-row:1;/);assert.match(css,/\.processing-message \{ grid-column:2; grid-row:1;/);assert.match(css,/\.processing-status\[data-state="working"\] > \.icon \{ color:var\(--accent\)/);assert.match(css,/\.processing-status progress \{[^}]*color:var\(--accent\)/);
 });
 
 await test('Basic Workbench hides new bulk sessions, but preserves existing inspector and selection edits',async()=>{

@@ -60,8 +60,14 @@ Update this table during each checkpoint. Record concrete findings rather than m
 
 ## Experience comparison
 
-Use two selectable native radio columns, with plain-text headings and explicit Visible/Hidden rows derived from the registry. Stack at narrow widths and preserve native keyboard selection. Do not use colour alone. Existing advanced objects remain active.
+Use two selectable native radio columns, with plain-text headings and included-tool rows with checkmarks derived from the registry. Stack at narrow widths and preserve native keyboard selection. Do not use colour alone. Existing advanced objects remain active.
 
 ## Release acceptance
 
 Before consolidation, verify Advanced -> Basic -> Advanced with a project containing advanced components, pending website settings, approved changes and unfinished editorial drafts. Check that switching does not stage a project change. Save permitted edits in Basic and compare hidden properties with their original values. Publish an isolated fixture in both levels and compare the generated output. Test mobile and desktop in a real browser; automated DOM and CSS tests do not establish visual correctness.
+
+## 1.4 development review
+
+| Checkpoint | Changes and source checks | Outstanding visual checks |
+| --- | --- | --- |
+| 1.4.0-alpha.1 | Experience lists included capabilities only, existing check icon, shorter Basic column, same native radio selection. Shared processing spinner and fill use accent; success/error use semantic tokens. No new control patterns. | Desktop and stacked mobile comparison, long labels, all accents/light/dark/high contrast, stable progress and motion off. |

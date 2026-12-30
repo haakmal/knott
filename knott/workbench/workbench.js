@@ -7,7 +7,7 @@ import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bul
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=1.2.2';
 import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=1.2.1';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.3.0';
+import {developmentRelease,installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.4.0-alpha.1';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -1428,11 +1428,11 @@ function appearance(section='appearance') {
     const status=el('span',null,'experience-option-status');
     const head=el('span',null,'experience-option-head');head.append(input,title,status);
     const summary=el('span',level==='basic'?'Content, pages and common interactions.':'Full authoring and configuration.','hint');summary.id=`experience-summary-${level}`;
-    const list=el('span',null,'experience-feature-list');list.setAttribute('role','list');
+    const list=el('span',null,'experience-feature-list');list.setAttribute('role','list');list.setAttribute('aria-label','Included authoring tools');
     for(const [name,capability] of experienceComparison){
-      const visible=allowsAuthoring(level,capability);
-      const row=el('span',null,`experience-feature${visible?'':' is-hidden-feature'}`);row.setAttribute('role','listitem');
-      row.append(el('span',name),el('span',visible?'Visible':'Hidden','experience-feature-state'));
+      if(!allowsAuthoring(level,capability))continue;
+      const row=el('span',null,'experience-feature');row.setAttribute('role','listitem');
+      row.append(el('span',name),icon('check'));
       list.append(row);
     }
     card.append(head,summary,list);options.append(card);choices.push({input,card,status});
@@ -1756,7 +1756,7 @@ function renderUpdates(current){
   root.replaceChildren();current.updateCheck.disabled=state.status==='checking';
   if(updateReceipt){renderUpdateReceipt(root);return;}
   const versions=el('div',null,'update-versions');
-  for(const [label,value] of [['Installed version',installedRelease],['Available version',plan?.latest?.version||'—']]){
+  for(const [label,value] of [['Development checkpoint',developmentRelease],['Stable baseline',installedRelease],['Available version',plan?.latest?.version||'—']]){
     const col=el('div');col.append(el('p',label,'muted'),el('h3',value));versions.append(col);
   }root.append(versions);
   if(state.status==='idle')root.append(el('p','Not checked yet.'));

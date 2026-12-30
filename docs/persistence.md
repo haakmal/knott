@@ -1,0 +1,47 @@
+# Persistence architecture
+
+Development checkpoint 1.4.0-alpha.1. This is a contract and source audit, not a new persistence mode. Repository-backed Knott remains the production path. The contract is intended for self-contained applications, not a Knott-operated cloud service or user-account system.
+
+## Current source audit
+
+| Boundary | Existing implementation | Implication |
+| --- | --- | --- |
+| Read records and schemas | `knott/core/knott.js`: config, schema, get, refresh, relations | Preserve stable String/Knot IDs, typed values, reference resolution, independent copies and cache invalidation. |
+| Create/update/remove | Same client: add, update, remove | Validation, field defaults, reference checks, expected-field conflict checks and notifications are already available. Writes stage whole YAML files; they are not durable server commits. |
+| Draft persistence | Client snapshots, localStorage, serialized write queue, storage events, acknowledged-source receipts | Do not treat this as an IndexedDB record database. Preserve Git draft and deployment-lag semantics. |
+| Fabric inputs and Chain actions | `fabric/weaves/input.js`, `fabric/weaves/chain.js` | Existing add/update calls are a natural record boundary. Input currently checks draft storage availability; success wording and retry behavior need to become mode-aware before direct saving. |
+| Aggregates and Threads | `knott/core/aggregate.js`, `knott/core/threads.js`, `fabric/weaves/runtime.js` | Calculations consume records and schemas; subscriptions can trigger recomputation without knowing physical storage. Saved definitions still use readFile. |
+| Workbench | `knott/workbench/workbench.js`, `knot-drafts.js`, selection and schema editors | Several ordinary edits, bulk operations and source editors use readFile/stageFile and expected YAML bytes. These are not portable record mutations yet. Do not replace them with individual writes that lose atomicity. |
+| Fabric authoring | `fabric-pages.js`, Loom controllers and Settings | Definitions and placements remain project configuration, distinct from application records. |
+| Git publication and updates | `core/github.js`, repository-session, publishing, update-installation, publisher | Keep explicit review, commit and checked updates in the repository workflow. Never auto-publish private device or server data. |
+
+## Record adapter v1
+
+`knott/core/record-adapter.js` defines an opt-in record interface. The existing repository bridge delegates to a supplied Knott client, with no additional writes, caching or state. It is exercised against the real client in tests; no production caller has been switched to it yet. `assertRecordAdapter` checks structure, not behavior or security.
+
+| Method | Contract |
+| --- | --- |
+| config() | Read project definitions; the existing client may perform its legacy draft-path migration on first access. |
+| schema(string) | Read the String's schema. |
+| get(string, id?) | All records, or one record/null; detached copies. |
+| relations(string, options?) | Resolve existing inverse relations. |
+| refresh(string) | Refresh the effective record view and notify listeners. |
+| add(string, data) | Validate and return created Knot; respect caller-supplied stable ID. |
+| update(string, id, patch, {expected}?) | Validate, keep ID, return updated Knot; stale expected fields reject. |
+| remove(string, id) | Reject referenced records; return true on success. |
+| subscribe(string or '*', callback) | Notify after effective changes; return an unsubscribe function. |
+| status() | Synchronous current storage status, including storageAvailable and warnings. Repository also exposes dirtyCount. Direct-mode status semantics will be extended with real implementation. |
+
+Read/write methods are asynchronous except subscribe and status. Failed validation or conflict must not modify the stored record collection. The repository bridge retains existing behavior even when browser storage is unavailable; the caller must check status and must not claim durable saving. The adapter declares kind and writeMode: repository/staged, device/direct, server/direct. A direct adapter must confirm a completed local transaction or server acknowledgement before reporting success; offline queued writes will need an explicit separate receipt state. No direct adapter exists yet. Runtime code must not infer that staged equals published, or that an offline queue equals server-synced.
+
+The following are explicitly outside the record interface: YAML source editing, multi-file schema/manifest changes, Git staging and publication, project asset reads, application setup, storage migration and credentials. Future checkpoints must define transaction boundaries for multi-record changes, preserve existing project configuration separately, and test compatibility of both authoring and runtime callers. A mode switch is a migration/backup decision, not an appearance setting.
+
+## Roadmap and safeguards
+
+- Alpha.2: device adapter using IndexedDB; project-scoped storage, transaction completion, schema validation, revision/conflict behavior and actual browser tests. Do not silently fall back to memory if persistence fails.
+- Alpha.3: wire direct recording in Fabric and suitable Workbench paths; provenance separate from author fields, recording time distinct from creation time. No identity system. Existing repository records need no metadata migration.
+- Alpha.4: portable backup/restore, offline application shell and explicit data separation; no private records in generated public files. Test browser storage loss, interrupted transactions and restore validation.
+- Alpha.5: optional self-hosted service implementing the same contract, protected by deployment-level access controls, no public unauthenticated API. Define revisions, idempotency, sync conflicts and deletion semantics before wiring. No centrally operated service.
+- Stable: consolidate verified paths, documentation and UI review. Device and server options must not be shown as available before implemented. Basic and Advanced remain independent of persistence.
+
+Vitals will use synthetic data until private persistence and export/restore are validated. Knott Lite remains deferred. This checkpoint changes no data, schemas, runtime, production storage selection or publication behavior.

@@ -56,4 +56,4 @@ The handbook examples use starter field keys. Optional cover and duration Fields
 
 ## Authoring level
 
-In Settings → Experience, select Basic for ordinary content, Pages and common Weaves, or Advanced for all authoring tools. The comparison lists what is visible and hidden. Existing advanced objects and published functionality remain active; switching does not stage a file. See [Settings](../settings.md) and the [UI contract](../authoring-ui.md).
+In Settings → Experience, select Basic for ordinary content, Pages and common Weaves, or Advanced for all authoring tools. Each column lists its included tools with checkmarks. Existing advanced objects and published functionality remain active; switching does not stage a file. See [Settings](../settings.md) and the [UI contract](../authoring-ui.md).
