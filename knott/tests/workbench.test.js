@@ -2067,3 +2067,51 @@ await test('Processing feedback keeps the message and icon in place while measur
   view.set({state:'success',title:'Review complete'});assert.equal(progress.hidden,true);assert.equal(symbol.dataset.icon,'circle-check');
   const css=await readFile(new URL('../workbench/styles/ui.css',import.meta.url),'utf8');assert.match(css,/\.processing-status>\.icon \{ grid-column:1; grid-row:1;/);assert.match(css,/\.processing-message \{ grid-column:2; grid-row:1;/);
 });
+
+await test('Basic Workbench hides new bulk sessions, but preserves existing inspector and selection edits',async()=>{
+  const change=async level=>{await $('settings-experience').fire('click');await chooseProject('authoring-level',level);await $('project-close').fire('click');};
+  await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');
+  try{
+    const before=JSON.stringify(knott.changes());
+    await record('Azul');await edit('notes','Unfinished across experience switch');
+    const control=$('detail').querySelectorAll('textarea').find(n=>n.name==='notes');
+    await change('basic');assert.equal($('select-mode').hidden,true);assert.equal($('inspector').hidden,false);assert.equal(control.value,'Unfinished across experience switch');assert.ok($('detail').contains(control));assert.equal($('source-tab').hidden,false);
+    assert.equal(JSON.stringify(knott.changes()),before);
+    await $('close').fire('click');await $('select-mode').fire('click');assert.equal($('selection-bar').hidden,true);
+    await mode('strings');assert.equal($('select-mode').hidden,true);
+    await change('advanced');assert.equal($('select-mode').hidden,false);
+    await mode('knots');await $('select-mode').fire('click');
+    const pick=$('records').querySelectorAll('.selection-control').find(n=>n.getAttribute('aria-label')==='Select Azul');assert.ok(pick);await pick.fire('click');
+    await change('basic');assert.equal($('select-mode').hidden,false);assert.match($('selection-bar').textContent,/1 selected/);
+    await $('select-mode').fire('click');assert.equal($('select-mode').hidden,true);assert.equal($('selection-bar').hidden,true);
+    assert.equal(JSON.stringify(knott.changes()),before);
+  }finally{confirmAnswer=true;if(projectOpen())await $('project-close').fire('click');await change('advanced');await select('strings','games');await mode('knots');await knott.resetDrafts();await settleUI();}
+});
+
+await test('Basic Workbench preserves advanced Relation definitions when editing ordinary Fields',async()=>{
+  const change=async level=>{await $('settings-experience').fire('click');await chooseProject('authoring-level',level);await $('project-close').fire('click');};
+  await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');
+  const original=await knott.schema('games');const relation={name:'play_records',label:'Play records',type:'relation',string:'plays',reference:'game_id',perKnot:true,hideEmpty:true,filters:[{field:'players',operator:'gte',value:2}]};
+  try{
+    await knott.setSchema('games',{...original,fields:[...original.fields,relation]});await settleUI();await select('strings','games');
+    await change('basic');await record('Azul');assert.match($('detail').textContent,/Play records/);assert.ok($('detail').querySelectorAll('input').some(n=>n.name==='relationVisibility-play_records'));await $('close').fire('click');
+    await mode('strings');await record('Play records');assert.match($('detail').textContent,/Switch to Advanced/);assert.equal($('source-tab').hidden,true);assert.ok($('detail').querySelectorAll('input').every(n=>n.readOnly));assert.ok(!$('detail').querySelectorAll('button').some(n=>n.textContent==='Remove field'));await $('close').fire('click');
+    await record('Notes');const type=$('detail').querySelectorAll('select').find(n=>n.children.some(o=>o.value==='structured-list'));assert.ok(type);assert.ok(!type.children.some(o=>o.value==='relation'));assert.ok(type.children.some(o=>o.value==='reference'));
+    const label=$('detail').querySelectorAll('input')[0];label.value='Observation notes';await label.fire('input');await click($('inspector-actions'),'Save');
+    const updated=await knott.schema('games');assert.deepEqual(updated.fields.find(f=>f.name===relation.name),relation);assert.equal(updated.fields.find(f=>f.name==='notes').label,'Observation notes');
+    await change('advanced');await record('Play records');assert.equal($('source-tab').hidden,false);assert.ok($('detail').querySelectorAll('select').some(n=>n.children.some(o=>o.value==='relation')));assert.ok($('detail').querySelectorAll('button').some(n=>n.textContent==='Remove field'));
+  }finally{confirmAnswer=true;if(projectOpen())await $('project-close').fire('click');await change('advanced');await mode('knots');await knott.resetDrafts();await settleUI();await select('strings','games');}
+});
+
+await test('Switching to Basic keeps unfinished schema Source and hides the tab after returning to Form',async()=>{
+  const change=async level=>{await $('settings-experience').fire('click');await chooseProject('authoring-level',level);await $('project-close').fire('click');};
+  await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');
+  try{
+    await mode('strings');await record('Notes');await $('source-tab').fire('click');
+    const source=$('detail').querySelector('textarea'),original=await knott.schema('games');const edited=structuredClone(original);edited.fields.find(f=>f.name==='notes').description='Unfinished schema source';source.value=stringify(edited);await source.fire('input');
+    const before=JSON.stringify(knott.changes());await change('basic');assert.equal($('source-tab').hidden,false);assert.ok($('detail').contains(source));assert.equal(source.value,stringify(edited));assert.equal(JSON.stringify(knott.changes()),before);
+    await $('form-tab').fire('click');assert.equal($('source-tab').hidden,true);assert.ok($('detail').querySelectorAll('textarea').some(n=>n.value==='Unfinished schema source'));
+    await $('source-tab').fire('click');assert.equal($('source-tab').hidden,true);assert.equal($('detail').querySelector('#yaml-source'),null);
+    await change('advanced');assert.equal($('source-tab').hidden,false);await $('source-tab').fire('click');assert.deepEqual(parse($('detail').querySelector('textarea').value),edited);assert.equal(JSON.stringify(knott.changes()),before);
+  }finally{confirmAnswer=true;if(projectOpen())await $('project-close').fire('click');await change('advanced');await mode('knots');await knott.resetDrafts();await settleUI();await select('strings','games');}
+});

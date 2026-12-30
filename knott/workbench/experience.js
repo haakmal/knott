@@ -13,6 +13,7 @@ export const capabilityLevels = Object.freeze({
   'workbench.structured-lists': 'basic',
   'workbench.markdown': 'basic',
   'workbench.relations': 'advanced',
+  'workbench.schema-source': 'advanced',
   'workbench.bulk-edit': 'advanced',
   'workbench.sequential-edit': 'advanced',
   'loom.weave.counter': 'basic',

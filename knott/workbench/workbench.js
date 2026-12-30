@@ -1,4 +1,4 @@
-import {createExperience} from './experience.js?v=1.3.0-alpha.1';
+import {createExperience} from './experience.js?v=1.3.0-alpha.2';
 import {mountFabricPages} from './fabric-pages.js?v=1.2.2';
 import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=04.20.2';
 import {openQuickAdd,validateQuickAdd} from './quick-add.js?v=04.19.3';
@@ -7,7 +7,7 @@ import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bul
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=1.2.2';
 import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=1.2.1';
-import {developmentRelease,installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.3.0-alpha.1';
+import {developmentRelease,installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.3.0-alpha.2';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -410,7 +410,11 @@ function markNav() {
   $('new-label').textContent=$('new').title;
   $('workspace-hint').textContent=bench==='strings'?'Fields define the selected string. Choose a field to edit it. Order arranges fields for every knot. Save stages the whole structure.':'A string is a collection, such as Games or Recipes. Open a knot to edit it. Columns controls the table layout; Page fields is in String actions.';
   $('view-menu').hidden = bench === 'strings';
-  $('select-mode').hidden=!schema;
+  $('select-mode').hidden=!schema||(!selectionMode&&!experiencePreferences.allows('workbench.bulk-edit'));
+  if(editor?.kind==='schema'&&!$('inspector').hidden){
+    const sourceAvailable=editor.tab==='source'||experiencePreferences.allows('workbench.schema-source');
+    $('source-tab').hidden=!sourceAvailable;$('inspector-tabs').hidden=!sourceAvailable;
+  }
   $('select-mode').title=bench==='strings'?'Select fields':'Select knots';$('select-mode').setAttribute('aria-label',$('select-mode').title);$('selection-bar').setAttribute('aria-label',bench==='strings'?'Field selection':'Knot selection');
   $('select-mode').setAttribute('aria-pressed',String(selectionMode));
   $('structure-state').hidden = !(editor?.kind==='schema' && editor.dirty && $('inspector').hidden);
@@ -565,6 +569,7 @@ function toggleSelection(key,event={}){
 function toggleSelectionMode(){
   if(uiBusy||!schema)return;
   if(selectionMode){leaveSelection();return;}
+  if(!experiencePreferences.allows('workbench.bulk-edit'))return;
   if(!canLeave())return;
   editor=null;selected=null;$('inspector').hidden=true;selectionMode=true;selectionScope=selectionContext();markNav();renderRecords();
 }
@@ -592,7 +597,7 @@ function openSelection(){
   const del=button(`Delete ${records.length} selected knot${records.length===1?'':'s'}`,safe(()=>deleteSelected(current)),'destructive selection-delete','trash');del.disabled=!records.length;
   const discard=button(`Discard ${drafts.length} selected draft${drafts.length===1?'':'s'}`,safe(()=>discardSelected(current)),'destructive selection-delete','file-x');discard.disabled=!drafts.length;
   mountBulkEditor(current,actions);
-  actions.append(button('Edit sequentially',safe(()=>openSequence(current)),'bulk-action','list-checks'));
+  if(experiencePreferences.allows('workbench.sequential-edit'))actions.append(button('Edit sequentially',safe(()=>openSequence(current)),'bulk-action','list-checks'));
   if(actions.children.length)actions.append(el('hr',null,'project-menu-divider'));
   actions.append(discard,del);
   for(const action of actions.querySelectorAll('button'))action.addEventListener('click',()=>{menu.open=false;if(editor===current)trigger.focus({preventScroll:true});});
@@ -923,6 +928,7 @@ function applySource() {
 async function switchEditorTab(tab) {
   if (uiBusy) return;
   if (!editor || editor.tab === tab) return;
+  if(tab==='source'&&editor.kind==='schema'&&!experiencePreferences.allows('workbench.schema-source'))return;
   applySource(); editor.tab = tab; editor.source = tab === 'source' ? stringify(editor.data) : null; if(editor.draftId){try{persistEditorial(editor);}catch(error){editor.dirty=true;notify(error.message,'error');}} await renderEditor();
 }
 async function quickAddToRecord(current, field, reference, trigger) {
@@ -964,6 +970,9 @@ async function renderEditor() {
     : ({columns:'Columns',order:'Field order',pages:'Page fields'})[current.openField] ? ({columns:'Columns',order:'Field order',pages:'Page fields'})[current.openField]
       : current.data.fields[current.openField]?.label || current.data.fields[current.openField]?.name || 'Structure';
   panel(title, true);
+  const sourceAvailable=isRecord||current.tab==='source'||experiencePreferences.allows('workbench.schema-source');
+  $('source-tab').hidden=!sourceAvailable;
+  $('inspector-tabs').hidden=!sourceAvailable;
   $('form-tab').setAttribute('aria-pressed',String(current.tab === 'form')); $('source-tab').setAttribute('aria-pressed',String(current.tab === 'source'));
   if (current.tab === 'source') {
     const label = el('label','YAML source','field-label'), source = el('textarea',null,'source-editor'); source.id = 'yaml-source'; label.htmlFor = source.id;
@@ -1168,11 +1177,21 @@ async function renderStructure(current,ticket) {
     const index=current.openField, field=structure.fields[index];
     if(!field){root.append(el('p','Select a field','muted'));return;}
     const body=el('div',null,'structure-field-body');
+    // Existing Relations remain in the full schema and are still resolved in
+    // record forms. Basic inspects their definition without rewriting it.
+    const canConfigureRelation=experiencePreferences.allows('workbench.relations');
+    if(field.type==='relation'&&!canConfigureRelation){
+      for(const [name,value] of [['Label',field.label||field.name],['Field key',field.name],['Type','Relation'],['Source string',manifest.strings[field.string]?.label||field.string],['Reference field',field.reference]]){
+        body.append(formField(name,value||'',()=>{},{readOnly:true}).wrapper);
+      }
+      body.append(el('p','Switch to Advanced in Settings > Experience to configure this Relation.','hint'));
+      root.append(body);return;
+    }
     const label=formField('Label',field.label || '',value=>{field.label=value;setInspectorTitle(value || field.name);modified();if(bench==='strings')renderFieldList(current);});
     const isExisting=current.originalKeys.has(field.name);
     const key=formField('Field key',field.name,value=>{field.name=value.trim();modified();},{readOnly:isExisting,hint:isExisting?'Saved field keys stay stable. Change the label instead.':'Use a key such as title or player_count.'});
     if(isExisting){key.wrapper.append(el('p','Saved key — change its label instead.','muted'));key.input.addEventListener('keydown',event=>{if((event.key.length===1||['Backspace','Delete'].includes(event.key))&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();notify('Field key cannot be changed. Change its label instead.','error');}});}
-    const type=formField('Type',field.type,value=>{field.type=value;delete field.default;delete field.order;if(value!=='structured-list'){delete field.fields;delete field.itemFormat;}if(value!=='markdown')delete field.internalReferences;if(!['reference','relation'].includes(value)){delete field.string;delete field.display;delete field.filters;} if(value!=='reference')delete field.excludeSelf;if(value!=='relation'){delete field.reference;delete field.perKnot;delete field.order;delete field.hideEmpty;}else{delete field.required;delete field.default;}modified();safe(renderEditor)();},{options:fieldTypes.map(value=>({value,label:value==='structured-list'?'structured list':value})),hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
+    const type=formField('Type',field.type,value=>{field.type=value;delete field.default;delete field.order;if(value!=='structured-list'){delete field.fields;delete field.itemFormat;}if(value!=='markdown')delete field.internalReferences;if(!['reference','relation'].includes(value)){delete field.string;delete field.display;delete field.filters;} if(value!=='reference')delete field.excludeSelf;if(value!=='relation'){delete field.reference;delete field.perKnot;delete field.order;delete field.hideEmpty;}else{delete field.required;delete field.default;}modified();safe(renderEditor)();},{options:fieldTypes.filter(value=>value!=='relation'||canConfigureRelation).map(value=>({value,label:value==='structured-list'?'structured list':value})),hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
     const flags=el('div',null,'checkbox-grid');flags.setAttribute('role','group');flags.setAttribute('aria-label','Field options');
     if(field.type!=='relation')flags.append(toggle('Required',field.required===true,value=>{field.required=value;modified();}));
     if(field.type==='number')flags.append(toggle('Whole numbers only',field.integer===true,value=>{field.integer=value;modified();}));
@@ -1372,15 +1391,17 @@ function appearance(section='appearance') {
   const experience=el('section',null,'settings-form-section');
   const authoringLevel=formField('Authoring level',experiencePreferences.level,value=>{
     if(!experiencePreferences.setLevel(value))notify('This preference will last for this visit only.');
+    markNav();
   },{options:[{value:'basic',label:'Basic'},{value:'advanced',label:'Advanced'}]});
   authoringLevel.input.name=authoringLevel.input.id='authoring-level';
   authoringLevel.wrapper.querySelector('label').htmlFor=authoringLevel.input.id;
   const explanation=el('p','Basic: content, pages and common Weaves. Advanced: all authoring tools.','field-hint');
   explanation.id='authoring-level-description';
   authoringLevel.input.setAttribute('aria-describedby',explanation.id);
-  experience.append(authoringLevel.wrapper,explanation,el('p','This browser preference does not change project data or publication. Workspace disclosure will follow in later checkpoints.','hint'),button('Restore experience default',()=>{
+  experience.append(authoringLevel.wrapper,explanation,el('p','This browser preference does not change project data or publication. Workbench now uses this preference. Open inspectors and selection sessions are retained until closed. Loom and Fabric follow in later checkpoints.','hint'),button('Restore experience default',()=>{
     if(!experiencePreferences.reset())notify('This preference will last for this visit only.');
     authoringLevel.input.value=experiencePreferences.level;
+    markNav();
   },'settings-reset','undo'));
   const heading = el('div', null, 'section-heading');
   heading.append(el('h3', 'Workbench'), helpHint('Mode and density apply immediately in this browser. They do not change the website or create project drafts.', 'Help: Workbench appearance'));

@@ -44,7 +44,7 @@ test('capability registry classifies every existing Weave kind and essential ope
   }
   for(const capability of Object.keys(capabilityLevels)) assert.equal(allowsAuthoring('advanced', capability), true);
   for(const capability of ['settings.experience','settings.accessibility','settings.drafts','settings.updates','settings.repository','settings.publishing','settings.backup','settings.storage','fabric.pages','fabric.navigation','workbench.references']) assert.equal(allowsAuthoring('basic', capability), true);
-  for(const capability of ['workbench.relations','workbench.bulk-edit','workbench.sequential-edit','loom.chains','loom.headless','loom.connections','fabric.threads','fabric.context','settings.configuration']) assert.equal(allowsAuthoring('basic', capability), false);
+  for(const capability of ['workbench.relations','workbench.schema-source','workbench.bulk-edit','workbench.sequential-edit','loom.chains','loom.headless','loom.connections','fabric.threads','fabric.context','settings.configuration']) assert.equal(allowsAuthoring('basic', capability), false);
   assert.throws(()=>allowsAuthoring('basic','missing'),/Unregistered/);
   assert.throws(()=>allowsAuthoring('invalid','fabric.pages'),/Unknown authoring level/);
 });

@@ -34,6 +34,10 @@ When implementing disclosure:
 - Keep settings needed to operate or recover a project available at both levels, including accessibility, repository/publishing, drafts and updates. Future storage and backup controls remain essential.
 - Treat the preference as presentation, never authorization.
 
+## Workbench disclosure policy
+
+Basic keeps Strings, Fields, Knots, References, structured lists, Markdown, record Source, ordinary field ordering and column/page layout controls. New multi-selection and sequential editing are Advanced. An already active selection remains available until explicitly exited; no pending bulk or sequential edit is silently discarded. New Relation definitions and schema Source editing are Advanced; existing Relations remain in the schema list and record forms, with a read-only definition inspector in Basic. Open editor controls are not rebuilt when changing the preference. Reopen the inspector to apply the new visibility. Saving other Fields retains the full schema, including hidden Relation options. These are authoring conventions, not security restrictions.
+
 ## Cumulative UI review ledger
 
 Update this table during each checkpoint. Record concrete findings rather than marking visual checks passed from source inspection alone. Resolve functional/data-loss defects immediately; group non-blocking visual refinements for the final consolidation.
@@ -41,7 +45,7 @@ Update this table during each checkpoint. Record concrete findings rather than m
 | Checkpoint | Scope | Verified | Remaining visual review |
 | --- | --- | --- | --- |
 | 1.3.0-alpha.1 | Registry, Experience preference, Settings | Shared formField, existing navigation icon, native select, same local-settings scope and reset convention. Tests cover persistence, isolation, pending website edits and unchanged publication queue. | Browser inspection of desktop/mobile Settings, large text, keyboard focus, dark/high contrast. |
-| 1.3.0-alpha.2 | Workbench | Pending | Selection and bulk controls, Field creation, existing Relations, inspector hierarchy, narrow layouts. |
+| 1.3.0-alpha.2 | Workbench | Existing Select toolbar, shared native Type picker and read-only formField controls; Basic hides new selection, Relation creation and schema Source editing. Existing Relation fields, record Source, pending inspectors and active selection sessions are preserved. No new CSS. | Browser review: toolbar spacing after Select hides; Relation inspector, keyboard navigation and long labels, source/form tabs, 320–768px, large text and dark/high contrast. |
 | 1.3.0-alpha.3 | Loom | Pending | Creation types, existing advanced Weaves, Chain/Preview pane switching, grouped picker, shared labels. |
 | 1.3.0-alpha.4 | Fabric and Settings | Pending | Page/Thread selection, context preservation, component rows, sticky navigation preview, advanced settings. |
 | 1.3.0 | Consolidated review | Pending | Compare all workspaces in both levels at 320, 375, 768 and desktop widths; long names, keyboard navigation, light/dark, large text, high contrast and motion off. |

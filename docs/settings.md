@@ -12,7 +12,7 @@ Website sections are populated by the selected theme's contract. Use named Weave
 
 ## Local preferences
 
-Experience selects Basic or Advanced authoring. In the alpha.1 foundation the preference is saved in this browser for the current project; workspace disclosure is not yet applied. Advanced is the fallback if no valid preference exists. The preference never stages a file or changes the project schema, and its reset is independent of appearance and accessibility. See the [Authoring UI contract](authoring-ui.md) for the development rules and review ledger.
+Experience selects Basic or Advanced authoring. The preference is saved in this browser for the current project. In alpha.2, Workbench hides new multi-selection and sequential editing entry points, Relation creation and schema Source editing in Basic. Existing Relations remain visible and their definitions are preserved. Open inspectors and selection sessions are retained until closed. Loom and Fabric are unchanged until their checkpoints. Advanced is the fallback if no valid preference exists. The preference never stages a file or changes the project schema, and its reset is independent of appearance and accessibility. See the [Authoring UI contract](authoring-ui.md) for the development rules and review ledger.
 
 
 The appearance shortcut cycles Automatic, Light and Dark. Preferences includes mode, density and accent. Accessibility provides system/high contrast, inverted appearance, reduced motion, text size and typeface. Restore preference defaults and Restore accessibility defaults are independent. These controls affect the authoring application, not Fabric's visual identity. They do not establish WCAG conformance on their own.
