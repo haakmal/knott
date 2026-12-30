@@ -1,5 +1,5 @@
-import {createExperience} from './experience.js?v=1.3.0-alpha.3';
-import {mountFabricPages} from './fabric-pages.js?v=1.3.0-alpha.4';
+import {createExperience, authoringLevels, allowsAuthoring, experienceComparison} from './experience.js?v=1.3.0';
+import {mountFabricPages} from './fabric-pages.js?v=1.3.0';
 import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=04.20.2';
 import {openQuickAdd,validateQuickAdd} from './quick-add.js?v=04.19.3';
 import {queueItems,focusedChanges,queueProgress} from './sequential-edit.js?v=04.18.4';
@@ -7,7 +7,7 @@ import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bul
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=1.2.2';
 import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=1.2.1';
-import {developmentRelease,installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.3.0-alpha.4';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.3.0';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -234,7 +234,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty() || !!fabricPages?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.3.0-alpha.3').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.3.0').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -1402,20 +1402,44 @@ function appearance(section='appearance') {
   const current = projectPanel('Appearance', 'appearance');
   if (!current) return;
   const experience=el('section',null,'settings-form-section');
-  const authoringLevel=formField('Authoring level',experiencePreferences.level,value=>{
+  const comparison=el('fieldset',null,'experience-comparison');
+  comparison.append(el('legend','Authoring level','field-label'));
+  const options=el('div',null,'experience-options');
+  const choices=[];
+  function syncExperienceChoice(){
+    for(const choice of choices){
+      const selected=choice.input.value===experiencePreferences.level;
+      choice.input.checked=selected;
+      choice.card.classList.toggle('is-selected',selected);
+      choice.status.textContent=selected?'Selected':'Select';
+    }
+  }
+  function selectExperience(value){
     if(!experiencePreferences.setLevel(value))notify('This preference will last for this visit only.');
-    markNav();updateSettingsAvailability();
-  },{options:[{value:'basic',label:'Basic'},{value:'advanced',label:'Advanced'}]});
-  authoringLevel.input.name=authoringLevel.input.id='authoring-level';
-  authoringLevel.wrapper.querySelector('label').htmlFor=authoringLevel.input.id;
-  const explanation=el('p','Basic: content, pages and common Weaves. Advanced: all authoring tools.','field-hint');
-  explanation.id='authoring-level-description';
-  authoringLevel.input.setAttribute('aria-describedby',explanation.id);
-  experience.append(authoringLevel.wrapper,explanation,el('p','This browser preference does not change project data or publication. Workbench, Loom, Fabric and Settings use this preference. Open inspectors and unfinished editing sessions are retained.','hint'),button('Restore experience default',()=>{
-    if(!experiencePreferences.reset())notify('This preference will last for this visit only.');
-    authoringLevel.input.value=experiencePreferences.level;
-    markNav();updateSettingsAvailability();
-  },'settings-reset','undo'));
+    syncExperienceChoice();markNav();updateSettingsAvailability();
+  }
+  for(const level of authoringLevels){
+    const card=el('label',null,'experience-option');
+    const title=el('strong',level==='basic'?'Basic':'Advanced','experience-option-title');
+    title.id=`experience-title-${level}`;
+    const input=el('input');input.type='radio';input.name='authoring-level';input.id=`authoring-level-${level}`;input.value=level;
+    input.setAttribute('aria-labelledby',title.id);
+    input.setAttribute('aria-describedby',`experience-summary-${level}`);
+    const status=el('span',null,'experience-option-status');
+    const head=el('span',null,'experience-option-head');head.append(input,title,status);
+    const summary=el('span',level==='basic'?'Content, pages and common interactions.':'Full authoring and configuration.','hint');summary.id=`experience-summary-${level}`;
+    const list=el('span',null,'experience-feature-list');list.setAttribute('role','list');
+    for(const [name,capability] of experienceComparison){
+      const visible=allowsAuthoring(level,capability);
+      const row=el('span',null,`experience-feature${visible?'':' is-hidden-feature'}`);row.setAttribute('role','listitem');
+      row.append(el('span',name),el('span',visible?'Visible':'Hidden','experience-feature-state'));
+      list.append(row);
+    }
+    card.append(head,summary,list);options.append(card);choices.push({input,card,status});
+    input.addEventListener('change',()=>{if(input.checked)selectExperience(level);});
+  }
+  comparison.append(options);syncExperienceChoice();
+  experience.append(comparison,el('p','Existing advanced components remain active. Switch levels at any time; project data and publication are unchanged.','hint'),button('Restore experience default',()=>selectExperience('advanced'),'settings-reset','undo'));
   const heading = el('div', null, 'section-heading');
   heading.append(el('h3', 'Workbench'), helpHint('Mode and density apply immediately in this browser. They do not change the website or create project drafts.', 'Help: Workbench appearance'));
   const mode = formField('Mode', appearancePreferences.mode, appearancePreferences.setMode, {
@@ -1717,7 +1741,6 @@ function renderUpdateStatus(){
 function openUpdates(){
   const current=projectPanel('Updates','updates');if(!current)return;
   const root=$('project-detail');
-  root.append(el('p','Development checkpoint. Use the local checkpoint installer, not public browser updates.','hint'));
   const source=el('a',releaseRepository);source.href=releaseRepository;source.target='_blank';source.rel='noopener noreferrer';root.append(source);
   const automatic=toggle('Check automatically when Workbench opens',updateChecks.automatic,value=>{
     if(!updateChecks.setAutomatic(value))notify('Could not save this preference in browser storage. It applies for this visit only.','error');
@@ -1733,7 +1756,7 @@ function renderUpdates(current){
   root.replaceChildren();current.updateCheck.disabled=state.status==='checking';
   if(updateReceipt){renderUpdateReceipt(root);return;}
   const versions=el('div',null,'update-versions');
-  for(const [label,value] of [['Development checkpoint',developmentRelease],['Stable baseline',installedRelease],['Available version',plan?.latest?.version||'—']]){
+  for(const [label,value] of [['Installed version',installedRelease],['Available version',plan?.latest?.version||'—']]){
     const col=el('div');col.append(el('p',label,'muted'),el('h3',value));versions.append(col);
   }root.append(versions);
   if(state.status==='idle')root.append(el('p','Not checked yet.'));

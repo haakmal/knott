@@ -1,3 +1,11 @@
+## 1.3.0 — Authoring experience
+
+- Basic and Advanced local authoring levels across Workbench, Loom, Fabric and Settings.
+- Two selectable comparison columns in Experience; visible and hidden capabilities derive from the shared registry. Native radio selection, current selection text, narrow-screen stacking and existing theme tokens.
+- Preserve advanced objects, connections, unpublished edits and project data when switching levels. No change to runtime or published functionality.
+- Common authoring tools and essential operational settings remain accessible in Basic; specialised editing is Advanced.
+- Updated Handbook, UI contract and branded project README. No data migration or theme update.
+
 # Knott 1.2.1 — Authoring interface refinements
 
 A compatible interface-only update from 1.2.0. No data migration.

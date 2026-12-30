@@ -20,7 +20,7 @@ Content lives in human-readable YAML. Themes use ordinary HTML, CSS and JavaScri
 | **Structure content** | **Compose functionality** | **Compose the website** |
 | Strings, typed Fields, Knots, references, drafts and bulk editing. | Weaves, Aggregates, Chains, typed connections, previews and explicit Actions. | Pages, navigation, reusable Threads, theme layouts and component placement. |
 
-Settings lives in the site menu and connects repository access, website configuration, updates, and local appearance and accessibility preferences.
+Settings lives in the site menu and connects repository access, website configuration, updates, and local appearance and accessibility preferences. Choose Basic or Advanced in Experience to see only the authoring tools you need. Both levels preserve the same project and published functionality.
 
 ## The working model
 
@@ -91,6 +91,6 @@ Published data is public, including records marked Entry only. Thread conditions
 
 ## Releases
 
-Knott 1.2 introduces Aggregate Weaves, chart and table presentations, calendar grouping, connected statistics and relational calculations on the 1.1 Fabric Pages foundation. Aggregates are content analytics, not visitor tracking. Historical 04.x releases and Git history are retained. Stable releases use major.minor.patch; companion themes have independent versions.
+Knott 1.3 introduces Basic and Advanced authoring levels on the 1.2 Aggregate Weaves and 1.1 Fabric Pages foundation. Aggregates are content analytics, not visitor tracking. Historical 04.x releases and Git history are retained. Stable releases use major.minor.patch; companion themes have independent versions.
 
 [Releases](https://github.com/haakmal/knott/releases) · [MIT licence](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

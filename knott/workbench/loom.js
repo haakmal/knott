@@ -1,10 +1,10 @@
-import {allowsAuthoring} from './experience.js?v=1.3.0-alpha.3';
+import {allowsAuthoring} from './experience.js?v=1.3.0';
 import {validateAggregate} from '../core/aggregate.js?v=1.2.0';
 import {weaveKinds,weaveOptions,groupedOptions} from './authoring-choices.js?v=1.2.1';
 import {renderAggregateEditor} from './loom-aggregate.js?v=1.2.0';
 import {createThreadRegistry} from '../core/threads.js?v=1.1.0';
 import {savedThreads} from '../core/saved-threads.js?v=1.2.0';
-import {mountLoomLayout} from './loom-layout.js?v=1.3.0-alpha.3';
+import {mountLoomLayout} from './loom-layout.js?v=1.3.0';
 import {mountChainPanel,stageKind} from './loom-chains.js?v=1.2.1';
 import {mountChainPreview} from './loom-chain-preview.js?v=1.2.0';
 import { MATCHER_WEAVE, matcherFields } from '../core/reference-matcher.js?v=04.15';

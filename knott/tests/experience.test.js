@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { authoringLevels, defaultAuthoringLevel, capabilityLevels, allowsAuthoring, createExperience } from '../workbench/experience.js';
+import { authoringLevels, defaultAuthoringLevel, capabilityLevels, experienceComparison, allowsAuthoring, createExperience } from '../workbench/experience.js';
 import { weaveKinds } from '../workbench/authoring-choices.js';
 
 const memory = () => {
@@ -47,4 +47,10 @@ test('capability registry classifies every existing Weave kind and essential ope
   for(const capability of ['workbench.relations','workbench.schema-source','workbench.bulk-edit','workbench.sequential-edit','loom.chains','loom.headless','loom.connections','fabric.threads','fabric.context','settings.configuration']) assert.equal(allowsAuthoring('basic', capability), false);
   assert.throws(()=>allowsAuthoring('basic','missing'),/Unregistered/);
   assert.throws(()=>allowsAuthoring('invalid','fabric.pages'),/Unknown authoring level/);
+});
+
+test('experience comparison derives visibility from registered capabilities',()=>{
+  assert.equal(new Set(experienceComparison.map(row=>row[0])).size,experienceComparison.length);
+  for(const [,capability] of experienceComparison){assert.ok(Object.hasOwn(capabilityLevels,capability));assert.equal(allowsAuthoring('advanced',capability),true);}
+  assert.ok(experienceComparison.some(([,key])=>!allowsAuthoring('basic',key)));
 });

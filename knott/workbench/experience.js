@@ -48,6 +48,22 @@ export const capabilityLevels = Object.freeze({
   'settings.backup': 'basic'
 });
 
+// Representative capabilities for the Settings comparison. Visibility derives
+// from capabilityLevels, just as workspace authoring controls do.
+export const experienceComparison = Object.freeze([
+  ['Strings, Fields and Knots', 'workbench.knots'],
+  ['References, lists and Markdown', 'workbench.references'],
+  ['Common Weaves and previews', 'loom.weave.counter'],
+  ['Pages, navigation and placements', 'fabric.pages'],
+  ['Appearance, accessibility and updates', 'settings.accessibility'],
+  ['Relations and schema Source', 'workbench.relations'],
+  ['Bulk and sequential editing', 'workbench.bulk-edit'],
+  ['Aggregates and visualisations', 'loom.weave.aggregate'],
+  ['Reference matcher and Chains', 'loom.chains'],
+  ['Thread and contextual editing', 'fabric.threads'],
+  ['Specialised project configuration', 'settings.configuration']
+].map(row=>Object.freeze(row)));
+
 export function allowsAuthoring(level, capability) {
   if (!authoringLevels.includes(level)) throw new TypeError('Unknown authoring level.');
   if (!Object.hasOwn(capabilityLevels, capability)) throw new TypeError(`Unregistered authoring capability: ${capability}`);

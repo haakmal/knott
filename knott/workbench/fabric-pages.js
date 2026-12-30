@@ -1,4 +1,4 @@
-import {allowsAuthoring} from './experience.js?v=1.3.0-alpha.3';
+import {allowsAuthoring} from './experience.js?v=1.3.0';
 import {savedThreads,pageThread,connectableWeave,filterSavedThread} from '../core/saved-threads.js?v=1.2.0';
 import {operators} from '../core/conditions.js?v=04.14.1';
 import {el, button, display, icon} from './dom.js';
