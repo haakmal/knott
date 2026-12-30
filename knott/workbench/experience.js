@@ -25,6 +25,8 @@ export const capabilityLevels = Object.freeze({
   'loom.weave.aggregate': 'advanced',
   'loom.chains': 'advanced',
   'loom.connections': 'advanced',
+  'loom.page-values': 'advanced',
+  'loom.embed-source': 'advanced',
   'loom.headless': 'advanced',
   'fabric.pages': 'basic',
   'fabric.navigation': 'basic',

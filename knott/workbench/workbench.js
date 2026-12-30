@@ -1,4 +1,4 @@
-import {createExperience} from './experience.js?v=1.3.0-alpha.2';
+import {createExperience} from './experience.js?v=1.3.0-alpha.3';
 import {mountFabricPages} from './fabric-pages.js?v=1.2.2';
 import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=04.20.2';
 import {openQuickAdd,validateQuickAdd} from './quick-add.js?v=04.19.3';
@@ -7,7 +7,7 @@ import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bul
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=1.2.2';
 import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=1.2.1';
-import {developmentRelease,installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.3.0-alpha.2';
+import {developmentRelease,installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.3.0-alpha.3';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -234,7 +234,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty() || !!fabricPages?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.2.2').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.3.0-alpha.3').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -245,7 +245,7 @@ function mountLoomOnce() {
   const host=$('loom-workspace');
   if(!loomMount){
     const loading=el('p','Loading Loom…','hint'), panel=el('div',null,'loom-test');loading.setAttribute('role','status');panel.append(loading);host.replaceChildren(panel);host.setAttribute('aria-busy','true');
-    loomMount=loadLoomModule().then(({mountLoom})=>mountLoom({host,knott,notify,onDirty:updateStatus,active:activeWorkspace==='loom'&&!settingsVisible,isVisible:()=>activeWorkspace==='loom'&&!settingsVisible})).then(controller=>{
+    loomMount=loadLoomModule().then(({mountLoom})=>mountLoom({host,knott,notify,onDirty:updateStatus,getAuthoringLevel:()=>experiencePreferences.level,active:activeWorkspace==='loom'&&!settingsVisible,isVisible:()=>activeWorkspace==='loom'&&!settingsVisible})).then(controller=>{
       loom=controller;host.removeAttribute('aria-busy');return controller;
     }).catch(error=>{
       loomMount=null;host.removeAttribute('aria-busy');
@@ -1398,7 +1398,7 @@ function appearance(section='appearance') {
   const explanation=el('p','Basic: content, pages and common Weaves. Advanced: all authoring tools.','field-hint');
   explanation.id='authoring-level-description';
   authoringLevel.input.setAttribute('aria-describedby',explanation.id);
-  experience.append(authoringLevel.wrapper,explanation,el('p','This browser preference does not change project data or publication. Workbench now uses this preference. Open inspectors and selection sessions are retained until closed. Loom and Fabric follow in later checkpoints.','hint'),button('Restore experience default',()=>{
+  experience.append(authoringLevel.wrapper,explanation,el('p','This browser preference does not change project data or publication. Workbench and Loom use this preference. Open inspectors and unfinished editing sessions are retained. Fabric follows in the next checkpoint.','hint'),button('Restore experience default',()=>{
     if(!experiencePreferences.reset())notify('This preference will last for this visit only.');
     authoringLevel.input.value=experiencePreferences.level;
     markNav();
