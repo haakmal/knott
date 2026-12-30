@@ -16,7 +16,7 @@ const conflict = () => errorWith('Device records changed during the operation. R
 
 /** Opt-in, bounded project snapshot store. No production callers, file writes,
  * network, automatic imports, fallback storage or schema migration. */
-export async function openDeviceRecordAdapter({projectKey,config,schemas,records={},indexedDB=globalThis.indexedDB}={}) {
+export async function openDeviceRecordAdapter({projectKey,config,schemas,records={},restoreSnapshot,indexedDB=globalThis.indexedDB}={}) {
   if(typeof projectKey!=='string'||!projectKey.trim()||projectKey.length>512)throw new Error('An explicit device project key is required.');
   if(!indexedDB?.open)throw errorWith('IndexedDB is unavailable. Nothing was saved.','DEVICE_STORAGE');
   validateData(config);validateData(schemas);validateData(records);
@@ -30,6 +30,14 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
   }
   await assertRelationSchemas(names,n=>structures[n]);
   const seed={format:1,projectKey,revision:0,provenance:[],config:manifest,schemas:structures,records:Object.fromEntries(names.map(n=>[n,copy(Object.hasOwn(records,n)?records[n]:[])]))};
+  // A restore is a seed-only operation. It cannot replace any existing state,
+  // including an empty project that was intentionally initialized earlier.
+  if(restoreSnapshot!==undefined){
+    validateDeviceSnapshot(restoreSnapshot);
+    if(!sameData(restoreSnapshot.config,manifest)||!sameData(restoreSnapshot.schemas,structures)||!sameData(restoreSnapshot.records,seed.records))throw new Error('Restore data does not match the supplied project definitions.');
+    seed.revision=restoreSnapshot.revision;
+    seed.provenance=copy(restoreSnapshot.provenance??[]);
+  }
   function known(name){if(!names.includes(name))throw new Error(`Unknown string: ${name}`);}
   async function validate(snapshot,name){
     const get=n=>{known(n);return snapshot.records[n];};
@@ -80,7 +88,9 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
   try{
     // Seed is used only if absent; opening again cannot overwrite records.
     const existing=await transaction('readonly',s=>s);
-    if(existing===undefined){await validate(seed);await transaction('readwrite',(s,store)=>{if(s===undefined)store.add(seed,stateKey);else assertSnapshot(s);});}
+    const occupied=()=>errorWith('Restore destination already exists. Choose a new project key.','DEVICE_EXISTS');
+    if(restoreSnapshot!==undefined&&existing!==undefined)throw occupied();
+    if(existing===undefined){await validate(seed);await transaction('readwrite',(s,store)=>{if(s===undefined)store.add(seed,stateKey);else if(restoreSnapshot!==undefined)throw occupied();else assertSnapshot(s);});}
     await validate(await read());
   }catch(error){close();throw error;}
   async function mutate(name,operation,origin,kind){
@@ -129,6 +139,7 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
     return {source:value.source,origin:value.origin??null};
   }
   const adapter={contractVersion:1,kind:'device',writeMode:'direct',close,
+    async exportSnapshot(){return copy(await read());},
     async config(){return copy(manifest);},async schema(name){known(name);return copy(structures[name]);},
     async get(name,id){known(name);const rows=(await read()).records[name];return id===undefined?rows:rows.find(r=>r.id===id)??null;},
     async relations(name,{basePath='/'}={}){known(name);const s=await read();return resolveRelations({config:()=>manifest,schema:n=>structures[n],get:n=>s.records[n]},name,structures[name],{basePath,config:manifest,records:s.records[name]});},
@@ -143,4 +154,23 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
     status(){return {storageAvailable:available&&!closed,storageWarning:warning,dirtyCount:0};}
   };
   return Object.freeze(assertRecordAdapter(adapter));
+}
+
+/** Validate the versioned portable record envelope before any restore write.
+ * Schema/record/relationship checks still run in openDeviceRecordAdapter. */
+export function validateDeviceSnapshot(s){
+  validateData(s);
+  if(!plain(s)||s.format!==1||typeof s.projectKey!=='string'||!s.projectKey.trim()||s.projectKey.length>512||!Number.isSafeInteger(s.revision)||s.revision<0||!plain(s.config)||!plain(s.schemas)||!plain(s.records)||Object.keys(s).some(k=>!['format','projectKey','revision','config','schemas','records','provenance'].includes(k)))throw new Error('Invalid device backup snapshot.');
+  if(!plain(s.config.strings)||Object.keys(s.records).length!==Object.keys(s.config.strings).length||Object.keys(s.config.strings).some(n=>!Array.isArray(s.records[n])))throw new Error('Backup records must match its Strings.');
+  const entries=s.provenance===undefined?[]:s.provenance;
+  if(!Array.isArray(entries))throw new Error('Invalid backup provenance.');
+  const ids=new Map(Object.entries(s.records).map(([n,rows])=>[n,new Set(rows.map(r=>r?.id))])),seen=new Set();
+  const stamp=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
+  const origin=v=>v===null||(typeof v==='string'&&v.trim()&&v.length<=512);
+  const sources=['fabric','workbench','import','api'];
+  for(const e of entries){
+    if(!plain(e)||Object.keys(e).length!==9||!['string','id','createdAt','updatedAt','source','origin','lastSource','lastOrigin','revision'].every(k=>Object.hasOwn(e,k))||typeof e.id!=='string'||!ids.get(e.string)?.has(e.id)||seen.has(JSON.stringify([e.string,e.id]))||!Number.isSafeInteger(e.revision)||e.revision<1||e.revision>s.revision||!stamp(e.updatedAt)||!(e.createdAt===null||stamp(e.createdAt))||!['unknown',...sources].includes(e.source)||!sources.includes(e.lastSource)||!origin(e.origin)||!origin(e.lastOrigin)||(e.source==='unknown'?(e.createdAt!==null||e.origin!==null):e.createdAt===null))throw new Error('Invalid or orphaned backup provenance.');
+    seen.add(JSON.stringify([e.string,e.id]));
+  }
+  return s;
 }

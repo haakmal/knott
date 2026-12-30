@@ -75,3 +75,5 @@ Before consolidation, verify Advanced -> Basic -> Advanced with a project contai
 | 1.4.0-alpha.2 | No production interface or CSS changes. Native browser storage test page uses minimal existing editorial conventions; no new workspace controls. | Run native IndexedDB check on desktop/mobile; prior visual checks remain open. |
 
 | 1.4.0-alpha.3 | Existing Input and Chain controls reused; direct saving has concise device-specific status, no publication controls, and unchanged form layout. No production CSS additions. | Test native recording page, reload, failed storage, focus, light/dark and narrow layouts; verify no publication messaging in device mode. |
+
+| 1.4.0-alpha.4 | Standalone disposable portability page uses existing Input/Aggregate renderer, compact labeled native file control, bordered actions, distinct section headings and concise status. Backup/restore and cache removal are separate actions; restore never overwrites an initialized dataset. No production stylesheet or workspace changes. | Browser export/download, file review, restore focus and failure messaging, 320–768px, light/dark, offline activation/reload and home-screen install. |

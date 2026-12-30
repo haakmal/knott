@@ -52,6 +52,7 @@ async function fixture(t) {
 
 test('publisher writes complete clean pages and project-relative assets without touching source', async t => {
   const { root } = await fixture(t);
+  await fs.cp(path.join(sourceRoot, 'knott/tests/device-offline'), path.join(root, 'knott/tests/device-offline'), {recursive:true});
   const originalIndex = (await read(root, 'index.html')).replace('<body>', '<body><aside>Custom home content</aside>');
   await write(root, 'index.html', originalIndex);
   const data = await read(root, 'data/strings/games.yaml');
@@ -77,6 +78,7 @@ test('publisher writes complete clean pages and project-relative assets without 
   assert.equal(await read(root, 'dist/data/strings/plays.yaml'), await read(root, 'data/strings/plays.yaml'));
   await absent(root, 'dist/plays/index.html');
   await absent(root, 'dist/knott/tests');
+  assert.doesNotMatch(home, /serviceWorker\.register|device-offline/);
   await absent(root, 'dist/knott/publish.mjs');
   await absent(root, 'dist/data/unlisted.txt');
 });
