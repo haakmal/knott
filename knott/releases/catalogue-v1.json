@@ -55,6 +55,17 @@
       "archive": "knott-1.2.2-authoring-consistency-update.tar",
       "manifest": "knott-1.2.2-authoring-consistency-manifest.json",
       "browserSha256": "673b27e5884a1640097b2515470421afb8089b7b97b59acef890a240287cf2c9"
+    },
+    {
+      "version": "1.3.0",
+      "baseRelease": "1.2.2",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Basic and Advanced authoring, selectable experience comparison, preserved advanced configurations and shared UI contract.",
+      "tag": "v1.3.0",
+      "archive": "knott-1.3.0-authoring-experience-update.tar",
+      "manifest": "knott-1.3.0-authoring-experience-manifest.json",
+      "browserSha256": "5b752514221a0cf3d3c9b34a59995abcab120aea7a8c54216a2c2ac8109001d4"
     }
   ]
 }
