@@ -202,3 +202,7 @@ Watcher Chains run only on explicit activation in a session sharing one event-em
 ## Alpha.5 — Application starter
 
 The standalone Vitals starter is now generated explicitly from an accepted alpha.5 checkout. See [Standalone applications](standalone-applications.md) for the CLI and test procedure. It uses an immutable versioned shell, isolated synthetic/empty datasets, native Aggregate count Weaves, typed observation Strings and custom interaction/report presentation. The core adapter, sync and Watcher contracts are unchanged. Protected deployment and real-device recovery remain alpha.6 work.
+
+## Applied persistence (1.5.0-alpha.6)
+
+The generated Vitals application includes `serve.mjs` and a protected deployment guide. The existing SQLite compare-and-swap protocol is unchanged; only the Empty dataset can pair. The service serves an explicit static asset allowlist and checks Vitals definitions and observation values. The browser retains records locally and syncs on explicit request; neither the token nor API responses are stored in the shell cache. No background processing or conflict merge. Use a dedicated private HTTPS origin and keep the database and backups outside the app directory. Test pairing, offline recording, conflicting edits and separate recovery with fictional data before any real use.

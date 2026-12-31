@@ -5,3 +5,6 @@ vitals-*.json
 *.sqlite-*
 .env
 .DS_Store
+
+*.env
+*.token
