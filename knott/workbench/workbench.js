@@ -20,7 +20,7 @@ import {disclosure} from './disclosure.js?v=04.13.2';
 import {loadThemeContract} from '../core/theme-contract.js?v=1.5.0-alpha.2';
 import {directPublishingPreference} from '../core/site-publisher.js?v=04.14.1';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.14';
-import {repositoryProjectContext} from '../core/project-context.js?v=1.6.0-alpha.4.1';
+import {repositoryProjectContext} from '../core/project-context.js?v=1.6.0-alpha.4.2';
 import {commitKnotEdit} from './knot-edit.js?v=1.6.0-alpha.2';
 import { parse, stringify } from '../core/yaml.js';
 import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.14.1';
@@ -54,7 +54,7 @@ let projectContext;
 try{
   if(deviceFixture){
     if(!['localhost','127.0.0.1','[::1]'].includes(globalThis.location?.hostname))throw new Error('Device authoring test is available only on loopback.');
-    const fixtureURL=new URL('../tests/device-authoring-fixture.js?v=1.6.0-alpha.4.1',import.meta.url);
+    const fixtureURL=new URL('../tests/device-authoring-fixture.js?v=1.6.0-alpha.4.2',import.meta.url);
     projectContext=await (await import(fixtureURL.href)).openAuthoringFixture();
   }else{const {knott:repositoryClient}=await import('../core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.4');projectContext=repositoryProjectContext({client:repositoryClient,projectURL:projectRoot});}
 }catch(error){document.getElementById('local-lock-status').textContent=error.message;throw error;}
@@ -1691,7 +1691,10 @@ function openStorage(){
     const backups=el('div',null,'settings-field-group'),actions=el('div',null,'structure-actions');
     actions.append(button('Export backup',safe(async()=>{const text=await projectContext.exportBackup();download('knott-device-authoring-test.backup.json',text,'application/json');}),'','file-export'));
     backups.append(el('h3','Backup'),actions,el('p','Export only this fictional device project. No records are published.','hint'));
-    section.append(active,backups);root.append(section);return;
+    const fabric=el('div',null,'settings-field-group'),fabricActions=el('div',null,'structure-actions');
+    const link=el('a','Open application Fabric','button');link.href='tests/device-fabric/';link.target='_blank';link.rel='noopener noreferrer';link.prepend(icon('arrow-up-right-from-square'));fabricActions.append(link);
+    fabric.append(el('h3','Application Fabric'),fabricActions,el('p','Open saved Pages and Weaves in the fictional local application. No publishing or server connection.','hint'));
+    section.append(active,fabric,backups);root.append(section);return;
   }
   const applications=el('div',null,'settings-field-group');
   applications.append(el('h3','Device applications'),el('p','Standalone Fabric applications store records separately from this repository. Device storage and optional synchronisation are configured in the application.','hint'));

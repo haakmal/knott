@@ -1,3 +1,4 @@
+import {withDeviceDefinitionLock} from './device-definition-lock.js?v=1.6.0-alpha.4.2';
 import {withDeviceState} from './device-structure.js?v=1.6.0-alpha.4';
 import {validateCompleteDeviceSnapshot} from './device-record-adapter.js?v=1.5.0-alpha.4';
 import {exportDeviceBackup} from './device-backup.js?v=1.5.0-alpha.4';
@@ -13,7 +14,7 @@ import {assertPageAssets} from './pages.js?v=1.5.0-alpha.4';
 const copy=structuredClone;
 const fail=(message,code='DEVICE_DEFINITION')=>Object.assign(new Error(message),{code});
 const paths=s=>[s.config.weaves||'fabric/weaves/saved.yaml',chainPath];
-export function createDeviceDefinitionAccess({projectKey,indexedDB,client}={}){
+export function createDeviceDefinitionAccess({projectKey,indexedDB,client,locks=globalThis.navigator?.locks}={}){
   if(client?.kind!=='device'||typeof client.exportSnapshot!=='function')throw fail('An opened device client is required.');
   const options={projectKey,indexedDB,includeDefinitions:true};
   function state(raw,files){
@@ -76,6 +77,9 @@ export function createDeviceDefinitionAccess({projectKey,indexedDB,client}={}){
     compositionReviews.delete(plan);return {reopen:plan.changed,revision:entry.snapshot.revision};
   }
   async function saveDefinition(path,source,{expected}={}){
+    return withDeviceDefinitionLock(projectKey,()=>saveDefinitionLocked(path,source,expected),{locks});
+  }
+  async function saveDefinitionLocked(path,source,expected){
     const base=await read();
     if(!paths(base.snapshot).includes(path)||typeof source!=='string'||!(expected===null||typeof expected==='string'))throw fail('Supply a saved definition path, YAML and exact expected source.');
     if((base.definitions[path]??null)!==expected)throw fail('This definition changed while the edit was saving. Reopen and review the newer version. Your input is retained.','DEVICE_CONFLICT');

@@ -5,13 +5,13 @@ import {parse} from '../vendor/acorn.mjs';
 const root=new URL('../../',import.meta.url);
 const scope=new URL('knott/tests/device-offline/',root);
 const roots=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','style.css','app.js?v=1.5.0-alpha.3','../../../fabric/weaves/style.css?v=1.2.0','../../../fabric/weaves/chain.css?v=04.20.7'];
-export async function deviceShellAssets(){
+export async function deviceShellAssets({scope:targetScope=scope,roots:targetRoots=roots}={}){
  const seen=new Set();
  async function visit(url){
   if(seen.has(url.href))return;
   if(!url.href.startsWith(root.href))throw Error('Shell import outside project: '+url.href);
   seen.add(url.href);
-  if(url.href===scope.href)return;
+  if(url.href===targetScope.href)return;
   const file=new URL(url);file.search='';const text=await readFile(file);
   if(/\.(?:m?js)$/.test(url.pathname)){
    const ast=parse(text.toString(),{ecmaVersion:'latest',sourceType:'module'});
@@ -19,6 +19,6 @@ export async function deviceShellAssets(){
    for(const src of imports(ast))await visit(new URL(src,url));
   }else if(url.pathname.endsWith('.css'))for(const m of text.toString().matchAll(/url\(['"]?([^)'"\s]+)['"]?\)/g))if(!m[1].startsWith('data:'))await visit(new URL(m[1],url));
  }
- for(const name of roots)await visit(new URL(name,scope));
- return [...seen].map(h=>{if(h===scope.href)return './';const u=new URL(h);return path.relative(fileURLToPath(scope),fileURLToPath(u)).split(path.sep).join('/')+u.search;}).sort();
+ for(const name of targetRoots)await visit(new URL(name,targetScope));
+ return [...seen].map(h=>{if(h===targetScope.href)return './';const u=new URL(h);return path.relative(fileURLToPath(targetScope),fileURLToPath(u)).split(path.sep).join('/')+u.search;}).sort();
 }
