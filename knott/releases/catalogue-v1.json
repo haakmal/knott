@@ -87,6 +87,16 @@
       "archive": "knott-1.4.1-reviewed-updates-update.tar",
       "manifest": "knott-1.4.1-reviewed-updates-manifest.json",
       "browserSha256": "08381b3b52efa5783b1fb0520d743762dc461df7769b123d87cce4ee6d323ca8"
+    },
+    {
+      "version": "1.5.0",
+      "baseRelease": "1.4.1",
+      "kind": "checked",
+      "dataMigration": null,
+      "notes": "Responsive applications, contextual inputs, relational operations, record events, explicit Watchers, standalone app creation and private sync. Use the checked terminal installer; no browser installation for this release.",
+      "tag": "v1.5.0",
+      "archive": "knott-1.5.0-responsive-applications-update.tar",
+      "manifest": "knott-1.5.0-responsive-applications-manifest.json"
     }
   ]
 }
