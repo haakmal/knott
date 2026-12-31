@@ -1,8 +1,8 @@
 // Vitals definitions are application-owned; no medical rules or private data.
 import {aggregateKnots} from './knott/core/aggregate.js?v=1.5.0-alpha.2';
 import {stringify} from './knott/core/yaml.js';
-export const version='01.0-alpha.2';
-export const coreVersion='1.5.0-alpha.6';
+export const version='01.0-alpha.3';
+export const coreVersion='1.5.0-alpha.7';
 export const types={
  pressure:{label:'Blood pressure',unit:'mmHg',measures:[{name:'systolic',label:'Systolic',step:'1'},{name:'diastolic',label:'Diastolic',step:'1'}]},
  pulse:{label:'Heart rate',unit:'bpm',measures:[{name:'bpm',label:'Heart rate',step:'1'}]},

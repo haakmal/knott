@@ -28,3 +28,7 @@ Storage exports a complete unencrypted Knott backup. Inspect the file and restor
 Prepare offline access from Storage. Wait until the shell reports ready, test a network-disabled reload and use Install / Add to Home Screen where available. The worker caches static files only. Persistent storage permission is optional; it is not a backup. No automatic server connection or personal data publication is enabled. Alpha.6 generates a standalone loopback server with an exact static shell allowlist and an authenticated snapshot endpoint. Follow the generated DEPLOYMENT.md for private HTTPS hosting, explicit pairing, phone installation, conflict handling and verified recovery. These are live acceptance tasks, not a claim of production readiness.
 
 See [Persistence architecture](persistence.md) and [Record events](record-events.md).
+
+## Alpha.7 synchronisation refinement
+
+The Vitals alpha.3 template preserves the existing Empty, Sample and recovery keys. On the same protected origin, synchronise existing paired devices manually first; independent records reconcile if their common history is verified. In Storage, enter the installation token and select Authorise this device; then choose Synchronise automatically while open, if desired. Subsequent requests use the expiring browser credential. Revoke this device clears its authorisation without removing observations. Automatic sync is foreground-only, never adopted into an unpaired dataset automatically, and stops on real conflicts. See the updated deployment guide before updating a live installation.

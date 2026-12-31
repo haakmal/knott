@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {createServer} from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
-import {randomUUID,timingSafeEqual,createHash} from 'node:crypto';
+import {randomUUID,randomBytes,timingSafeEqual,createHash,createHmac} from 'node:crypto';
 import {readFile,stat,mkdir,realpath,lstat} from 'node:fs/promises';
 import {resolve,dirname,extname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -48,6 +48,14 @@ export async function openStorageService({dbPath,seed,token,demo=false,origin,st
   if(seed&&(seed.projectKey!==original.projectKey||!sameData(seed.config,original.config)||!sameData(seed.schemas,original.schemas)))throw Error('Existing database project definitions differ. No records replaced.');
   const envelope=r=>({version:1,serverId:r.server_id,revision:r.revision,snapshot:JSON.parse(r.snapshot)});
   const secret=hash(`Bearer ${token}`);
+  // Additive table; old snapshot schema, server identity and revisions remain intact.
+  db.exec('CREATE TABLE IF NOT EXISTS device_credentials (digest TEXT PRIMARY KEY, expires INTEGER NOT NULL)');
+  const ttl=30*24*60*60, cookieName='__Host-knott_device_'+row.server_id.replace(/-/g,'');
+  const credentialDigest=value=>createHmac('sha256',token).update(value).digest('hex');
+  const readCookie=req=>{const matches=(req.headers.cookie||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(cookieName+'='));if(matches.length!==1)return null;const value=matches[0].slice(cookieName.length+1);return /^[a-f0-9]{64}$/.test(value)?credentialDigest(value):null;};
+  const validCookie=d=>!!d&&!!db.prepare('SELECT 1 FROM device_credentials WHERE digest=? AND expires>?').get(d,Math.floor(Date.now()/1000));
+  const setCookie=(res,value,age)=>res.setHeader('Set-Cookie',`${cookieName}=${value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${age}`);
+
   const server=createServer(async(req,res)=>{
    res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
    try{
@@ -56,11 +64,26 @@ export async function openStorageService({dbPath,seed,token,demo=false,origin,st
     if(!localHost&&!viaGateway){json(res,403,{error:'Host rejected'});return;}
     if(req.headers.origin&&req.headers.origin!==(viaGateway?gateway.origin:`http://${req.headers.host}`)){json(res,403,{error:'Origin rejected'});return;}
     const url=new URL(req.url,'http://127.0.0.1');
+    const bearer=timingSafeEqual(hash(req.headers.authorization||''),secret),cookie=viaGateway?readCookie(req):null;
+    if(url.pathname==='/api/device'&&!url.search){
+      // Browser enrollment/revocation require the exact private HTTPS origin.
+      if(!viaGateway||(req.method!=='GET'&&req.headers.origin!==gateway.origin)){json(res,403,{error:'Origin rejected'});return;}
+      if(req.method==='GET'){json(res,200,{authorised:validCookie(cookie)});return;}
+      if(req.method==='POST'){
+        if(!bearer){json(res,401,{error:'Access denied'});return;}
+        const now=Math.floor(Date.now()/1000),value=randomBytes(32).toString('hex');
+        db.exec('BEGIN IMMEDIATE');try{db.prepare('DELETE FROM device_credentials WHERE expires<=?').run(now);if(cookie)db.prepare('DELETE FROM device_credentials WHERE digest=?').run(cookie);if(db.prepare('SELECT COUNT(*) AS n FROM device_credentials').get().n>=64){db.exec('ROLLBACK');json(res,429,{error:'Device limit'});return;}db.prepare('INSERT INTO device_credentials VALUES (?,?)').run(credentialDigest(value),now+ttl);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
+        setCookie(res,value,ttl);json(res,200,{authorised:true});return;
+      }
+      if(req.method==='DELETE'){if(cookie)db.prepare('DELETE FROM device_credentials WHERE digest=?').run(cookie);setCookie(res,'',0);json(res,200,{authorised:false});return;}
+      res.setHeader('Allow','GET, POST, DELETE');json(res,405,{error:'Method not allowed'});return;
+    }
     if(url.pathname!=='/api/snapshot'||url.search){
       if(req.method==='GET'&&allowed.has(url.pathname)){const asset=new URL(allowed.get(url.pathname));asset.search='';const bytes=await readFile(asset);res.writeHead(200,{'Content-Type':mime[extname(asset.pathname)]||'application/octet-stream','Content-Length':bytes.length});res.end(bytes);return;}
       json(res,404,{error:'Not found'});return;
     }
-    if(!timingSafeEqual(hash(req.headers.authorization||''),secret)){json(res,401,{error:'Access denied'});return;}
+    if(!bearer&&!validCookie(cookie)){json(res,401,{error:'Access denied'});return;}
+    if(!bearer&&req.method!=='GET'&&req.headers.origin!==gateway.origin){json(res,403,{error:'Origin rejected'});return;}
     if(req.method==='GET'){json(res,200,envelope(read.get()));return;}
     if(req.method!=='PUT'){res.setHeader('Allow','GET, PUT');json(res,405,{error:'Method not allowed'});return;}
     const payload=await input(req);if(!payload||Object.keys(payload).length!==4||payload.version!==1||!Number.isSafeInteger(payload.revision)||payload.revision<0||typeof payload.serverId!=='string'){json(res,400,{error:'Invalid request'});return;}

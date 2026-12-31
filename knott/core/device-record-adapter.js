@@ -108,7 +108,7 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
       if(before===Number.MAX_SAFE_INTEGER)throw new Error('Device revision limit reached.');
       snapshot.revision=before+1;
       const events=prior?recordEvents.prepare(name,prior,result.records,origin,snapshot.revision):[];
-      try{await transaction('readwrite',(current,store)=>{if(assertSnapshot(current).revision!==before)throw conflict();store.put(snapshot,stateKey);});}
+      try{await transaction('readwrite',(current,store)=>{if(assertSnapshot(current).revision!==before)throw conflict();if(Object.hasOwn(current,"_sync"))snapshot._sync=copy(current._sync);else delete snapshot._sync;store.put(snapshot,stateKey);});}
       catch(error){if(error.code==='DEVICE_CONFLICT'&&attempt<4)continue;throw error;}
       recordEvents.emit(events);notify(name,'change');return copy(result.value);
     }

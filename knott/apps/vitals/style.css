@@ -5,3 +5,6 @@
 @media print{:root{color-scheme:light;--ink:#000;--bg:#fff;--line:#777;--muted:#444;background:white;color:black;font-size:11pt}body{max-width:none;padding:0}.mast,.notice,nav,footer,#status,#range-controls,.no-print,.page:not(#report){display:none!important}main{padding:0}#report-body{border:0}#report{padding:0}table{font-size:9pt}thead{display:table-header-group}tr{break-inside:avoid}.trend{break-inside:avoid}th,td{padding:4pt}.table-wrap{overflow:visible}@page{margin:15mm}}
 
 .counts .knott-weave{border-top:0;border-left:0;border-radius:0;gap:.35rem;background:transparent}.counts .knott-weave-title{font-size:.82rem}.counts .knott-weave-count{font-size:1.7rem}
+
+/* Storage controls only. */
+#auto-sync{width:auto;min-height:0;vertical-align:middle;margin-right:.3rem;accent-color:var(--ink)}#sync-indicator:empty{display:none}#sync-status,#sync-indicator{overflow-wrap:anywhere}@media print{#sync-indicator{display:none!important}}
