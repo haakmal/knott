@@ -1,34 +1,55 @@
 # Standalone applications
 
-Knott 1.5.0-alpha.5 adds an explicit local starter generator. A standalone device application is not a repository-backed website with a different setting: its static definitions and presentation are deployed separately from the device's records. The generator is a developer-facing command, not a Workbench storage migration, and does not copy the project dataset.
+A standalone Knott application has its own presentation, static definitions and pinned runtime. Its data is stored separately from the Git-based authoring project. It can operate without the authoring environment running. Device-only storage needs no server; a shared installation can use a private HTTPS replica.
 
-## Create Vitals
+## 1. Create an application from Knott
 
-From the accepted Knott development checkout, choose a nonexistent sibling directory:
+From Settings > Storage, open Device application setup. In a terminal at the root of the Knott checkout, use Node 24 or later and choose a nonexistent sibling directory:
 
 ```sh
-node knott/create-device-app.mjs vitals ../Vitals
+nvm use
+node knott/applications.mjs list
+node knott/applications.mjs create vitals ../Vitals
+node knott/applications.mjs verify ../Vitals
+```
+
+The catalogue currently contains Vitals only. Future applications require a reviewed starter template and entry in the generator. The older `create-device-app.mjs` command remains supported. The generator copies an explicit template and the runtime's literal module/CSS dependency closure, generates an offline shell list and a SHA-256 starter manifest. No existing project records, credentials or repository configuration are copied. It refuses existing destinations and paths inside the authoring checkout. Verification compares files to that local manifest (not a remote signature); intentional edits report differences and extra files are not checked.
+
+## 2. Test locally
+
+```sh
 cd ../Vitals
 nvm use 24
 npm run dev -- --port 8130
 ```
 
-Open `http://localhost:8130/` (trailing slash). The local server binds to localhost. A prebuilt copy is available in the Vitals release kit. Do not overlay a starter over an existing application. The generator copies an explicit static template and follows literal ES-module and CSS URL dependencies, emits the exact offline shell allowlist and a SHA-256 starter manifest, and includes the local server and notices. No npm dependencies, repository contents, credentials or user records are copied. Only the Vitals template is available in this checkpoint; additional starters require a reviewed entry in the generator.
+Open `http://localhost:8130/` (trailing slash). No npm install is required. Use a consistent origin, port and browser profile. The local development server is not a protected deployment. Use the independent Sample dataset or record fictional observations in Empty. Vitals has separate Blood pressure, Heart rate, Weight and Observation Strings; local date/time and units are preserved, and corrections keep stable Knot IDs and provenance. Stored counts use Aggregate Weaves and summaries use Knott's Aggregate calculations. History, Trends and Report share inclusive date filters. Report supports browser printing and PDF output, with pagination controlled by the browser. It contains descriptive recorded information, not clinical assessment. No Watchers are needed for this workflow.
 
-## Vitals
+## 3. Choose storage and hosting
 
-Vitals has separate Blood pressure, Heart rate, Weight and Observation Strings. Measurements retain their units and local date/time; chronological comparison uses the entered wall-clock values, not absolute timezone-normalised timestamps. The controller uses the device client with explicit provenance and expected-field checks on corrections. The stored count cards are saved Aggregate Weaves; the date-filtered summaries reuse Knott's Aggregate calculations. The application provides its own date/time inputs, navigation, history, scatter charts and print composition. No clinical thresholds or medical advice; fictional sample values only until protected deployment and recovery have been validated. No Watchers are needed for the default workflow. No automatic data deletion, schema migration, accounts or background sync. Alpha.6 adds explicit same-origin snapshot synchronisation for the Empty dataset.
+For a device-only application, local recording and exports work without a token, SQLite or network synchronisation. To use Vitals across devices, follow the generated `DEPLOYMENT.md` in the independent application directory. It contains the full sequence: Node 24 on the host, private data directory and one installation token, loopback service, private HTTPS gateway, browser authorisation, offline installation and recovery. A new installation needs an independent database, token and trusted origin. Do not use a public GitHub Pages site or public port forwarding for private applications.
 
-Use Empty or Sample to choose independent test datasets. Sample is seeded only on first opening. History corrections retain the Knot ID; date filters are inclusive and shared by History, Trends and Report. Report prints selected observations and descriptive summaries, not automated interpretations. Each measurement type is plotted independently and each point represents a recorded reading. Use Print / save PDF from Report. Browser print options determine pagination. Local reports and backups can contain sensitive information; do not put them in a public repository.
+Only the Empty dataset synchronises. Sample and separately named recovery datasets remain independent. On the first device, synchronise with the token; on a genuinely unused second device, adopt the server if necessary. Once matched, authorise each browser using the same installation token. Opt in to foreground automatic sync if desired. Independent changes reconcile against verified history; conflicting changes to the same record stop for review. Authorisation expires in 30 days. There is no background sync when closed, no account system and no automatic adoption into a used dataset. Device credentials are scoped to a trusted HTTPS hostname, not a port.
 
-## Storage and recovery
+Prepare offline access from Storage, check the shell-ready status, test a network-disabled reload, then install using the browser's available Install / Add to Home Screen option. Only the static shell is cached. Device storage, backups and the SQLite replica are not application-level encrypted. Keep data and exports private, outside Git and the served app. Validate private access, offline recording, two-device sync and independent recovery with fictional data before any production use.
 
-Storage exports a complete unencrypted Knott backup. Inspect the file and restore into a new named recovery copy; mismatched definitions and existing destinations are rejected. The recovery URL hash names the local dataset, not its contents. Keep it for reopening. Do not use a different origin or port as if it were the same database. Storage refresh reads the latest local snapshot and refreshes native counts; concurrent tabs do not auto-refresh. Avoid simultaneous editing.
+## 4. Inspect application data from Knott
 
-Prepare offline access from Storage. Wait until the shell reports ready, test a network-disabled reload and use Install / Add to Home Screen where available. The worker caches static files only. Persistent storage permission is optional; it is not a backup. No automatic server connection or personal data publication is enabled. Alpha.6 generates a standalone loopback server with an exact static shell allowlist and an authenticated snapshot endpoint. Follow the generated DEPLOYMENT.md for private HTTPS hosting, explicit pairing, phone installation, conflict handling and verified recovery. These are live acceptance tasks, not a claim of production readiness.
+The normal Workbench edits the current Git project, not another application's private records. Open the application itself for live History and corrections. To inspect a copy in Knott, first synchronise the source device if appropriate, then export a backup in its Storage view. Keep the file outside the Knott checkout, on a private disk. From local Knott Settings > Storage > Inspect application backup, select the file and choose a String. The inspector validates the snapshot and displays Knot IDs, stored Fields and provenance in pages of 25. It never restores, uploads, writes IndexedDB, stages Git changes, evaluates a Watcher or connects to the replica. It is available only on localhost; close the page or Clear view when finished. A backup shows the exported local snapshot, not subsequent remote changes.
+
+Terminal alternatives (summary by default; --string intentionally prints private record values):
+
+```sh
+node knott/applications.mjs inspect-backup /private/path/backup.json
+node knott/applications.mjs inspect-backup /private/path/backup.json --string pressure
+```
+
+Restore through the application's Storage controls into a new named recovery copy. Existing destinations and mismatched definitions are rejected. Never delete an existing dataset to force recovery. Independently back up the server while it is stopped, and retain private copies off the host. Persistent browser storage permission and server sync are not substitutes for backups.
+
+## 5. Maintain the application independently
+
+Before app-specific checked updates, export device backups and stop the service for a database copy. Retain the same origin, database, dataset key and installation token. A core authoring update does not require replacing deployed apps; a fresh starter must never overwrite an existing installation. Existing Vitals 01.0-alpha.3 can remain deployed during Knott RC1. Keep application source under independent version control if desired, excluding credentials, exports and databases. Custom UI assets require an updated offline manifest and review.
+
+No remote shell, arbitrary app builder, live cross-origin Workbench connector, GUI deployment or container orchestration is included in RC1. Application creation starts in Knott, but a developer must provide the app template, hosting and deployment approval. The final stable update will consolidate the alpha/RC overlays. The 1.4.1 browser updater's reviewed path list does not include the new application starter paths; use the checked terminal overlay for this boundary rather than weakening the updater.
 
 See [Persistence architecture](persistence.md) and [Record events](record-events.md).
-
-## Alpha.7 synchronisation refinement
-
-The Vitals alpha.3 template preserves the existing Empty, Sample and recovery keys. On the same protected origin, synchronise existing paired devices manually first; independent records reconcile if their common history is verified. In Storage, enter the installation token and select Authorise this device; then choose Synchronise automatically while open, if desired. Subsequent requests use the expiring browser credential. Revoke this device clears its authorisation without removing observations. Automatic sync is foreground-only, never adopted into an unpaired dataset automatically, and stops on real conflicts. See the updated deployment guide before updating a live installation.

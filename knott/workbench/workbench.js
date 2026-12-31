@@ -1634,7 +1634,8 @@ function openStorage(){
   if(!projectPanel('Storage','storage'))return;
   const root=$('project-detail');
   root.append(el('h3','Repository','section-heading'),el('p','Active for this authoring project. Records are staged and published through Git.','hint'),el('h3','Device applications','section-heading'),el('p','Standalone Fabric applications can save directly on the device, with optional self-hosted synchronisation. Their records are separate from this repository.','hint'),el('p','Configure device storage in the application entry point. Existing projects are not migrated by changing a preference.','hint'));
-  const guide=el('a','Device application setup');guide.href='../docs/index.html?guide=persistence';guide.target='_blank';guide.rel='noopener noreferrer';root.append(guide);
+  const guide=el('a','Device application setup');guide.href='../docs/index.html?guide=standalone-applications';guide.target='_blank';guide.rel='noopener noreferrer';root.append(guide);
+  const local=el('a','Inspect application backup');local.href='apps/inspect/';local.target='_blank';local.rel='noopener noreferrer';root.append(el('p','hint','Read an exported application snapshot locally. No connection to the live database or Git. Open in the local Knott development server.'),local);
 }
 async function openRepository() {
   const current=projectPanel('Repository','repository');if(!current)return;

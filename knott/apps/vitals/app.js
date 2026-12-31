@@ -3,7 +3,7 @@ import {openDeviceProject} from './knott/core/device-project.js?v=1.5.0-alpha.4'
 import {inspectDeviceBackup,restoreDeviceBackup,deviceBackupLimit} from './knott/core/device-backup.js?v=1.5.0-alpha.4';
 import {sameData} from './knott/core/layout.js';
 import {offlineShellPlan} from './knott/core/offline-shell.js?v=1.4.0';
-import {types,config,schemas,definitions,emptyRecords,sampleRecords,localDate,localTime,formRecord,rowsInRange,summary,displayValue,projectKey,version} from './model.js?v=01.0-alpha.3';
+import {types,config,schemas,definitions,emptyRecords,sampleRecords,localDate,localTime,formRecord,rowsInRange,summary,displayValue,projectKey,version} from './model.js?v=01.0-rc.1';
 import {version as shellVersion,assets} from './shell-assets.js';
 const $=id=>document.getElementById(id), form=$('record-form'), status=$('status');
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n;};

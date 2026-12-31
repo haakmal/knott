@@ -2171,7 +2171,7 @@ await test('Basic Settings removes specialised options from both navigation surf
 
 await test('Storage is informational and available in both authoring levels without staging changes',async()=>{
  const before=JSON.stringify(knott.changes());
- await $('storage-settings').fire('click');assert.equal($('project-title').textContent,'Storage');assert.match($('project-detail').textContent,/Active for this authoring project/);assert.match($('project-detail').textContent,/Standalone Fabric applications/);assert.equal($('project-detail').querySelectorAll('input').length,0);assert.equal($('storage-settings').hidden,false);assert.equal(JSON.stringify(knott.changes()),before);await $('project-close').fire('click');
+ await $('storage-settings').fire('click');assert.equal($('project-title').textContent,'Storage');assert.match($('project-detail').textContent,/Active for this authoring project/);assert.match($('project-detail').textContent,/Standalone Fabric applications/);assert.match($('project-detail').textContent,/Inspect application backup/);assert.equal($('project-detail').querySelectorAll('input').length,0);assert.equal($('storage-settings').hidden,false);assert.equal(JSON.stringify(knott.changes()),before);await $('project-close').fire('click');
 });
 
 await test('Loom authors a related selection from existing Reference and Relation Fields, preserving it in Basic',async()=>{

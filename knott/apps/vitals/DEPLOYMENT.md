@@ -1,14 +1,10 @@
-# Vitals 01.0-alpha.3 — private deployment and acceptance
+# Vitals 01.0-rc.1 — private deployment and acceptance
 
 This is a fictional-data deployment checkpoint, not a medical device or a production security certification. The existing interface is intentionally retained except for Storage synchronisation. Use Node 24+, a dedicated unprivileged Linux account, a private HTTPS origin, and access restrictions. No public GitHub Pages, port forwarding, Funnel, public web server, third-party analytics or private data in Git. No accounts or background processing. Opt-in foreground sync and record-level reconciliation are supported. The server is a replica, not the authoritative source of every unsynced local edit.
 
-## Existing alpha.2 installation — upgrade in place first
+## Existing installations
 
-Stop the server, export device JSON backups on both devices and copy the stopped SQLite database to an independent private file. Keep the existing token, database path, HTTPS origin, port and Empty dataset. Extract `vitals-01.0-alpha.3-synchronisation-update.tar` outside the deployed application. From `~/apps/Vitals-alpha6`, run `node ~/Downloads/vitals-01.0-alpha.3-synchronisation/update.mjs --root "$PWD"` and repeat with `--apply` only after a clean preview. Do not re-seed. Restart as in section 2. Startup creates an additive `device_credentials` table in the existing SQLite file; no observation/schema migration or identity change.
-
-Open the same HTTPS root on both devices, confirm Vitals 01.0-alpha.3, select Empty. If using a cached offline shell, update the service worker online and close all tabs/installed app windows before reopening. Do not clear site data. First keep automatic sync off. Enter the existing token on laptop and synchronise, then phone, then laptop. Independent additions should merge if the legacy common baseline can be verified against the stored digest. Export both backups and stop on unverified history or same-record conflict; no adoption, forced overwrite or reset of an existing paired device.
-
-Once both match, enter the master token once on each device and select Authorise this device. The status must confirm authorisation. Select Synchronise now without a token, then enable automatic sync if desired. This runs on foreground saves, app opening, online/visibility changes, and approximately every 30 seconds while visible. It never runs when closed and stops on true conflict or authentication failure. If authorisation expires, re-enter the installation token. Never copy the cookie or token into source code.
+The release candidate starter is for fresh installations. A working Vitals 01.0-alpha.3 deployment does not need to be updated for the Knott-side release candidate. Never overwrite an existing app with a starter or regenerate its token/database. Export device backups and stop the server before taking a SQLite backup. Use a checked incremental update when one is released. Keep the same origin, port, dataset key, token and database. No migration is required for the existing observation schemas.
 
 To revoke a lost browser, stop the service, back up the private database, and revoke all remembered credentials using the following command (does not touch records or revisions). Other browsers must authorise again. Rotate the master token privately as well if it might have been disclosed. Perform the same revocation before exposing a recovered database: old backups may contain formerly revoked credentials.
 
@@ -21,7 +17,7 @@ The installation token still grants full access. Keep the private HTTPS/Tailscal
 
 ## 1. Prepare the app and private files
 
-Generate from Knott alpha.7 with `node knott/create-device-app.mjs vitals ../Vitals-alpha6`, or extract the independent starter. If upgrading the untouched alpha.2 starter, the checked Vitals overlay is an alternative; stop on conflicts, preserve custom UI changes and use a separate generated copy. Existing browser data lives at its original origin and key; a new folder does not move it, and a new origin does not see it. Export fictional data first if you need it.
+Generate from Knott 1.5.0-rc.1 with `node knott/applications.mjs create vitals ../Vitals`, or extract the independent starter. Verify the new application from Knott using `node knott/applications.mjs verify ../Vitals`. Never generate over an existing app. Existing browser data lives at its original origin and key; a new folder does not move it, and a new origin does not see it. Export fictional data first if you need it.
 
 Transfer the complete generated application to your private host (e.g. `~/apps/Vitals-alpha6`) using an authenticated transfer such as SSH/SCP; exclude any private backup files, databases and credentials. No npm install is needed. On the host, from the app directory:
 
