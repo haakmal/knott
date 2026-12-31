@@ -31,12 +31,14 @@ export async function inspectApplicationBackup(filename,string){
   if(string!==undefined&&!Object.hasOwn(backup.snapshot.records,string))throw Error('Unknown String. Inspect the summary first.');
   return string===undefined?backup.summary:{string,records:backup.snapshot.records[string],provenance:(backup.snapshot.provenance??[]).filter(e=>e.string===string)};
 }
-const help=`Knott applications\n  list\n  create <starter> <new-directory>\n  verify <application-directory>\n  inspect-backup <private-file.json> [--string <key>]\n\nRun from the Knott checkout: node knott/applications.mjs <command>\nVerification compares the local starter manifest, not a remote signature.\nInspection is read-only; --string prints private values to the terminal.\nNo commands deploy or modify a live application.`;
+const help=`Knott applications\n  list\n  create <starter> <new-directory>\n  verify <application-directory>\n  inspect-backup <private-file.json> [--string <key>]\n  review-fabric <definitions.json> <name>\n  publish-fabric <definitions.json> <name> <new-directory> --review <token>\n\nRun from the Knott checkout: node knott/applications.mjs <command>\nVerification compares the local starter manifest, not a remote signature.\nInspection is read-only; --string prints private values to the terminal.\nFabric publication creates a new local-only package, never modifies a live application.`;
 async function main(args){const [command,...rest]=args;if(!command||command==='--help'){console.log(help);return;}
   if(command==='list'&&!rest.length)console.log(JSON.stringify(availableDeviceApps(),null,2));
   else if(command==='create'&&rest.length===2){const m=await createDeviceApp(...rest);console.log(`Created ${m.starter} ${m.version} (${m.files.length} checked files). No records copied.\nRead README.md and DEPLOYMENT.md in the new directory.`);}
   else if(command==='verify'&&rest.length===1){const result=await verifyApplication(rest[0]);console.log(JSON.stringify(result,null,2));if(!result.valid)process.exitCode=1;}
   else if(command==='inspect-backup'&&(rest.length===1||(rest.length===3&&rest[1]==='--string')))console.log(JSON.stringify(await inspectApplicationBackup(rest[0],rest[2]),null,2));
+  else if(command==='review-fabric'&&rest.length===2){const {reviewFabric}=await import('./fabric-publication.mjs');console.log(JSON.stringify(await reviewFabric(...rest),null,2));}
+  else if(command==='publish-fabric'&&rest.length===5&&rest[3]==='--review'){const {publishFabric}=await import('./fabric-publication.mjs');const result=await publishFabric(rest[0],rest[1],rest[2],rest[4]);console.log(`Created local application Fabric (${result.manifest.files.length} checked files). No records copied. Read README.md.`);}
   else throw Error(help);
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url)try{await main(process.argv.slice(2));}catch(e){console.error(e.message);process.exitCode=1;}

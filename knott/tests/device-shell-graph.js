@@ -5,11 +5,11 @@ import {parse} from '../vendor/acorn.mjs';
 const root=new URL('../../',import.meta.url);
 const scope=new URL('knott/tests/device-offline/',root);
 const roots=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','style.css','app.js?v=1.5.0-alpha.3','../../../fabric/weaves/style.css?v=1.2.0','../../../fabric/weaves/chain.css?v=04.20.7'];
-export async function deviceShellAssets({scope:targetScope=scope,roots:targetRoots=roots}={}){
+export async function deviceShellAssets({scope:targetScope=scope,roots:targetRoots=roots,projectRoot=root}={}){
  const seen=new Set();
  async function visit(url){
   if(seen.has(url.href))return;
-  if(!url.href.startsWith(root.href))throw Error('Shell import outside project: '+url.href);
+  if(!url.href.startsWith(projectRoot.href))throw Error('Shell import outside project: '+url.href);
   seen.add(url.href);
   if(url.href===targetScope.href)return;
   const file=new URL(url);file.search='';const text=await readFile(file);

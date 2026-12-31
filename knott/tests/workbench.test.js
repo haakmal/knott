@@ -132,6 +132,13 @@ if(deviceAuthoringMode){
   const {indexedDBModel}=await import('./fixtures/indexeddb-model.js');globalThis.indexedDB=indexedDBModel();
   globalThis.fetch=async()=>{throw new Error('Device fixture must not fetch repository data');};
 }
+const publishedUI=process.env.KNOTT_TEST_PUBLISHED_UI;
+if(publishedUI){
+  document.documentElement.dataset.knottApplication='true';
+  globalThis.location={search:'',hostname:'localhost',reload(){reloads++;}};
+  const {indexedDBModel}=await import('./fixtures/indexeddb-model.js');globalThis.indexedDB=indexedDBModel();
+  globalThis.fetch=async url=>{assert.equal(new URL(url).pathname,new URL('../apps/fabric/seed.json',import.meta.url).pathname);return {ok:true,text:()=>readFile(new URL('../apps/fabric/seed.json',import.meta.url),'utf8')};};
+}
 let knott;
 if(deviceAuthoringMode==='blocked'){
   await assert.rejects(import('../workbench/workbench.js'),/only on loopback/);
@@ -226,6 +233,15 @@ const setEntryOnly=async value=>{const input=entryOnlyControl();assert.ok(input,
 const mode=async value=>{await $(value==='strings'?'bench-fields':'bench-knots').fire('click');};
 const assertView=value=>{const label=value==='table'?'Table':'List';assert.equal($('view-label').textContent,label);assert.equal($('view-icon').dataset.icon,value);assert.equal($('view-options').attributes['aria-label'],`View options: ${label}`);assert.equal($('view-options').title,`View options: ${label}`);assert.equal($(`${value}-view`).attributes['aria-pressed'],'true');};
 const assertTheme=(value,mode='auto')=>{assert.equal(document.documentElement.dataset.theme,value);assert.equal($('theme-toggle').dataset.mode,mode);assert.equal($('theme-toggle').querySelector('span').dataset.icon,({auto:'monitor',dark:'moon',light:'sun'})[mode]);assert.match($('theme-toggle').ariaLabel,/Appearance: /);};
+if(publishedUI){
+  assert.equal(document.body.dataset.access,'ready');assert.equal($('connection-status').textContent,'Device · Application');assert.equal($('strings').value,'observations');assert.deepEqual(await knott.get('observations'),[]);
+  await select('strings','categories');await $('new').fire('click');await edit('name','Local category');await click($('inspector-actions'),'Save');const category=(await knott.get('categories'))[0];assert.equal(category.name,'Local category');
+  await select('strings','observations');await $('new').fire('click');await edit('title','Independent observation');await edit('date','2026-12-31');await edit('value','42');await edit('category',category.id);await click($('inspector-actions'),'Save');assert.equal((await knott.get('observations'))[0].value,42);
+  await $('loom-view').fire('click');assert.match($('loom-workspace').textContent,/Count/);
+  await $('fabric-view').fire('click');assert.match($('fabric-workspace').textContent,/Entry/);
+  await $('settings-menu').fire('click');assert.equal($('project-title').textContent,'Storage');assert.match($('project-detail').textContent,/Local application project/);assert.ok($('project-detail').querySelectorAll('button').some(n=>n.textContent==='Export application definitions'));assert.equal($('project-detail').querySelectorAll('a').find(n=>n.textContent==='Open application Fabric').href,'apps/fabric/');
+  const {openProject}=await import('../apps/fabric/project.js');const other=await openProject();assert.equal((await other.records.get('observations'))[0].value,42);other.close();process.exit(0);
+}
 if(deviceAuthoringMode){
   assert.equal(document.body.dataset.access,'ready');assert.equal($('strings').value,'observations');assert.equal($('connection-status').textContent,'Device · Fictional test');
   for(const id of ['columns','select-mode','publishing-menu','commit'])assert.equal($(id).hidden,true,id);

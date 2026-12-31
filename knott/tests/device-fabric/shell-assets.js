@@ -1,5 +1,5 @@
 // Exact static shell assets. Never cache definitions, records or credentials.
-export const version='1.6.0-alpha.4.2';
+export const version='1.6.0-alpha.4.3';
 export const assets=Object.freeze([
   "../../../fabric/style.css",
   "../../../fabric/weaves/aggregate-view.js?v=1.5.0-alpha.2",
@@ -32,6 +32,7 @@ export const assets=Object.freeze([
   "../../core/layout.js",
   "../../core/list-order.js",
   "../../core/local-application-fabric.js?v=1.6.0-alpha.4.2",
+  "../../core/local-fabric-shell.js?v=1.6.0-alpha.4.3",
   "../../core/navigation.js?v=1.5.0-alpha.2",
   "../../core/offline-shell.js?v=1.4.0",
   "../../core/pages.js?v=1.5.0-alpha.4",
@@ -67,7 +68,7 @@ export const assets=Object.freeze([
   "../device-offline/icon-192.png",
   "../device-offline/icon-512.png",
   "./",
-  "app.js?v=1.6.0-alpha.4.2",
+  "app.js?v=1.6.0-alpha.4.3",
   "index.html",
   "manifest.webmanifest",
   "shell-assets.js"

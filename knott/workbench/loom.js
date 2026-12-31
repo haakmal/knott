@@ -559,7 +559,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       chooseCompactField(); includeRequiredInputs(); onModeChange(); update();
       await changed(); await readRecords(); await changed();
     });
-    const modeGroup = field('Action', mode, 'Add creates a new entry; Update edits an existing one. A button can add an entry or adjust a number. Changes stay in the current browser until published from Workbench on this same site. Inputs do not send visitors’ submissions to the site owner.');
+    const modeGroup = field('Action', mode, 'Add creates a new entry; Update edits an existing one. A button can add an entry or adjust a number. '+(knott.saveDefinition?'Using a saved Input in the application writes to this device. Preview does not save records.':'Changes stay in the current browser until published from Workbench on this same site. Inputs do not send visitors’ submissions to the site owner.'));
     section.append(modeGroup);
     const target = el('select'); target.name = 'targetId';
     target.addEventListener('change', async () => {

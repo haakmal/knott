@@ -1,5 +1,5 @@
 import {createExperience, authoringLevels, allowsAuthoring, experienceComparison} from './experience.js?v=1.5.0-alpha.1';
-import {mountFabricPages} from './fabric-pages.js?v=1.6.0-alpha.4.1';
+import {mountFabricPages} from './fabric-pages.js?v=1.6.0-alpha.4.3';
 import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=1.5.0-alpha.4';
 import {openQuickAdd,validateQuickAdd} from './quick-add.js?v=1.5.0-alpha.2';
 import {queueItems,focusedChanges,queueProgress} from './sequential-edit.js?v=04.18.4';
@@ -49,10 +49,16 @@ import { issueUrl } from '../project.js';
 const projectRoot = new URL('../../', import.meta.url).href;
 // The explicit fixture is a development-only entry to the SAME Workbench.
 // Never infer a persistence mode from saved preferences or open real app data.
-const deviceFixture=new URLSearchParams(globalThis.location?.search||'').get('context')==='device-test';
+const contextChoice=new URLSearchParams(globalThis.location?.search||'').get('context');
+const publishedApplication=contextChoice==='application'||document.documentElement.dataset.knottApplication==='true';
+const deviceFixture=contextChoice==='device-test';
 let projectContext;
 try{
-  if(deviceFixture){
+  if(publishedApplication){
+    if(!['localhost','127.0.0.1','[::1]'].includes(globalThis.location?.hostname))throw new Error('Local application authoring is available only on loopback.');
+    const applicationURL=new URL('../apps/fabric/project.js',import.meta.url);
+    projectContext=await (await import(applicationURL.href)).openProject();
+  }else if(deviceFixture){
     if(!['localhost','127.0.0.1','[::1]'].includes(globalThis.location?.hostname))throw new Error('Device authoring test is available only on loopback.');
     const fixtureURL=new URL('../tests/device-authoring-fixture.js?v=1.6.0-alpha.4.2',import.meta.url);
     projectContext=await (await import(fixtureURL.href)).openAuthoringFixture();
@@ -216,7 +222,7 @@ function updateStatus() {
   const status = projectContext.records.status(), count = status.dirtyCount;
   if(direct){
     $('commit').hidden=true;$('mobile-commit').hidden=true;$('publication-status').hidden=true;
-    $('connection-status').textContent='Device · Fictional test';$('connection-label').textContent='Device';
+    $('connection-status').textContent=publishedApplication?'Device · Application':'Device · Fictional test';$('connection-label').textContent='Device';
     $('connection-button').dataset.connected='false';$('connection-button').title='Device storage';$('connection-button').setAttribute('aria-label','Device storage');
     const glyph=document.querySelector('.status-connection')?.querySelector('.icon');if(glyph)glyph.dataset.icon='database';
     $('file-status').textContent='';$('status').textContent=status.storageWarning||'';return;
@@ -258,7 +264,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty() || !!fabricPages?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.6.0-alpha.4').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.6.0-alpha.4.3').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -476,7 +482,7 @@ function markNav() {
   if(direct){
     for(const id of ['columns','field-order','page-fields','remove-string','select-mode'])$(id).hidden=true;
     $('bench-fields').hidden=!localStructure;$('new-string').hidden=!localStructure;$('save-structure').hidden=!localStructure;
-    $('workspace-hint').textContent=bench==='strings'&&localStructure?'Add Fields to this local String. Existing Fields are read-only; review changes before applying.':'Fictional device project. Save writes directly to this browser. No repository or server is connected.';
+    $('workspace-hint').textContent=bench==='strings'&&localStructure?'Add Fields to this local String. Existing Fields are read-only; review changes before applying.':(publishedApplication?'Local application project. Save writes directly to this browser. No repository or server is connected.':'Fictional device project. Save writes directly to this browser. No repository or server is connected.');
   }
 }
 async function renderNav(nextManifest) {
@@ -1686,14 +1692,15 @@ function openStorage(){
   if(!projectPanel('Storage','storage'))return;
   const root=$('project-detail'),section=el('section',null,'settings-form-section');
   const active=el('div',null,'settings-field-group');
-  active.append(el('h3','Current project'),el('div',direct?'Device':'Repository','field-label'),el('p',direct?'Fictional test project. Records, reviewed additive structures, saved Loom definitions and Fabric composition are stored on this device. No repository or server is connected.':'Active for this authoring project. Records are staged and published through Git.','hint'));
+  active.append(el('h3','Current project'),el('div',direct?'Device':'Repository','field-label'),el('p',direct?(publishedApplication?'Local application project. Records and definitions are stored on this device. No repository or server is connected.':'Fictional test project. Records, reviewed additive structures, saved Loom definitions and Fabric composition are stored on this device. No repository or server is connected.'):'Active for this authoring project. Records are staged and published through Git.','hint'));
   if(direct){
     const backups=el('div',null,'settings-field-group'),actions=el('div',null,'structure-actions');
-    actions.append(button('Export backup',safe(async()=>{const text=await projectContext.exportBackup();download('knott-device-authoring-test.backup.json',text,'application/json');}),'','file-export'));
-    backups.append(el('h3','Backup'),actions,el('p','Export only this fictional device project. No records are published.','hint'));
+    actions.append(button('Export backup',safe(async()=>{const text=await projectContext.exportBackup();download(publishedApplication?'knott-application.backup.json':'knott-device-authoring-test.backup.json',text,'application/json');}),'','file-export'));
+    backups.append(el('h3','Backup'),actions,el('p',publishedApplication?'Export a private backup of this application project.':'Export only this fictional device project. No records are published.','hint'));
     const fabric=el('div',null,'settings-field-group'),fabricActions=el('div',null,'structure-actions');
-    const link=el('a','Open application Fabric','button');link.href='tests/device-fabric/';link.target='_blank';link.rel='noopener noreferrer';link.prepend(icon('arrow-up-right-from-square'));fabricActions.append(link);
-    fabric.append(el('h3','Application Fabric'),fabricActions,el('p','Open saved Pages and Weaves in the fictional local application. No publishing or server connection.','hint'));
+    const link=el('a','Open application Fabric','button');link.href=publishedApplication?'apps/fabric/':'tests/device-fabric/';link.target='_blank';link.rel='noopener noreferrer';link.prepend(icon('arrow-up-right-from-square'));fabricActions.append(link);
+    fabricActions.append(button('Export application definitions',safe(async()=>{const {exportFabricPublication}=await import('../core/fabric-publication.js?v=1.6.0-alpha.4.3');const text=await exportFabricPublication(await projectContext.exportBackup());download('knott-fabric.definitions.json',text,'application/json');}),'','file-export'));
+    fabric.append(el('h3','Application Fabric'),fabricActions,el('p',publishedApplication?'Open the local application, or export its definitions for a new publication. Records and unsaved edits are excluded. Review fixed values for private information.':'Open saved Pages and Weaves in the fictional local application. Export saved definitions for a new local publication. Records and unsaved edits are excluded. Review fixed values for private information.','hint'));
     section.append(active,fabric,backups);root.append(section);return;
   }
   const applications=el('div',null,'settings-field-group');
@@ -2197,7 +2204,9 @@ async function startWorkspace(){
     updateSettingsAvailability();
     for(const group of $('settings-section-select').querySelectorAll('optgroup'))group.hidden=!group.querySelectorAll('option').length;
     const sections=$('settings-tabs');for(const heading of sections.querySelectorAll('h2'))if(heading.textContent==='Website')heading.hidden=true;
-    const wordmark=document.querySelector('.wordmark');if(wordmark)wordmark.href='./?context=device-test';
+    const wordmark=document.querySelector('.wordmark');if(wordmark)wordmark.href=publishedApplication?'./?context=application':'./?context=device-test';
+    if(publishedApplication&&$('documentation'))$('documentation').hidden=true;
+    if($('open-fabric')){$('open-fabric').href=publishedApplication?'apps/fabric/':'tests/device-fabric/';$('open-fabric-label').textContent='Open application';}
   }
   document.body.dataset.access='ready';$('project-sign-out').hidden=!projectAccess?.enabled;$('project-sign-out-group').hidden=!projectAccess?.enabled;
 projectContext.records.subscribe('*',queueBenchChange);

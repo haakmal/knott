@@ -107,7 +107,7 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{},getAuthoringL
     const add=button('Add',()=>{if(picker.value==='')return;const c=choices[Number(picker.value)];if(!c)return;(form.components??=[]).push({kind:c.kind,id:c.id,region});mark(true);render();},'','plus');add.disabled=true;picker.addEventListener('change',()=>{add.disabled=picker.value==='';});row.append(picker,add);section.append(row);detail.append(section);
   }
   async function renderPreview(ticket){
-    detail.append(el('p',saveLocalConfiguration?'Content and placement preview. Application delivery is not enabled in this test project.':'Content and placement preview. Theme styling and live interactions are available after publication.','hint'));
+    detail.append(el('p',saveLocalConfiguration?'Content and placement preview. Live interactions are available in the local application Fabric.':'Content and placement preview. Theme styling and live interactions are available after publication.','hint'));
     const panel=el('section',null,'fabric-page-preview');panel.append(el('h2',form.title||'Untitled Page'),el('p',`/${form.path||'page'}/`,'muted'));
     const layout=contract?.layouts?.page?.find(l=>l.id===form.themeLayout?.id&&form.themeLayout?.theme===theme());
     if(layout)panel.append(el('p',`Layout: ${layout.label}`,'muted'));
