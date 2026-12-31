@@ -20,14 +20,19 @@ export function repositoryProjectContext({client,projectURL}={}){
   return Object.freeze({kind:'repository',identity:url.href,records,authoring:client,
     capabilities:Object.freeze({recordWrites:'staged',structure:'staged',definitions:'staged',publication:'repository',backup:'drafts',synchronisation:false})});
 }
-export async function deviceProjectContext({project,projectKey}={}){
+export async function deviceProjectContext({project,projectKey,localStructure=false,indexedDB}={}){
   if(typeof projectKey!=='string'||!projectKey.trim()||projectKey.length>512)throw new Error('Supply the explicit device project key.');
   const client=assertRecordAdapter(project?.client);
   if(client.kind!=='device'||client.writeMode!=='direct')throw new Error('Device project identity does not match the opened adapter.');
   requireMethods(client,['readFile','exportSnapshot']);requireMethods(project,['exportBackup','synchronise']);
   if((await client.exportSnapshot()).projectKey!==projectKey)throw new Error('Device project identity does not match the opened adapter.');
+  const structural=localStructure===true;
+  // Explicit local-only opt-in. A project that supports ordinary synchronisation
+  // must not expose local schema writes through the same context.
+  let structure;
+  if(structural){requireMethods(project,['close']);const {createDeviceStructureAccess}=await import('./device-structure.js?v=1.6.0-alpha.3');structure=createDeviceStructureAccess({projectKey,indexedDB,client});}
   return Object.freeze({kind:'device',identity:projectKey,records:recordBoundary(client),authoring:null,
-    // A synchronisation operation is available, not evidence of a connection.
-    capabilities:Object.freeze({recordWrites:'direct',structure:'unavailable',definitions:'read-only',publication:'unavailable',backup:'snapshot',synchronisation:true}),
-    readDefinition:client.readFile.bind(client),exportBackup:project.exportBackup.bind(project),synchronise:project.synchronise.bind(project)});
+    capabilities:Object.freeze({recordWrites:'direct',structure:structural?'reviewed-local':'unavailable',definitions:'read-only',publication:'unavailable',backup:'snapshot',synchronisation:!structural}),
+    readDefinition:client.readFile.bind(client),exportBackup:project.exportBackup.bind(project),
+    ...(structural?{structure,close:project.close.bind(project)}:{synchronise:project.synchronise.bind(project)})});
 }

@@ -128,7 +128,7 @@ if(continuityMode){
 }
 const deviceAuthoringMode=process.env.KNOTT_TEST_DEVICE_AUTHORING;
 if(deviceAuthoringMode){
-  globalThis.location={search:'?context=device-test',hostname:deviceAuthoringMode==='blocked'?'example.test':'localhost'};
+  globalThis.location={search:'?context=device-test',hostname:deviceAuthoringMode==='blocked'?'example.test':'localhost',reload(){reloads++;}};
   const {indexedDBModel}=await import('./fixtures/indexeddb-model.js');globalThis.indexedDB=indexedDBModel();
   globalThis.fetch=async()=>{throw new Error('Device fixture must not fetch repository data');};
 }
@@ -228,8 +228,8 @@ const assertView=value=>{const label=value==='table'?'Table':'List';assert.equal
 const assertTheme=(value,mode='auto')=>{assert.equal(document.documentElement.dataset.theme,value);assert.equal($('theme-toggle').dataset.mode,mode);assert.equal($('theme-toggle').querySelector('span').dataset.icon,({auto:'monitor',dark:'moon',light:'sun'})[mode]);assert.match($('theme-toggle').ariaLabel,/Appearance: /);};
 if(deviceAuthoringMode){
   assert.equal(document.body.dataset.access,'ready');assert.equal($('strings').value,'observations');assert.equal($('connection-status').textContent,'Device · Fictional test');
-  for(const id of ['loom-view','fabric-view','bench-fields','columns','select-mode','publishing-menu','commit'])assert.equal($(id).hidden,true,id);
-  assert.equal($('knot-status-filter').hidden,true);assert.equal(knott.stageFile,undefined);
+  for(const id of ['loom-view','fabric-view','columns','select-mode','publishing-menu','commit'])assert.equal($(id).hidden,true,id);
+  assert.equal($('bench-fields').hidden,false);assert.equal($('new-string').hidden,false);assert.equal($('knot-status-filter').hidden,true);assert.equal(knott.stageFile,undefined);
   await record('Fictional sample');assert.equal($('inspector').hidden,false);assert.deepEqual($('inspector-actions').querySelectorAll('button').map(b=>b.textContent),['Save']);assert.equal($('detail').querySelectorAll('.quick-add-trigger').length,0);
   await edit('value','11');confirmAnswer=false;await $('close').fire('click');assert.equal($('inspector').hidden,false);assert.equal((await knott.get('observations','sample-a')).value,10);
   const leave=await dispatch(windowEvents,'beforeunload');assert.equal(leave.defaultPrevented,true);confirmAnswer=true;
@@ -239,10 +239,22 @@ if(deviceAuthoringMode){
   await click($('inspector-actions'),'Save');assert.equal($('inspector').hidden,false);assert.equal($('detail').querySelectorAll('input').find(n=>n.name==='value').value,'12');assert.match($('toast-message').textContent,/changed after the form opened/);assert.equal((await knott.get('observations','sample-a')).value,13);
   await $('close').fire('click');await select('strings','categories');await select('strings','observations');await $('new').fire('click');await edit('title','New fictional sample');await edit('date','2026-12-31');await edit('value','14');await edit('category','sample-category');await click($('inspector-actions'),'Save');assert.equal((await knott.get('observations')).length,2);
   await $('settings-menu').fire('click');assert.equal($('project-title').textContent,'Storage');assert.match($('project-detail').textContent,/Fictional test project/);assert.equal($('project-detail').querySelectorAll('.settings-field-group').length,2);assert.equal($('project-settings').hidden,true);assert.equal($('draft-recovery').hidden,true);await $('settings-preferences').fire('click');assert.equal($('project-title').textContent,'Preferences');assert.ok($('project-detail').querySelectorAll('select').some(n=>n.name==='appearance-density'));assert.equal($('project-actions').querySelectorAll('button').some(n=>n.textContent==='Save'),false);await $('settings-accessibility').fire('click');assert.equal($('project-title').textContent,'Accessibility');assert.ok($('project-detail').querySelectorAll('select').some(n=>n.name==='accessibility-textSize'));await $('project-close').fire('click');
-  assert.equal((await other.records.get('observations')).length,2);assert.ok(![...storage.keys()].some(k=>k.startsWith('knott:drafts:')||k.startsWith('knott:knot-drafts:')||k.startsWith('knott:repository-session:')));process.exit(0);
+  assert.equal((await other.records.get('observations')).length,2);assert.ok(![...storage.keys()].some(k=>k.startsWith('knott:drafts:')||k.startsWith('knott:knot-drafts:')||k.startsWith('knott:repository-session:')));
+  if(deviceAuthoringMode==='field'){
+    await mode('strings');await record('Value');assert.match($('detail').textContent,/Existing Fields are read-only/);assert.equal($('inspector-actions').querySelectorAll('button').length,0);
+    await $('close').fire('click');await $('new').fire('click');const inputs=$('detail').querySelectorAll('input');inputs[0].value='Context';await inputs[0].fire('input');inputs[1].value='context';await inputs[1].fire('input');
+    confirmAnswer=false;await click($('inspector-actions'),'Review and save');assert.equal(reloads,0);assert.equal((await knott.schema('observations')).fields.some(f=>f.name==='context'),false);assert.equal($('inspector').hidden,false);assert.match(confirmations.at(-1),/existing Knots retained unchanged/);
+    confirmAnswer=true;await click($('inspector-actions'),'Review and save');assert.equal(reloads,1);const reopened=await openAuthoringFixture();assert.ok((await reopened.records.schema('observations')).fields.some(f=>f.name==='context'));assert.equal((await reopened.records.get('observations')).length,2);reopened.close();
+  }
+  if(deviceAuthoringMode==='string'){
+    await $('new-string').fire('click');const inputs=$('detail').querySelectorAll('input');inputs[0].value='Additional observations';await inputs[0].fire('input');assert.equal(inputs[1].value,'additional-observations');
+    confirmAnswer=false;await click($('inspector-actions'),'Create string');assert.equal(reloads,0);assert.equal((await knott.config()).strings['additional-observations'],undefined);
+    confirmAnswer=true;await click($('inspector-actions'),'Create string');assert.equal(reloads,1);const reopened=await openAuthoringFixture();assert.ok((await reopened.records.config()).strings['additional-observations']);assert.deepEqual(await reopened.records.get('additional-observations'),[]);assert.equal((await reopened.records.get('observations')).length,2);reopened.close();
+  }
+  process.exit(0);
 }
 await test('existing Workbench mounts only the explicit loopback device test context, preserving direct saves and dirty guards',()=>{
-  for(const mode of ['device','blocked']){const result=spawnSync(process.execPath,[new URL(import.meta.url).pathname],{encoding:'utf8',env:{...process.env,KNOTT_TEST_DEVICE_AUTHORING:mode},timeout:15000});assert.equal(result.status,0,result.stdout+'\n'+result.stderr);}
+  for(const mode of ['device','field','string','blocked']){const result=spawnSync(process.execPath,[new URL(import.meta.url).pathname],{encoding:'utf8',env:{...process.env,KNOTT_TEST_DEVICE_AUTHORING:mode},timeout:15000});assert.equal(result.status,0,result.stdout+'\n'+result.stderr);}
 });
 await test('workspace starts with a string and no forced editor; automatic mode follows system',()=>{assert.equal($('strings').value,'games');assert.equal($('inspector').hidden,true);assert.equal(projectOpen(),false);assertTheme('dark');assert.equal($('commit').hidden,true);assertView('table');theme.change(false);assertTheme('light');});
 

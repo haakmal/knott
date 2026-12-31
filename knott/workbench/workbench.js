@@ -20,7 +20,7 @@ import {disclosure} from './disclosure.js?v=04.13.2';
 import {loadThemeContract} from '../core/theme-contract.js?v=1.5.0-alpha.2';
 import {directPublishingPreference} from '../core/site-publisher.js?v=04.14.1';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.14';
-import {repositoryProjectContext} from '../core/project-context.js?v=1.6.0-alpha.1';
+import {repositoryProjectContext} from '../core/project-context.js?v=1.6.0-alpha.3';
 import {commitKnotEdit} from './knot-edit.js?v=1.6.0-alpha.2';
 import { parse, stringify } from '../core/yaml.js';
 import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.14.1';
@@ -54,11 +54,12 @@ let projectContext;
 try{
   if(deviceFixture){
     if(!['localhost','127.0.0.1','[::1]'].includes(globalThis.location?.hostname))throw new Error('Device authoring test is available only on loopback.');
-    const fixtureURL=new URL('../tests/device-authoring-fixture.js?v=1.6.0-alpha.2',import.meta.url);
+    const fixtureURL=new URL('../tests/device-authoring-fixture.js?v=1.6.0-alpha.3',import.meta.url);
     projectContext=await (await import(fixtureURL.href)).openAuthoringFixture();
   }else{const {knott:repositoryClient}=await import('../core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.4');projectContext=repositoryProjectContext({client:repositoryClient,projectURL:projectRoot});}
 }catch(error){document.getElementById('local-lock-status').textContent=error.message;throw error;}
 const direct=projectContext.capabilities.recordWrites==='direct';
+const localStructure=projectContext.capabilities.structure==='reviewed-local';
 const knott=projectContext.authoring||projectContext.records;
 export { knott };
 
@@ -459,8 +460,9 @@ function markNav() {
   $('export-string').disabled = !stringName;
   $('remove-string').disabled = !stringName;
   if(direct){
-    for(const id of ['bench-fields','columns','field-order','new-string','page-fields','remove-string','select-mode','save-structure'])$(id).hidden=true;
-    $('workspace-hint').textContent='Fictional device project. Save writes directly to this browser. Fields, bulk operations and publishing are not available in this checkpoint.';
+    for(const id of ['columns','field-order','page-fields','remove-string','select-mode'])$(id).hidden=true;
+    $('bench-fields').hidden=!localStructure;$('new-string').hidden=!localStructure;$('save-structure').hidden=!localStructure;
+    $('workspace-hint').textContent=bench==='strings'&&localStructure?'Add Fields to this local String. Existing Fields are read-only; review changes before applying.':'Fictional device project. Save writes directly to this browser. No repository or server is connected.';
   }
 }
 async function renderNav(nextManifest) {
@@ -1021,7 +1023,7 @@ async function renderEditor() {
     const label = el('label','YAML source','field-label'), source = el('textarea',null,'source-editor'); source.id = 'yaml-source'; label.htmlFor = source.id;
     source.value = current.source ?? stringify(current.data); current.source = source.value; source.spellcheck = false;
     source.addEventListener('input',()=>{ current.source = source.value; modified(); });
-    const head=el('div',null,'field-head');head.append(label,helpHint(direct?'Saving updates stored values. YAML comments are not stored.':'Saving normalises YAML formatting and removes comments.'));$('detail').append(head,source); 
+    const head=el('div',null,'field-head');head.append(label,helpHint(localStructure&&!isRecord?'Only appended Fields can be saved. Existing definitions and stored values are retained.':direct?'Saving updates stored values. YAML comments are not stored.':'Saving normalises YAML formatting and removes comments.'));$('detail').append(head,source); 
   } else if (isRecord) {
     const form = await recordFields(schema,current.data,knott,modified,{source:stringName,quickAdd:direct?undefined:{labels:Object.fromEntries(Object.entries(manifest.strings).map(([key,def])=>[key,def.label||key])),open:safe((field,reference,trigger)=>quickAddToRecord(current,field,reference,trigger))}});
     if (editor !== current || ticket!==renderTicket || current.tab!=='form') return;
@@ -1071,7 +1073,7 @@ async function renderEditor() {
     if(current.originalId&&recordIsReady(current.base||current.data))$('detail').append(el('p','An earlier approved revision is pending publication. Saving unfinished edits does not withdraw it. Mark ready again to replace it.','field-hint'));
     const draft=button('Save draft',safe(saveEditorial),'quiet','floppy-disk');draft.title='Keep incomplete work in this browser';actions.append(draft);
     const ready=button('Mark ready',safe(saveEditor),'primary','check');ready.title='Validate and stage this knot for publication';actions.append(ready);
-  }else{const save=button('Save',safe(saveEditor),'primary','floppy-disk');save.title='Save local draft';actions.append(save);}
+  }else if(!direct||current.dirty||current.tab==='source'){const save=button(direct?'Review and save':'Save',safe(saveEditor),'primary','floppy-disk');save.title=direct?'Review the structural change':'Save local draft';actions.append(save);}
   markNav();
 }
 async function saveEditor() {
@@ -1083,6 +1085,9 @@ async function saveEditor() {
   if(current.draftId){const latest=editorialStore(current.scope).read().find(d=>d.id===current.draftId);if(latest?.revision!==current.draftRevision)throw new Error('This draft changed in another tab. Reopen it before marking ready.');}
   if(!manifest.strings[stringName])throw new Error('This String no longer exists. Your form is unchanged.');
   applySource();
+  if(current.kind==='schema'&&localStructure){
+    await operation(async()=>{const plan=await projectContext.structure.review({kind:'append-fields',string:stringName,schema:current.data,expected:schema});if(!confirm(structureReviewText(plan)))return;await projectContext.structure.apply(plan);current.dirty=false;editor=null;globalThis.location.reload();});return;
+  }
   if(current.kind==='schema'){
     completedKeys=current.data.fields.filter(field=>!sameData(field,schema.fields.find(old=>old.name===field.name))).map(field=>field.name);
     if(typeof current.openField==='number'&&current.data.fields[current.openField])completedKeys=[...new Set([...completedKeys,current.data.fields[current.openField].name])];
@@ -1206,13 +1211,14 @@ async function addField() {
 }
 async function renderStructure(current,ticket) {
   const root=$('detail'), structure=current.data;
-  structure.presentation ||= {};
+  if(!localStructure){structure.presentation ||= {};
   structure.presentation.primary ??= structure.fields.find(field=>field.type!=='relation')?.name || 'id';
-  structure.presentation.secondary ??= [];
+  structure.presentation.secondary ??= [];}
   if(typeof current.openField==='number') {
     const index=current.openField, field=structure.fields[index];
     if(!field){root.append(el('p','Select a field','muted'));return;}
     const body=el('div',null,'structure-field-body');
+    if(localStructure&&current.originalKeys.has(field.name)){for(const [name,value] of [['Label',field.label||field.name],['Field key',field.name],['Type',field.type],['Required',field.required?'Yes':'No']])body.append(formField(name,value,()=>{},{readOnly:true}).wrapper);body.append(el('p','Existing Fields are read-only in this checkpoint. Add a new Field instead.','hint'));root.append(body);return;}
     // Existing Relations remain in the full schema and are still resolved in
     // record forms. Basic inspects their definition without rewriting it.
     const canConfigureRelation=experiencePreferences.allows('workbench.relations');
@@ -1229,7 +1235,7 @@ async function renderStructure(current,ticket) {
     if(isExisting){key.wrapper.append(el('p','Saved key — change its label instead.','muted'));key.input.addEventListener('keydown',event=>{if((event.key.length===1||['Backspace','Delete'].includes(event.key))&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();notify('Field key cannot be changed. Change its label instead.','error');}});}
     const type=formField('Type',field.type,value=>{field.type=value;delete field.default;delete field.order;if(value!=='structured-list'){delete field.fields;delete field.itemFormat;}if(value!=='markdown')delete field.internalReferences;if(!['reference','relation'].includes(value)){delete field.string;delete field.display;delete field.filters;} if(value!=='reference')delete field.excludeSelf;if(value!=='relation'){delete field.reference;delete field.additionalReferences;delete field.perKnot;delete field.order;delete field.hideEmpty;}else{delete field.required;delete field.default;}modified();safe(renderEditor)();},{options:fieldTypes.filter(value=>value!=='relation'||canConfigureRelation).map(value=>({value,label:value==='structured-list'?'structured list':value})),hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
     const flags=el('div',null,'checkbox-grid');flags.setAttribute('role','group');flags.setAttribute('aria-label','Field options');
-    if(field.type!=='relation')flags.append(toggle('Required',field.required===true,value=>{field.required=value;modified();}));
+    if(field.type!=='relation'&&(!localStructure||!knots.length))flags.append(toggle('Required',field.required===true,value=>{field.required=value;modified();}));
     if(field.type==='number')flags.append(toggle('Whole numbers only',field.integer===true,value=>{field.integer=value;modified();}));
     if(field.type==='boolean')flags.append(toggle('Default value: on',field.default===true,value=>{field.default=value;modified();}));
     body.append(label.wrapper,key.wrapper,type.wrapper,formField('Help text',field.description || '',value=>{if(value.trim())field.description=value;else delete field.description;modified();},{type:'textarea',hint:'Optional. Appears only when the field help icon is opened.'}).wrapper,flags);
@@ -1265,7 +1271,7 @@ async function renderStructure(current,ticket) {
     const controls=el('div',null,'structure-actions');
     controls.append(button('Remove field',()=>{
       if (isExisting && !confirm('Remove this field from the editing form? Its stored values will remain in the YAML.')) return;
-      structure.fields.splice(index,1); structure.presentation.secondary=(structure.presentation.secondary||[]).filter(key=>key!==field.name);
+      structure.fields.splice(index,1); if(!localStructure)structure.presentation.secondary=(structure.presentation.secondary||[]).filter(key=>key!==field.name);
       if (structure.presentation.columns) structure.presentation.columns=structure.presentation.columns.filter(key=>key!==field.name);
       if (structure.presentation.detail) structure.presentation.detail=structure.presentation.detail.filter(key=>key!==field.name);
       if(structure.presentation.primary===field.name)structure.presentation.primary=structure.fields.find(field=>field.type!=='relation')?.name || 'id';
@@ -1367,7 +1373,7 @@ async function openLayout(mode) {
   await renderEditor();
 }
 async function switchBench(next) {
-  if(direct&&next!=='knots')return;
+  if(direct&&!localStructure&&next!=='knots')return;
   if(uiBusy||!schema)return;
   if(selectionMode&&next==='strings'&&bench==='strings')return;
   if(next==='strings'&&editor?.kind==='schema') {
@@ -1391,8 +1397,9 @@ async function removeCurrentString() {
   });
   notify(draftNotice(`Removed ${label} from the project`),'success');
 }
+function structureReviewText(plan){return `${plan.kind==='add-string'?'Create String':'Add Fields'}: ${plan.string}\nFields: ${plan.fields.join(', ')}\n${plan.retained} existing Knots retained unchanged. No synchronisation or publishing. The project will reopen after saving. Continue?`;}
 function newString() {
-  if(direct)return;
+  if(direct&&!localStructure)return;
   if(!canLeave())return;
   editor={kind:'new-string',dirty:false}; bench='knots';selected=null;markNav();panel('New string');
   let label='',key='',keyEdited=false;
@@ -1402,9 +1409,11 @@ function newString() {
   $('inspector-actions').append(button('Create string',safe(async()=>{
     if(!label.trim())throw new Error('Give the string a name.');
     await operation(async()=>{
-      await knott.createString({id:key,label:label.trim(),fields:[{name:'title',label:'Title',type:'text',required:true}]});
+      const definition={id:key,label:label.trim(),fields:[{name:'title',label:'Title',type:'text',required:true}]};
+      if(localStructure){const plan=await projectContext.structure.review({kind:'add-string',...definition});if(!confirm(structureReviewText(plan)))return;await projectContext.structure.apply(plan);editor.dirty=false;editor=null;globalThis.location.reload();return;}
+      await knott.createString(definition);
       editor.dirty=false;await renderNav();await selectString(key,{initial:true});await openStructure({skipGuard:true});
-    });notify(draftNotice('String created'),'success');
+    });if(!localStructure)notify(draftNotice('String created'),'success');
   }),'primary'));labelField.input.focus();
 }
 const appearancePreferences = createAppearance({ button: $('theme-toggle'), notify });
@@ -1662,7 +1671,7 @@ function openStorage(){
   if(!projectPanel('Storage','storage'))return;
   const root=$('project-detail'),section=el('section',null,'settings-form-section');
   const active=el('div',null,'settings-field-group');
-  active.append(el('h3','Current project'),el('div',direct?'Device':'Repository','field-label'),el('p',direct?'Fictional test project. Records are saved on this device. No repository or server is connected.':'Active for this authoring project. Records are staged and published through Git.','hint'));
+  active.append(el('h3','Current project'),el('div',direct?'Device':'Repository','field-label'),el('p',direct?'Fictional test project. Records and reviewed additive structures are saved on this device. No repository or server is connected.':'Active for this authoring project. Records are staged and published through Git.','hint'));
   if(direct){
     const backups=el('div',null,'settings-field-group'),actions=el('div',null,'structure-actions');
     actions.append(button('Export backup',safe(async()=>{const text=await projectContext.exportBackup();download('knott-device-authoring-test.backup.json',text,'application/json');}),'','file-export'));
