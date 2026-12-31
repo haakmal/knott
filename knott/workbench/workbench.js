@@ -20,7 +20,8 @@ import {disclosure} from './disclosure.js?v=04.13.2';
 import {loadThemeContract} from '../core/theme-contract.js?v=1.5.0-alpha.2';
 import {directPublishingPreference} from '../core/site-publisher.js?v=04.14.1';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.14';
-import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.4';
+import { knott as repositoryClient } from '../core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.4';
+import {repositoryProjectContext} from '../core/project-context.js?v=1.6.0-alpha.1';
 import { parse, stringify } from '../core/yaml.js';
 import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.14.1';
 import { createRepositorySession } from '../core/repository-session.js';
@@ -45,6 +46,9 @@ import { createToast } from '../core/toast.js?v=04.9';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
 
+const projectRoot = new URL('../../', import.meta.url).href;
+const projectContext=repositoryProjectContext({client:repositoryClient,projectURL:projectRoot});
+const knott=projectContext.authoring;
 export { knott };
 
 const $ = id => document.getElementById(id);
@@ -69,7 +73,6 @@ let stopObservingTable = () => {};
 let recordSnapshot = null, renderedKnots = null, editorialFilter='all', readyBaseCache=null;
 let selectionMode=false, selectionScope=null, selectionKeys=new Set(), selectionAnchor=null, selectionItems=new Map();
 const workspaceFocus = { workbench: null, loom: null };
-const projectRoot = new URL('../../', import.meta.url).href;
 const experiencePreferences=createExperience({project:projectRoot});
 const updateChecks=updatePreference(projectRoot);
 const updates=createUpdateDiscovery({onChange:renderUpdateStatus});
@@ -153,7 +156,7 @@ async function openLocalLock(){
 $('local-lock-settings').onclick=()=>safe(openLocalLock)();
 $('project-sign-out').onclick=()=>{
   if(uiBusy||!projectAccess?.enabled)return;
-  if(workspacesDirty()||projectEditor?.dirty||(!knott.status().storageAvailable&&knott.changes().length)){notify('Save or discard unfinished edits before signing out. Export drafts if browser storage is unavailable.','error');return;}
+  if(workspacesDirty()||projectEditor?.dirty||(!projectContext.records.status().storageAvailable&&knott.changes().length)){notify('Save or discard unfinished edits before signing out. Export drafts if browser storage is unavailable.','error');return;}
   const result=projectAccess.signOut();if(result.warning){document.body.dataset.access='pending';$('local-lock-form').hidden=true;$('local-lock-status').textContent=result.warning;return;}document.body.dataset.access='pending';globalThis.location.reload();
 };
 $('local-lock-form').addEventListener('submit',async event=>{
@@ -166,7 +169,7 @@ const safe = action => (...args) => Promise.resolve().then(() => action(...args)
 const titleOf = record => display(record[schema?.presentation?.primary || schema?.fields?.find(field=>field.type!=='relation')?.name || 'id'] ?? record.id);
 function notify(message, kind = 'info') { toaster.show(message, { kind }); }
 function draftNotice(action = 'Draft saved') {
-  return knott.status().storageAvailable ? `${action} locally.` : `${action} for this visit only. Export drafts before leaving.`;
+  return projectContext.records.status().storageAvailable ? `${action} locally.` : `${action} for this visit only. Export drafts before leaving.`;
 }
 async function operation(action,{announce=false}={}) {
   if (uiBusy) return;
@@ -196,7 +199,7 @@ function showError(error) {
   notify(message, 'error');
 }
 function updateStatus() {
-  const status = knott.status(), count = status.dirtyCount;
+  const status = projectContext.records.status(), count = status.dirtyCount;
   $('change-count').textContent = count;
   $('mobile-commit').hidden = !count; $('mobile-commit').disabled = !count || uiBusy;
   $('mobile-commit-label').textContent = `${publishingEnabled()?'Publish':'Commit'} changes (${count})`;
@@ -436,7 +439,7 @@ function markNav() {
   $('remove-string').disabled = !stringName;
 }
 async function renderNav(nextManifest) {
-  manifest = nextManifest || await knott.config();
+  manifest = nextManifest || await projectContext.records.config();
   projectConfigTicket++;projectManifest=manifest;
   const items = Object.entries(manifest.strings).map(([name, definition]) => {
     const item = el('option', definition.label || name); item.value = name; return item;
@@ -453,7 +456,7 @@ function queueBenchChange(event) {
   else if(activeWorkspace==='loom'||activeWorkspace==='fabric'){
     // Project-wide controls still need the manifest, but not the hidden table.
     const ticket=++projectConfigTicket;
-    void knott.config().then(next=>{if(ticket===projectConfigTicket){projectManifest=next;updateStatus();}}).catch(showError);
+    void projectContext.records.config().then(next=>{if(ticket===projectConfigTicket){projectManifest=next;updateStatus();}}).catch(showError);
   }
 }
 async function flushBenchChanges() {
@@ -463,7 +466,7 @@ async function flushBenchChanges() {
     while(activeWorkspace==='workbench'&&!uiBusy&&benchPending.size){
       const topics=benchPending;benchPending=new Set();
       try {
-        const next=await knott.config();
+        const next=await projectContext.records.config();
         if(activeWorkspace!=='workbench'||uiBusy){for(const name of topics)benchPending.add(name);break;}
         const manifestChanged=JSON.stringify(next)!==JSON.stringify(manifest);
         if(manifestChanged)await renderNav(next);
@@ -474,7 +477,7 @@ async function flushBenchChanges() {
           continue;
         }
         if(!manifestChanged&&![...topics].some(benchDependsOn))continue;
-        const [structure,records]=await Promise.all([knott.schema(name),knott.get(name)]);
+        const [structure,records]=await Promise.all([projectContext.records.schema(name),projectContext.records.get(name)]);
         const [labels,related]=await Promise.all([referenceMap(name,structure,records),resolveRelations(knott,name,structure,{records})]);
         if(activeWorkspace!=='workbench'||uiBusy){for(const topic of topics)benchPending.add(topic);break;}
         if(request!==ticket||stringName!==name)continue;
@@ -503,7 +506,7 @@ function emptyWorkspace() {
 async function selectString(name, {initial = false} = {}) {
   if (!initial && !canLeave()) { markNav(); return; }
   const ticket = ++request;
-  const [structure, records] = await Promise.all([knott.schema(name), knott.get(name)]);
+  const [structure, records] = await Promise.all([projectContext.records.schema(name), projectContext.records.get(name)]);
   if (ticket !== request) return;
   const [labels,relations]=await Promise.all([referenceMap(name,structure,records),resolveRelations(knott,name,structure,{records})]);
   if(ticket!==request)return;
@@ -682,7 +685,7 @@ async function saveSequence(current,ready){
     const plan=planBulk([item],parse(expected),drafts,liveSchema,current.changes,{string:current.string,scope,ready,pages:definition.publish?.enabled===true});
     const store=editorialStore(scope);let replacement;
     if(ready){
-      const targets=new Map([[current.string,Promise.resolve(plan.records)]]),getTarget=name=>{if(!targets.has(name))targets.set(name,knott.get(name));return targets.get(name);};
+      const targets=new Map([[current.string,Promise.resolve(plan.records)]]),getTarget=name=>{if(!targets.has(name))targets.set(name,projectContext.records.get(name));return targets.get(name);};
       await assertRecords(plan.affected,liveSchema,getTarget);
       await knott.stageFile(path,stringify(plan.records),{expected,provenance:{source:'workbench',origin:'mark-ready'}});
       try{store.removeMany(plan.entries.filter(x=>x.expected!==null).map(x=>({id:x.entry.id,revision:x.expected})));}catch(error){warning=`Marked ready, but draft cleanup failed. Do not mark the same draft ready again: ${error.message}`;}
@@ -768,7 +771,7 @@ async function applyBulkSelection(current,ready){
     if(ready){
       // Name the failing entry; the core still validates the complete collection and routes on staging.
       const targets=new Map([[current.string,Promise.resolve(plan.records)]]);
-      const getTarget=name=>{if(!targets.has(name))targets.set(name,knott.get(name));return targets.get(name);};
+      const getTarget=name=>{if(!targets.has(name))targets.set(name,projectContext.records.get(name));return targets.get(name);};
       for(const row of plan.affected){try{await assertRecords([row],liveSchema,getTarget);}catch(error){throw new Error(`${titleOf(row)} (${row.id}): ${error.message}`);}}
       await knott.stageFile(path,stringify(plan.records),{expected,provenance:{source:'workbench',origin:'mark-ready'}});
       try{store.removeMany(plan.entries.filter(x=>x.expected!==null).map(x=>({id:x.entry.id,revision:x.expected})));}catch(error){warning=`Changes marked ready, but draft cleanup failed. Do not mark the same drafts ready again: ${error.message}`;}
@@ -950,7 +953,7 @@ async function quickAddToRecord(current, field, reference, trigger) {
   if(!manifest.strings[reference.string])throw new Error('The linked String is not available.');
   trigger.disabled=true;current.quickAddOpening=true;
   try{
-    const targetSchema=await knott.schema(reference.string), label=manifest.strings[reference.string].label||reference.string;
+    const targetSchema=await projectContext.records.schema(reference.string), label=manifest.strings[reference.string].label||reference.string;
     if(editor!==current||stringName!==source)return;
     await openQuickAdd({host:$('inspector'),trigger,label,field,reference,targetSchema,source,parentId:current.data.id,client:knott,recordFields,previousValue:structured?undefined:current.data[field.name],rows:structured&&Array.isArray(current.data[field.name])?current.data[field.name]:[],isCurrent:()=>editor===current&&stringName===source&&current.tab==='form'&&$('detail').contains(trigger)&&scope===editorialScope(),
       save:async(target,item)=>{
@@ -958,11 +961,11 @@ async function quickAddToRecord(current, field, reference, trigger) {
         if(current.scope!==scope&&!confirm(`Stage the new Knot for ${repoSettings.owner}/${repoSettings.repo} (${repoSettings.branch})? The parent draft remains unassigned until marked ready.`))throw new Error('Creation cancelled. No Knot was staged.');
         return operation(async()=>{
           if(current.draftId&&editorialStore(current.scope).read().find(d=>d.id===current.draftId)?.revision!==current.draftRevision)throw new Error('The parent draft changed in another tab. Cancel and reopen it.');
-          const [liveParent,liveTarget]=await Promise.all([knott.schema(source),knott.schema(reference.string)]);
+          const [liveParent,liveTarget]=await Promise.all([projectContext.records.schema(source),projectContext.records.schema(reference.string)]);
           if(!sameData(liveParent,originalSchema)||!sameData(liveParent.fields.find(f=>f.name===field.name),field)||!sameData(liveTarget,targetSchema))throw new Error('A String schema changed. Cancel and reopen the parent Knot.');
           const rows=structured&&Array.isArray(current.data[field.name])?current.data[field.name]:[];
           const entry=await validateQuickAdd({client:knott,source,parentId:current.data.id,field,reference,targetSchema:liveTarget,target,item,rows});
-          const record=await knott.add(reference.string,target,{provenance:{source:'workbench',origin:'quick-add'}});
+          const record=await projectContext.records.add(reference.string,target,{provenance:{source:'workbench',origin:'quick-add'}});
           current.data[field.name]=structured?[...rows,{...entry,[reference.name]:record.id}]:record.id;
           modified();return record;
         });
@@ -1022,7 +1025,7 @@ async function renderEditor() {
     $('record-menu').hidden = false;
     $('record-actions').append(button('Delete',safe(async()=>{
       if (!confirm(`Delete “${titleOf(current.data)}”? This change will be a local draft until committed.`)) return;
-      await operation(async()=>{await knott.remove(stringName,current.originalId,{provenance:{source:'workbench',origin:'remove'}}); editor = null; dismiss(true); await reloadCollection();}); notify(draftNotice('Knot removal saved'),'success');
+      await operation(async()=>{await projectContext.records.remove(stringName,current.originalId,{provenance:{source:'workbench',origin:'remove'}}); editor = null; dismiss(true); await reloadCollection();}); notify(draftNotice('Knot removal saved'),'success');
     }),'quiet','trash'));
     $('record-actions').append(button('Duplicate',safe(async()=>{
       if (!canLeave()) return;
@@ -1059,21 +1062,21 @@ async function saveEditor() {
       let record;
       if (current.originalId) {
         if (current.data.id !== current.originalId) throw new Error('A knot id is stable and cannot be changed.');
-        if(current.draftId)await knott.refresh(stringName);
+        if(current.draftId)await projectContext.records.refresh(stringName);
         const dataPath=manifest.strings[stringName].data, expected=await knott.readFile(dataPath);
         const records = parse(expected), index = records.findIndex(item=>item.id===current.originalId);
         if (index<0) throw new Error('This knot no longer exists. Close the inspector and reload the string.');
         if(!sameData(current.base,records[index]))throw new Error('The underlying knot changed since this draft was created. Your draft is preserved. Review the current version before copying or merging your edits.');
         record = structuredClone(current.data); records[index] = record;
         await knott.stageFile(dataPath,stringify(records),{expected,provenance:{source:'workbench',origin:'mark-ready'}});
-      } else record=await knott.add(stringName,current.draftId&&!current.data.id?{...current.data,id:current.draftId}:current.data,{provenance:{source:'workbench',origin:'mark-ready'}});
+      } else record=await projectContext.records.add(stringName,current.draftId&&!current.data.id?{...current.data,id:current.draftId}:current.data,{provenance:{source:'workbench',origin:'mark-ready'}});
       current.data=record; completedKeys=[record.id]; current.originalId=record.id; selected=record.id;current.base=structuredClone(record);current.ready=true;
       if(current.draftId){
         try{editorialStore(current.scope).remove(current.draftId,current.draftRevision);}catch(error){cleanupWarning=`Knot marked ready, but the unfinished draft could not be removed. Do not mark the same draft ready again: ${error.message}`;}
         current.draftId=null;current.draftRevision=null;current.editorial=false;
       }
       current.scope=editorialScope();if(editorialFilter==='drafts'||editorialFilter==='published')editorialFilter='all';
-    } else { assertSchema(current.data); for(const {field} of referenceSpecs(current.data).filter(({field})=>field.filters!==undefined||field.display!==undefined)) {const target=field.string===stringName?current.data:await knott.schema(field.string);validateConditions(field.filters||[],target);if(field.display&&field.display!=='id'&&!target.fields.some(item=>item.name===field.display))throw new Error('Reference display field not found: '+field.display); } await knott.setSchema(stringName,current.data); schema=await knott.schema(stringName); current.originalKeys=new Set(schema.fields.map(f=>f.name)); }
+    } else { assertSchema(current.data); for(const {field} of referenceSpecs(current.data).filter(({field})=>field.filters!==undefined||field.display!==undefined)) {const target=field.string===stringName?current.data:await projectContext.records.schema(field.string);validateConditions(field.filters||[],target);if(field.display&&field.display!=='id'&&!target.fields.some(item=>item.name===field.display))throw new Error('Reference display field not found: '+field.display); } await knott.setSchema(stringName,current.data); schema=await projectContext.records.schema(stringName); current.originalKeys=new Set(schema.fields.map(f=>f.name)); }
     current.dirty=false; $('structure-state').hidden=true; current.source = current.tab === 'source' ? stringify(current.data) : null;
     closeCompletedEditor();
     try{await reloadCollection();if(bench==='strings'){editor=schemaListEditor();renderRecords();}}catch(error){cleanupWarning=[cleanupWarning,`Saved, but refreshing failed: ${error.message}`].filter(Boolean).join(' ');}
@@ -1086,7 +1089,7 @@ async function saveEditor() {
 async function reloadCollection() {
   await renderNav();
   if (stringName && manifest.strings[stringName]) {
-    [schema,knots]=await Promise.all([knott.schema(stringName),knott.get(stringName)]); [referenceLabels,relationLabels]=await Promise.all([referenceMap(stringName,schema,knots),resolveRelations(knott,stringName,schema,{records:knots})]); renderRecords();
+    [schema,knots]=await Promise.all([projectContext.records.schema(stringName),projectContext.records.get(stringName)]); [referenceLabels,relationLabels]=await Promise.all([referenceMap(stringName,schema,knots),resolveRelations(knott,stringName,schema,{records:knots})]); renderRecords();
   }
   updateStatus();
 }
@@ -1133,7 +1136,7 @@ async function applyFieldSelection(current,mode){
   let completed=false,warning='';
   await operation(async()=>{
     checkSelectionReview(current);
-    const config=await knott.config(),definition=config.strings[current.string];if(!definition)throw new Error('String no longer exists.');
+    const config=await projectContext.records.config(),definition=config.strings[current.string];if(!definition)throw new Error('String no longer exists.');
     const expected=await knott.readFile(definition.schema,{fresh:true}),previous=parse(expected);
     if(!sameData(previous,current.schema))throw new Error('The schema changed. Reopen the selection before editing.');
     const fields=current.items.map(item=>item.field);
@@ -1222,14 +1225,14 @@ async function renderStructure(current,ticket) {
     if (field.type==='reference') {
       if (!field.string) field.string=Object.keys(manifest.strings)[0];
       body.append(formField('Reference string',field.string,value=>{field.string=value;delete field.display;delete field.filters;delete field.excludeSelf;modified();safe(renderEditor)();},{options:Object.entries(manifest.strings).map(([value,def])=>({value,label:def.label || value}))}).wrapper);
-      const target=field.string===stringName?structure:await knott.schema(field.string);
+      const target=field.string===stringName?structure:await projectContext.records.schema(field.string);
       if(editor!==current || ticket!==renderTicket)return;
       body.append(referenceEditor(field,target,{source:stringName,changed:modified}));
     }
     if(field.type==='relation'){
       if(!field.string)field.string=stringName;
       body.append(formField('Source string',field.string,value=>{field.string=value;delete field.reference;delete field.additionalReferences;delete field.display;delete field.filters;modified();safe(renderEditor)();},{options:Object.entries(manifest.strings).map(([value,def])=>({value,label:def.label||value}))}).wrapper);
-      const target=field.string===stringName?structure:await knott.schema(field.string);
+      const target=field.string===stringName?structure:await projectContext.records.schema(field.string);
       if(editor!==current || ticket!==renderTicket)return;
       body.append(relationEditor(field,target,stringName,modified));
     }
@@ -1304,7 +1307,7 @@ async function renderStructure(current,ticket) {
     const values=new Set(structure.presentation.detail);checked?values.add(field.name):values.delete(field.name);structure.presentation.detail=[...values];modified();
   }));
   detail.append(detailHead,detailOptions);root.append(detail);
-  const activeTheme=(await knott.config()).fabric?.theme||'index';
+  const activeTheme=(await projectContext.records.config()).fabric?.theme||'index';
   if(editor!==current||ticket!==renderTicket)return;
   const layouts=el('div',null,'field');
   try {
@@ -1632,10 +1635,18 @@ async function reconnectSavedRepository() {
 }
 function openStorage(){
   if(!projectPanel('Storage','storage'))return;
-  const root=$('project-detail');
-  root.append(el('h3','Repository','section-heading'),el('p','Active for this authoring project. Records are staged and published through Git.','hint'),el('h3','Device applications','section-heading'),el('p','Standalone Fabric applications can save directly on the device, with optional self-hosted synchronisation. Their records are separate from this repository.','hint'),el('p','Configure device storage in the application entry point. Existing projects are not migrated by changing a preference.','hint'));
-  const guide=el('a','Device application setup');guide.href='../docs/index.html?guide=standalone-applications';guide.target='_blank';guide.rel='noopener noreferrer';root.append(guide);
-  const local=el('a','Inspect application backup');local.href='apps/inspect/';local.target='_blank';local.rel='noopener noreferrer';root.append(el('p','hint','Read an exported application snapshot locally. No connection to the live database or Git. Open in the local Knott development server.'),local);
+  const root=$('project-detail'),section=el('section',null,'settings-form-section');
+  const active=el('div',null,'settings-field-group');
+  active.append(el('h3','Current project'),el('div',projectContext.kind==='repository'?'Repository':'Device','field-label'),el('p','Active for this authoring project. Records are staged and published through Git.','hint'));
+  const applications=el('div',null,'settings-field-group');
+  applications.append(el('h3','Device applications'),el('p','Standalone Fabric applications store records separately from this repository. Device storage and optional synchronisation are configured in the application.','hint'));
+  function action(label,href,iconName,hint){
+    const field=el('div',null,'field');
+    const link=el('a',label,'button');link.prepend(icon(iconName));link.href=href;link.target='_blank';link.rel='noopener noreferrer';
+    const actions=el('div',null,'structure-actions');actions.append(link);field.append(actions,el('p',hint,'hint'));return field;
+  }
+  applications.append(action('Device application setup','../docs/index.html?guide=standalone-applications','book','Generate and configure a standalone application. Existing projects are not migrated by changing a preference.'),action('Inspect application backup','apps/inspect/','database','Read an exported snapshot on the local development server. No live connection, restoration or Git changes.'));
+  section.append(active,applications);root.append(section);
 }
 async function openRepository() {
   const current=projectPanel('Repository','repository');if(!current)return;
@@ -1763,9 +1774,9 @@ function renderUpdates(current){
   root.replaceChildren();current.updateCheck.disabled=state.status==='checking';
   if(updateReceipt){renderUpdateReceipt(root);return;}
   const versions=el('div',null,'update-versions');
-  for(const [label,value] of [['Installed version',installedRelease],['Available version',plan?.latest?.version||'—']]){
+  for(const [label,value] of [['Installed version','1.6.0-alpha.1'],['Available stable version',plan?.latest?.version||'—']]){
     const col=el('div');col.append(el('p',label,'muted'),el('h3',value));versions.append(col);
-  }root.append(versions);
+  }root.append(versions,el('p',`Development checkpoint. Stable release discovery uses ${installedRelease} as its baseline. Use checked terminal overlays on this branch.`, 'hint'));
   if(state.status==='idle')root.append(el('p','Not checked yet.'));
   if(state.status==='checking')root.append(processingStatus({title:'Checking for updates…'}).node);
   if(state.status==='error')root.append(processingStatus({state:'error',title:'Could not check for updates',detail:state.error}).node,el('p','Try again or use the local installer.','hint'));
@@ -2009,7 +2020,7 @@ function showCommit({reviewState}={}) {
   const actionLabel=publishing?'Publish to GitHub':'Commit to GitHub', actionIcon=publishing?'cloud-arrow-up':'code-branch';
   commit=button(actionLabel,safe(async()=>{
     if(!message.input.value.trim())throw new Error('Add a commit message.');
-    const latest=await knott.config();
+    const latest=await projectContext.records.config();
     if(publishing!==(latest.publishing?.enabled===true))throw new Error('Publishing settings changed. Open the review again.');
     if(publishing&&repository.branch!==(latest.publishing?.branch || 'main'))throw new Error(`Publishing uses ${latest.publishing?.branch || 'main'}. Connect to that branch before publishing.`);
     const pending=selectedReviewChanges(changes,state.selection);if(!pending.length)return;
@@ -2085,7 +2096,7 @@ document.addEventListener('focusin',event=>{
   if($('loom-workspace').contains(event.target))workspaceFocus.loom=event.target;
 });
 window.addEventListener('storage',event=>{if(event.key===editorialStore().key||event.key===editorialStore(localEditorialScope).key){if(schema&&bench==='knots')renderRecords();}});
-window.addEventListener('beforeunload',event=>{if(workspacesDirty()||projectEditor?.dirty||(!knott.status().storageAvailable && knott.changes().length)){event.preventDefault();event.returnValue='';}});
+window.addEventListener('beforeunload',event=>{if(workspacesDirty()||projectEditor?.dirty||(!projectContext.records.status().storageAvailable && knott.changes().length)){event.preventDefault();event.returnValue='';}});
 document.addEventListener('keydown',event=>{
   if(!workspaceStarted||event.defaultPrevented||document.querySelector('.markdown-reference-dialog[open],.quick-add-dialog[open]'))return;
   if(event.key==='Escape'){
@@ -2118,7 +2129,7 @@ try {
 async function startWorkspace(){
   if(workspaceStarted)return;
   workspaceStarted=true;document.body.dataset.access='ready';$('project-sign-out').hidden=!projectAccess?.enabled;$('project-sign-out-group').hidden=!projectAccess?.enabled;
-knott.subscribe('*',queueBenchChange);
+projectContext.records.subscribe('*',queueBenchChange);
 try{
   await renderNav();const first=Object.keys(manifest.strings)[0];
   if(first)await selectString(first,{initial:true});else emptyWorkspace();

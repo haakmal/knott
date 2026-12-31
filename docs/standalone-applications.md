@@ -55,3 +55,7 @@ No remote shell, arbitrary app builder, live cross-origin Workbench connector, G
 For first installation or updating an existing Knott project, see [Knott 1.5.0](../knott/updates/1.5.0.md).
 
 See [Persistence architecture](persistence.md) and [Record events](record-events.md).
+
+## 1.6 development checkpoint
+
+The alpha.1 development checkout can generate only the byte-identical stable Vitals 01.0 reference (verified against its published manifest). There is no new application builder or authoring deployment in this checkpoint. See [Project context](project-context.md).

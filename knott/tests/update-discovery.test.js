@@ -4,12 +4,12 @@ import {readFile} from 'node:fs/promises';
 import {installedRelease,catalogueURL,compareReleases,validateCatalogue,planUpdates,fetchReleaseCatalogue,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from '../workbench/update-discovery.js';
 const release=(version,baseRelease,extra={})=>({version,baseRelease,kind:'checked',notes:'Maintenance.',tag:`v${version}`,archive:`knott-${version}.tar`,manifest:`knott-${version}-update.json`,dataMigration:null,...extra});
 const catalogue=(...releases)=>({format:1,releases});
-test('stable version matches status and browser discovery',async()=>{
+test('development version matches status and retains stable browser discovery baseline',async()=>{
   const version=JSON.parse(await readFile(new URL('../version.json',import.meta.url),'utf8')).version;
-  assert.equal(version,'1.5.0');
-  assert.equal(installedRelease,version);
+  assert.equal(version,'1.6.0-alpha.1');
+  assert.equal(installedRelease,'1.5.0');
   assert.ok((await readFile(new URL('../index.html',import.meta.url),'utf8')).includes(`Knott ${version}</span>`));
-  assert.equal(planUpdates(version,[]).latest,null);
+  assert.equal(planUpdates(installedRelease,[]).latest,null);
 });
 test('numeric versions and explicit prerequisites determine the sequence',()=>{
   assert.equal(compareReleases('04.9.4','04.17'),-1);assert.equal(compareReleases('04.17.10','04.17.2'),1);

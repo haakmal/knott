@@ -1,0 +1,304 @@
+{
+  "format": 1,
+  "starter": "vitals",
+  "core": "1.5.0",
+  "version": "vitals-01.0",
+  "files": [
+    {
+      "path": ".gitignore",
+      "sha256": "b09b2b8e48fdc0e1b3b091ed25ffa40d09ff835c0c04b87248ce27fc906acab9"
+    },
+    {
+      "path": "app.js",
+      "sha256": "14c802e0a237d3f771c39e6672e86d2663823cfffd8631be545c7ae198fcbb8b"
+    },
+    {
+      "path": "DEPLOYMENT.md",
+      "sha256": "2b7be35cab3a1491d7dc53225fbf4408514914125ad51f7422c843f64725d874"
+    },
+    {
+      "path": "fabric/weaves/aggregate-view.js",
+      "sha256": "80ae71262ae77016d4275b0b6036b779f59523bc5b2e0164815a366c88d06c7d"
+    },
+    {
+      "path": "fabric/weaves/chain-embed.js",
+      "sha256": "301b3516c3bbb3c5365b721af92e1c4daf9c554df3a860f78db152af9a0af308"
+    },
+    {
+      "path": "fabric/weaves/chain-view.js",
+      "sha256": "5337097967d45b9fe337832065dcdec8cc60cfd7e92c3b585751397f85872f5a"
+    },
+    {
+      "path": "fabric/weaves/chain.js",
+      "sha256": "fcc01632a8c4eb842ccb0b2c03aa926807e55c038ee0a3a051340a34f86bcbfe"
+    },
+    {
+      "path": "fabric/weaves/filter.js",
+      "sha256": "3f0c91ea3b2c20626c1487e6f356fc458def95a837988211ba9d8a2ebf10213f"
+    },
+    {
+      "path": "fabric/weaves/input-config.js",
+      "sha256": "1d0b5eda3050350b43df5cd6f410d6df64342d85e693d55fa8c03221ed4349fe"
+    },
+    {
+      "path": "fabric/weaves/input.js",
+      "sha256": "59cd4456b7a78209e2c31e977f41362ab2ca9c8de80dd6258fa36f8ed2bd666d"
+    },
+    {
+      "path": "fabric/weaves/runtime.js",
+      "sha256": "095be7b1cc9d710ce7fe86f36b6c1052d611db5a2ceff698ec7a805d18c49ab6"
+    },
+    {
+      "path": "fabric/weaves/style.css",
+      "sha256": "ad91c7c6f0d388501eb6c5672c475236c2c5a1a810eeb2431838a10464422399"
+    },
+    {
+      "path": "fabric/weaves/watcher-view.js",
+      "sha256": "05db24bc276a5c5cc7dd2c236b995c2846b1f44cbf481aa1f8fb304238a572a7"
+    },
+    {
+      "path": "fabric/weaves/watcher.js",
+      "sha256": "ef47e51ccf7353ad10183c3809ad6878032984da0dbcd12f5d442593445b2d4e"
+    },
+    {
+      "path": "icon-192.png",
+      "sha256": "034954ed72c35110bcf2a187efaed48c807733c414874bb018f66a5ceb7477a7"
+    },
+    {
+      "path": "icon-512.png",
+      "sha256": "1df050402c5bc5ec6e1784d7744fdfd471f8e93efad1b0f02b71f41b2f5924fb"
+    },
+    {
+      "path": "index.html",
+      "sha256": "b3fbd98082ff5dc1136db477016e87ea9faa2fddd98054f193aee13aa3de4602"
+    },
+    {
+      "path": "knott/core/aggregate.js",
+      "sha256": "c327c7ec93d7d6363b048782cf7afbef86244de46c9b04c11873db10aa78bf63"
+    },
+    {
+      "path": "knott/core/chains.js",
+      "sha256": "1771cd463ba5eddd99d3e10134307c622580feb4ffaddd6d10b03db9c4268c45"
+    },
+    {
+      "path": "knott/core/conditions.js",
+      "sha256": "8ab5eea130969ed8781e359dcd1d6d08fe1adf82bd0cd4f0399e009484958440"
+    },
+    {
+      "path": "knott/core/content.js",
+      "sha256": "d316ce64d94fe45cc95e21dd0f7d1617c36727e3a85e62584d66feb6206560f1"
+    },
+    {
+      "path": "knott/core/device-application.js",
+      "sha256": "668fc343818b4bf0799693d682fc85f3cd2f0d32b5deeb1a9a9e47d48bb47451"
+    },
+    {
+      "path": "knott/core/device-backup.js",
+      "sha256": "f0dd7d43663f4eb9b93ff8282a971184bc47599ad8e6d43eb9d2c0c390063271"
+    },
+    {
+      "path": "knott/core/device-project.js",
+      "sha256": "c4bfd2285f0a4d0f501695cea631db7a74cc09e0c8da9b9444ca120282ffa322"
+    },
+    {
+      "path": "knott/core/device-record-adapter.js",
+      "sha256": "eba6a51275e1554ed39ab89753c267d84ef2bacbfa38bbcb626257a14c5d5b5e"
+    },
+    {
+      "path": "knott/core/device-sync.js",
+      "sha256": "e02ec78fa9307f0839ee3d8e51ba8dced488e9d76e8910079a6924ab2ba2c8d4"
+    },
+    {
+      "path": "knott/core/field-values.js",
+      "sha256": "0cff59948614857a025716a5543fc19f4c31b624c212327bb744bf6ededdd4b5"
+    },
+    {
+      "path": "knott/core/filter-controls.js",
+      "sha256": "2d0d55a440f5dca9e391da8ce7a91dc0ec2fd2d89f785c95e109e051e03e8e39"
+    },
+    {
+      "path": "knott/core/github.js",
+      "sha256": "d205460b757d0acf95b5687a7916451ba82e77c50fd75467231046112573060f"
+    },
+    {
+      "path": "knott/core/layout.js",
+      "sha256": "49f98e8e6f0b734bcd15340c2fd63ffb2536abf4cead4936bdd5e759344b0788"
+    },
+    {
+      "path": "knott/core/list-order.js",
+      "sha256": "645d7e44c81c437894b31551cf8ce335e8e628e0895d50c21594e6082cb39bc6"
+    },
+    {
+      "path": "knott/core/navigation.js",
+      "sha256": "b94d263718c6ae4c64c94a57c4c29ba559e1553cc1c17edcd2051f652ecb68a0"
+    },
+    {
+      "path": "knott/core/offline-shell.js",
+      "sha256": "980163fb5cfbe2c092edfe8236f0745535f6966a2b2599f4a46527fff727b205"
+    },
+    {
+      "path": "knott/core/pages.js",
+      "sha256": "989084558278bdc4f2a015109a09bcac2a66954319367bbaa56bbf033e7e080f"
+    },
+    {
+      "path": "knott/core/path.js",
+      "sha256": "e210ba3bfad5fb58e0bdce477e3bda54b29e194793c7e0178c315496ad19b9a1"
+    },
+    {
+      "path": "knott/core/publishing.js",
+      "sha256": "21e43066b5962c37c5e97798f89f623fe0b061569e17f3705272c2067e0bfab4"
+    },
+    {
+      "path": "knott/core/record-adapter.js",
+      "sha256": "0e433979fce0050d9113a8b71ecc3df65480a3b60ea5c8bd9ee076345c613124"
+    },
+    {
+      "path": "knott/core/record-events.js",
+      "sha256": "7a2636586818ada34a410a38127469a865025b0de37bcaaa49beab8244ea84c0"
+    },
+    {
+      "path": "knott/core/reference-matcher.js",
+      "sha256": "7836529a4bcedfcd867628a2d9b92ffe5dca047bdd732462a9db36f890aaab2c"
+    },
+    {
+      "path": "knott/core/references.js",
+      "sha256": "eece5a6a623861d25823f4a823c7b1166852fd87dc7916f4c3357191cf0a7bed"
+    },
+    {
+      "path": "knott/core/relations.js",
+      "sha256": "0802dfe8f57053041d5a85ca0cc8b0e26d9c219fe78d9c5cb5f18b8d9d957380"
+    },
+    {
+      "path": "knott/core/repository-session.js",
+      "sha256": "221cb332b45e1dfba7118e9d86e18163fe37c69a98b55a2b0a1fabe82279e4db"
+    },
+    {
+      "path": "knott/core/routes.js",
+      "sha256": "3cfd83174bb0730920eb75940bba25f6062ff830f4f431df1ba08237a4eae198"
+    },
+    {
+      "path": "knott/core/saved-threads.js",
+      "sha256": "d14aef8ef623c42495bfbb433ad273a844595366cc4f4d4203ca1cdd894fb9f6"
+    },
+    {
+      "path": "knott/core/site-publisher.js",
+      "sha256": "768ba47b588846ce853d53641450f9503cb733bfe2dfa2850355b8dc6e29af0c"
+    },
+    {
+      "path": "knott/core/structured-list.js",
+      "sha256": "0e688a1ab960476e7fef2c4bce2ed8f9c9d2cd61aa5ff05f6ae6fa141f10abf7"
+    },
+    {
+      "path": "knott/core/theme-contract.js",
+      "sha256": "09c90b312ef3314f2ca9d738d4749c77acb091f516084856969d186d6234558b"
+    },
+    {
+      "path": "knott/core/threads.js",
+      "sha256": "6f1964eaea9bcb1321291ddbe2b3a276ef0096d3dc8ccefb146601cc3862acc4"
+    },
+    {
+      "path": "knott/core/toast.js",
+      "sha256": "6677a5d041bc6c40500e0af17a600e16678b6075dab15dd10417b263aedee50d"
+    },
+    {
+      "path": "knott/core/validation.js",
+      "sha256": "ebe2a7ceb4b6042b7ae56fb07882134813405b8fa2e38ec053769620f44bc248"
+    },
+    {
+      "path": "knott/core/visibility.js",
+      "sha256": "e5ef2a5ab81c0a17a73e169cab6f819564d96cee4a23a0d5db788b33e5d5dfe5"
+    },
+    {
+      "path": "knott/core/watcher-config.js",
+      "sha256": "4f4a6067808b6465ba60688cf371dbb6bfebd2585607059ad0172e20fea35565"
+    },
+    {
+      "path": "knott/core/yaml.js",
+      "sha256": "765cb3f87eeb34f86aa030f2dad18a36d9973e69172a7379f6fa22b4f464e48c"
+    },
+    {
+      "path": "knott/dev.mjs",
+      "sha256": "63f9900bf10937ec1352d07540cd3bfab041d974ce6cfeddb9dd5d4dabc87153"
+    },
+    {
+      "path": "knott/server/storage.mjs",
+      "sha256": "713bf17d545e7ec720468f49d807d226305231bf572b05a7bcc78ce6018c3e97"
+    },
+    {
+      "path": "knott/vendor/acorn.mjs",
+      "sha256": "218b3bce2f6133b8600ccc39aa5a2ffb3bf9135f9883845e3a6cb64f99c457c4"
+    },
+    {
+      "path": "knott/vendor/yaml.mjs",
+      "sha256": "efe8425a4ee373e226e53d8b1413291aa89694b64130ad52d35325d4b812019d"
+    },
+    {
+      "path": "knott/version.json",
+      "sha256": "a5551a387257e86990812b462a6f3d33d7cabaa038ca4f3f52f96d3455404589"
+    },
+    {
+      "path": "knott/workbench/icons/arrow-down.svg",
+      "sha256": "fb89af96142a126828555419bc32b92ebf9a93f79bab570730152ab0eb114643"
+    },
+    {
+      "path": "knott/workbench/icons/check.svg",
+      "sha256": "238257f08a1167f608209d7ef44fa3eaa59859811a2cedeab34cd9b63667e410"
+    },
+    {
+      "path": "knott/workbench/icons/cloud-arrow-up.svg",
+      "sha256": "726920568c61591ee33ed4615e4e8bd0bd9eb99a7c442552d21be7847f571392"
+    },
+    {
+      "path": "knott/workbench/icons/floppy-disk.svg",
+      "sha256": "6957220f45e5fa7f92522092da928e3e499ad376b39173cb7c40a0b0881467cf"
+    },
+    {
+      "path": "knott/workbench/icons/plus.svg",
+      "sha256": "8c1c05a38a072f42156542c6f3c6f91f0188e7bf27990f81ff42f42e0719c7e5"
+    },
+    {
+      "path": "knott/workbench/icons/shuffle.svg",
+      "sha256": "1970cd190fed64429377c4663c9a764b7c06fba375fa555f775e928911c576de"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "10415d2ba32036705c3d823b6b70b27c440c632c7ebac513a4fed4d5c7590b1b"
+    },
+    {
+      "path": "manifest.webmanifest",
+      "sha256": "b2f31dcbbc60346e5d6c451672268dcaac56e7fa8967341995b1688de80aac7f"
+    },
+    {
+      "path": "model.js",
+      "sha256": "71787c4578659da90d110442b98fed1ddf23b1049ef7a2fa70d930d0b6641b61"
+    },
+    {
+      "path": "package.json",
+      "sha256": "81886103832b0d568d08b1d8f3255f72779b0dae8e7bb6a8fa207a6384ad1a99"
+    },
+    {
+      "path": "README.md",
+      "sha256": "21d65fc0009fe7d7b10251329f7ab87526d1afecdfb234d11bbaa3631e4e65c0"
+    },
+    {
+      "path": "serve.mjs",
+      "sha256": "bc59f47a7513f76c2881a4dd05f6a49859a10b7bf860db3bebf9f9d4bfd9b644"
+    },
+    {
+      "path": "shell-assets.js",
+      "sha256": "94d3ccbeed6a1940fe433b59b37b495c4303a017a40e38993ac7432f8ff06858"
+    },
+    {
+      "path": "style.css",
+      "sha256": "92d7b4bfb48d2f693e1666b4603b3888c66df64ff51227bf06224b376f5bf365"
+    },
+    {
+      "path": "sw.js",
+      "sha256": "5f7486b9f9b8f62b476a053b5d85801c7ee75942ab95f93784f5c6bf2894b680"
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "sha256": "298af81e0696d233f232e4bc9170578cf268c3b299ae0ea9a3f299ba599662af"
+    }
+  ]
+}

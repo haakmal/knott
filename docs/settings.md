@@ -29,7 +29,7 @@ Repository connection authorizes GitHub writes. Local login is only an interface
 
 ## Storage
 
-Storage identifies the active repository authoring workflow and links to the [device application setup](persistence.md). Device applications are initialized explicitly by their entry point, not by changing an authoring preference. Server synchronisation is optional for a device project. Both authoring levels retain access to Storage.
+Storage uses the same grouped form layout and action controls as other Settings sections. Current project identifies the active repository workflow; Device applications links to [application setup](standalone-applications.md) and the local read-only backup inspector. Device applications are initialized explicitly by their entry point, not by changing an authoring preference. Server synchronisation is optional for a device project. Both authoring levels retain access to Storage. See the [1.6 project context audit](project-context.md) for the development boundary.
 
 ### Core updates
 

@@ -2169,9 +2169,12 @@ await test('Basic Settings removes specialised options from both navigation surf
  }finally{confirmAnswer=true;if(projectOpen())await $('project-close').fire('click');await $('settings-experience').fire('click');await chooseProject('authoring-level','advanced');await $('project-close').fire('click');await knott.resetDrafts();clearMockTheme(id);fixtureOverrides.delete(path);await settleUI();}
 });
 
-await test('Storage is informational and available in both authoring levels without staging changes',async()=>{
+await test('Storage uses existing Settings groups and actions in both authoring levels without staging changes',async()=>{
  const before=JSON.stringify(knott.changes());
- await $('storage-settings').fire('click');assert.equal($('project-title').textContent,'Storage');assert.match($('project-detail').textContent,/Active for this authoring project/);assert.match($('project-detail').textContent,/Standalone Fabric applications/);assert.match($('project-detail').textContent,/Inspect application backup/);assert.equal($('project-detail').querySelectorAll('input').length,0);assert.equal($('storage-settings').hidden,false);assert.equal(JSON.stringify(knott.changes()),before);await $('project-close').fire('click');
+ try{for(const level of ['advanced','basic']){
+  await $('settings-experience').fire('click');await chooseProject('authoring-level',level);await $('project-close').fire('click');
+  await $('storage-settings').fire('click');assert.equal($('project-title').textContent,'Storage');const root=$('project-detail');assert.match(root.textContent,/Active for this authoring project/);assert.match(root.textContent,/Standalone Fabric applications/);assert.equal(root.querySelectorAll('.settings-form-section').length,1);assert.equal(root.querySelectorAll('.settings-field-group').length,2);assert.deepEqual(root.querySelectorAll('h3').map(n=>n.textContent),['Current project','Device applications']);const links=root.querySelectorAll('a.button');assert.deepEqual(links.map(n=>n.textContent),['Device application setup','Inspect application backup']);assert.deepEqual(links.map(n=>n.href),['../docs/index.html?guide=standalone-applications','apps/inspect/']);assert.ok(links.every(n=>n.target==='_blank'&&n.rel==='noopener noreferrer'));assert.equal(root.querySelectorAll('input').length,0);assert.equal($('storage-settings').hidden,false);assert.equal(JSON.stringify(knott.changes()),before);await $('project-close').fire('click');
+ }}finally{if(projectOpen())await $('project-close').fire('click');await $('settings-experience').fire('click');await chooseProject('authoring-level','advanced');await $('project-close').fire('click');}
 });
 
 await test('Loom authors a related selection from existing Reference and Relation Fields, preserving it in Basic',async()=>{

@@ -101,3 +101,7 @@ Advanced Loom adds Watcher to the existing Add stage menu and stage inspector; r
 ## 1.5.0-alpha.5 — Standalone application review
 
 Vitals is a separate mobile-first, monochrome application shell with flat native controls, explicit visible labels, narrow-screen navigation, separate Record/History/Trends/Report/Storage surfaces, and text-only record notes. Workbench, Loom and Fabric styling and controls are unchanged. Browser/phone layout, native date/time controls, print pagination and offline installation require local visual acceptance.
+
+## 1.6.0-alpha.1 Storage consistency
+
+Storage uses existing Settings form groups, dividers, field widths, bordered action links, built-in icons and muted contextual hints. No new CSS, standalone cards, repeated navigation or mode controls. Maintain keyboard focus, narrow layout, density and contrast behavior. The repository context is stated explicitly; links do not imply a live application connection. Test both authoring levels, desktop and narrow layouts in light/dark mode; DOM regression checks establish structure and link behavior, not visual correctness.
