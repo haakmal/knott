@@ -10,7 +10,7 @@ import {slugify,stringPath} from '../core/routes.js';
 import {loadThemeContract} from '../core/theme-contract.js?v=1.5.0-alpha.2';
 
 // Author Pages through declared layouts and ordered components, not arbitrary HTML.
-export function mountFabricPages({host,knott,notify,onDirty=()=>{},getAuthoringLevel=()=> 'advanced'}) {
+export function mountFabricPages({host,knott,notify,onDirty=()=>{},getAuthoringLevel=()=> 'advanced',saveLocalConfiguration}) {
   let source,config,pages=[],selected=null,form=null,dirty=false,busy=false,loaded=false,preview=false,contract=null,catalogues={weaves:[],chains:[]};
   let mode='pages',nav=null,threadDraft=[],threadSelected=null;
   let level=getAuthoringLevel();
@@ -50,6 +50,7 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{},getAuthoringL
       const next=clone(config);next.fabric={...next.fabric};
       if(nav===null)delete next.fabric.navigation;else next.fabric.navigation=clone(nav);
       siteNavigation(next,pages);
+      if(saveLocalConfiguration){await saveLocalConfiguration(stringify(next),source,()=>mark(false));return;}
       await knott.stageConfiguration('knott.yaml',stringify(next),source);
       source=await knott.readFile('knott.yaml');config=parse(source);pages=authoredPages(config);nav=clone(siteNavigation(config,pages));mark(false);render();notify('Navigation staged. Publish to update the site.');
     }catch(error){notify(error.message,'error');}finally{busy=false;detail.inert=false;sidebar.inert=false;toolbar.inert=false;if(applyLevel())render();}
@@ -68,6 +69,7 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{},getAuthoringL
         savedId=item.id;
       }
       next.fabric={...next.fabric,pages:list};
+      if(saveLocalConfiguration){await saveLocalConfiguration(stringify(next),source,()=>mark(false));return;}
       await knott.stageConfiguration('knott.yaml',stringify(next),source);
       mark(false);source=await knott.readFile('knott.yaml');config=parse(source);pages=authoredPages(config);
       open(remove?pages[0]?.id||null:savedId);notify(remove?'Page removal staged.':'Page staged. Publish to build its URL.');
@@ -105,7 +107,7 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{},getAuthoringL
     const add=button('Add',()=>{if(picker.value==='')return;const c=choices[Number(picker.value)];if(!c)return;(form.components??=[]).push({kind:c.kind,id:c.id,region});mark(true);render();},'','plus');add.disabled=true;picker.addEventListener('change',()=>{add.disabled=picker.value==='';});row.append(picker,add);section.append(row);detail.append(section);
   }
   async function renderPreview(ticket){
-    detail.append(el('p','Content and placement preview. Theme styling and live interactions are available after publication.','hint'));
+    detail.append(el('p',saveLocalConfiguration?'Content and placement preview. Application delivery is not enabled in this test project.':'Content and placement preview. Theme styling and live interactions are available after publication.','hint'));
     const panel=el('section',null,'fabric-page-preview');panel.append(el('h2',form.title||'Untitled Page'),el('p',`/${form.path||'page'}/`,'muted'));
     const layout=contract?.layouts?.page?.find(l=>l.id===form.themeLayout?.id&&form.themeLayout?.theme===theme());
     if(layout)panel.append(el('p',`Layout: ${layout.label}`,'muted'));
@@ -175,6 +177,7 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{},getAuthoringL
       // New IDs derive from the name; saved identities remain stable.
       const used=new Set(savedThreads(config).map(t=>t.id));let nextSelected=threadSelected;
       for(const t of next.fabric.threads){if(used.has(t.id))continue;let base=slugify(t.name)||'thread';if(!/^[a-z]/.test(base)||['id','constructor','prototype','__proto__'].includes(base))base=`thread-${base}`;let id=base,n=2;while(used.has(id)||next.fabric.threads.some(other=>other!==t&&other.id===id))id=`${base}-${n++}`;if(threadSelected===t.id)nextSelected=id;t.id=id;used.add(id);}
+      if(saveLocalConfiguration){await saveLocalConfiguration(stringify(next),source,()=>mark(false));return;}
       await knott.stageConfiguration('knott.yaml',stringify(next),source);
       source=await knott.readFile('knott.yaml');config=parse(source);pages=authoredPages(config);threadSelected=nextSelected;open(selected);notify('Threads staged.');
     }catch(error){notify(error.message,'error');}finally{busy=false;detail.inert=false;sidebar.inert=false;toolbar.inert=false;if(applyLevel())render();}

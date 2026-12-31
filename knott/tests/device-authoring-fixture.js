@@ -1,5 +1,5 @@
 import {openDeviceProject} from '../core/device-project.js?v=1.5.0-alpha.4';
-import {deviceProjectContext} from '../core/project-context.js?v=1.6.0-alpha.4';
+import {deviceProjectContext} from '../core/project-context.js?v=1.6.0-alpha.4.1';
 import {readLocalDeviceStructure} from '../core/device-structure.js?v=1.6.0-alpha.4';
 // A fixed, fictional, loopback-only acceptance project. Never import repository
 // records, accept a URL-supplied key, or reuse a live application database.

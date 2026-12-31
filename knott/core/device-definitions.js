@@ -2,7 +2,8 @@ import {withDeviceState} from './device-structure.js?v=1.6.0-alpha.4';
 import {validateCompleteDeviceSnapshot} from './device-record-adapter.js?v=1.5.0-alpha.4';
 import {exportDeviceBackup} from './device-backup.js?v=1.5.0-alpha.4';
 import {sameData} from './layout.js';
-import {parse} from './yaml.js';
+import {parse,stringify} from './yaml.js';
+import {assertThreadSchemas} from './saved-threads.js?v=1.5.0-alpha.2';
 import {chainPath,assertSavedChains,validateChain} from './chains.js?v=1.5.0-alpha.4';
 import {describeWeaveStage} from '../../fabric/weaves/chain.js?v=1.5.0-alpha.4';
 import {assertPageAssets} from './pages.js?v=1.5.0-alpha.4';
@@ -41,6 +42,39 @@ export function createDeviceDefinitionAccess({projectKey,indexedDB,client}={}){
     if(optional)return null;
     throw fail('Definition file not supplied.');
   }
+  const compositionReviews=new WeakMap();
+  async function readComposition(path,options={}){
+    if(path==='knott.yaml')return stringify((await read()).snapshot.config);
+    return readFile(path,options);
+  }
+  async function reviewComposition(source,expected){
+    const base=await read();
+    if(typeof source!=='string'||typeof expected!=='string'||expected!==stringify(base.snapshot.config))throw fail('Fabric configuration changed. Reopen and review the newer version. Your input is retained.','DEVICE_CONFLICT');
+    const config=parse(source),plain=v=>v!==null&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype;
+    if(!plain(config)||!plain(config.fabric))throw fail('Supply a Fabric configuration.');
+    // Only the existing Page, Navigation and Thread sections are editable here.
+    const fixed=c=>{const {fabric={},...rest}=c;const {pages,navigation,threads,...settings}=fabric;return {rest,settings};};
+    if(!sameData(fixed(base.snapshot.config),fixed(config)))throw fail('Only Pages, Navigation and saved Threads may change. Other project settings are retained.');
+    if((config.fabric.pages||[]).some(p=>p?.themeLayout!==undefined))throw fail('Theme layouts are not installed in this local test project. Choose Neutral.');
+    const changed=!sameData(config,base.snapshot.config);
+    if(changed&&base.snapshot.revision===Number.MAX_SAFE_INTEGER)throw fail('Device revision limit reached.');
+    const snapshot={...base.snapshot,config,revision:base.snapshot.revision+(changed?1:0)};
+    await validateCompleteDeviceSnapshot(snapshot);
+    await assertThreadSchemas(config,n=>snapshot.schemas[n]);
+    await backup({snapshot,definitions:base.definitions});
+    await assertPageAssets(config,async p=>base.definitions[p]??null);
+    const plan=Object.freeze({pages:(config.fabric.pages||[]).length,threads:(config.fabric.threads||[]).length,retained:Object.values(snapshot.records).reduce((n,r)=>n+r.length,0),changed});
+    compositionReviews.set(plan,{base,snapshot});return plan;
+  }
+  async function applyComposition(plan){
+    const entry=compositionReviews.get(plan);if(!entry)throw fail('Review the Fabric changes before applying.');
+    await withDeviceState(options,'readwrite',(raw,store,files)=>{
+      const now=state(raw,files);
+      if(!sameData(now.raw,entry.base.raw)||!sameData(now.definitions,entry.base.definitions))throw fail('Project changed after Fabric review. Nothing was saved. Reopen and review again.','DEVICE_CONFLICT');
+      if(plan.changed)store.put(Object.hasOwn(raw,'_sync')?{...entry.snapshot,_sync:raw._sync}:entry.snapshot,'project');
+    });
+    compositionReviews.delete(plan);return {reopen:plan.changed,revision:entry.snapshot.revision};
+  }
   async function saveDefinition(path,source,{expected}={}){
     const base=await read();
     if(!paths(base.snapshot).includes(path)||typeof source!=='string'||!(expected===null||typeof expected==='string'))throw fail('Supply a saved definition path, YAML and exact expected source.');
@@ -64,5 +98,5 @@ export function createDeviceDefinitionAccess({projectKey,indexedDB,client}={}){
       store.put(definitions,'definitions');store.put(Object.hasOwn(raw,'_sync')?{...snapshot,_sync:raw._sync}:snapshot,'project');
     });
   }
-  return Object.freeze({readFile,saveDefinition,async exportBackup(){return backup(await read());}});
+  return Object.freeze({readFile,saveDefinition,readComposition,reviewComposition,applyComposition,async exportBackup(){return backup(await read());}});
 }

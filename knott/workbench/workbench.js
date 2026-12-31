@@ -1,5 +1,5 @@
 import {createExperience, authoringLevels, allowsAuthoring, experienceComparison} from './experience.js?v=1.5.0-alpha.1';
-import {mountFabricPages} from './fabric-pages.js?v=1.5.0-alpha.4';
+import {mountFabricPages} from './fabric-pages.js?v=1.6.0-alpha.4.1';
 import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=1.5.0-alpha.4';
 import {openQuickAdd,validateQuickAdd} from './quick-add.js?v=1.5.0-alpha.2';
 import {queueItems,focusedChanges,queueProgress} from './sequential-edit.js?v=04.18.4';
@@ -20,7 +20,7 @@ import {disclosure} from './disclosure.js?v=04.13.2';
 import {loadThemeContract} from '../core/theme-contract.js?v=1.5.0-alpha.2';
 import {directPublishingPreference} from '../core/site-publisher.js?v=04.14.1';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.14';
-import {repositoryProjectContext} from '../core/project-context.js?v=1.6.0-alpha.4';
+import {repositoryProjectContext} from '../core/project-context.js?v=1.6.0-alpha.4.1';
 import {commitKnotEdit} from './knot-edit.js?v=1.6.0-alpha.2';
 import { parse, stringify } from '../core/yaml.js';
 import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.14.1';
@@ -54,7 +54,7 @@ let projectContext;
 try{
   if(deviceFixture){
     if(!['localhost','127.0.0.1','[::1]'].includes(globalThis.location?.hostname))throw new Error('Device authoring test is available only on loopback.');
-    const fixtureURL=new URL('../tests/device-authoring-fixture.js?v=1.6.0-alpha.4',import.meta.url);
+    const fixtureURL=new URL('../tests/device-authoring-fixture.js?v=1.6.0-alpha.4.1',import.meta.url);
     projectContext=await (await import(fixtureURL.href)).openAuthoringFixture();
   }else{const {knott:repositoryClient}=await import('../core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.4');projectContext=repositoryProjectContext({client:repositoryClient,projectURL:projectRoot});}
 }catch(error){document.getElementById('local-lock-status').textContent=error.message;throw error;}
@@ -278,8 +278,22 @@ function mountLoomOnce() {
   }
   return loomMount;
 }
+async function saveLocalFabric(source,expected,markSaved){
+  if(uiBusy)throw new Error('Another operation is running. Retry after it finishes.');
+  if(editor?.dirty||loom?.isDirty()||projectEditor?.dirty)throw new Error('Save or discard unfinished Workbench, Loom or Settings edits before changing Fabric. The project must reopen.');
+  await operation(async()=>{
+    const plan=await projectContext.composition.review(source,expected);
+    if(!confirm(`Save Fabric on this device?\n${plan.pages} Pages · ${plan.threads} saved Threads\n${plan.retained} existing Knots retained unchanged. No publication or synchronisation. The project will reopen after saving.`))return;
+    const result=await projectContext.composition.apply(plan);markSaved();
+    if(result.reopen){
+      // Retain the existing context and reopen its Fabric workspace.
+      const query=new URLSearchParams(globalThis.location.search);query.set('view','fabric');
+      globalThis.history?.replaceState(null,'',`?${query}`);globalThis.location.reload();
+    }else notify('Fabric is already saved on this device.','success');
+  });
+}
 async function switchWorkspace(next) {
-  if(uiBusy||(direct&&next!=='workbench'&&!(next==='loom'&&projectContext.definitionAuthoring)))return;
+  if(uiBusy||(direct&&next!=='workbench'&&!(next==='loom'&&projectContext.definitionAuthoring)&&!(next==='fabric'&&projectContext.compositionAuthoring)))return;
   if(settingsVisible){if(!canLeaveProject())return;closeProject(true);}
   if(projectEditor || (next===activeWorkspace && (next!=='loom'||loom)&&(next!=='fabric'||fabricPages?.loaded)))return;
   const ticket=++workspaceRequest;
@@ -308,7 +322,7 @@ async function switchWorkspace(next) {
     const refreshing=loom.setActive(true);
     if(!wasMounted && document.activeElement===host)restoreFocus();
     await refreshing;
-  } else if(next==='fabric'){fabricPages??=mountFabricPages({host,knott,notify,onDirty:updateStatus,getAuthoringLevel:()=>experiencePreferences.level});await fabricPages.refresh();}
+  } else if(next==='fabric'){fabricPages??=mountFabricPages({host,knott:projectContext.compositionAuthoring||knott,notify,onDirty:updateStatus,getAuthoringLevel:()=>experiencePreferences.level,saveLocalConfiguration:direct?saveLocalFabric:undefined});await fabricPages.refresh();}
   else await flushBenchChanges();
 }
 function canLeaveProject() {
@@ -1086,7 +1100,7 @@ async function saveEditor() {
   if(!manifest.strings[stringName])throw new Error('This String no longer exists. Your form is unchanged.');
   applySource();
   if(current.kind==='schema'&&localStructure){
-    if(loom?.isDirty())throw new Error('Save or discard unfinished Loom changes before changing the structure.');
+    if(loom?.isDirty()||fabricPages?.isDirty())throw new Error('Save or discard unfinished Loom or Fabric changes before changing the structure.');
     await operation(async()=>{const plan=await projectContext.structure.review({kind:'append-fields',string:stringName,schema:current.data,expected:schema});if(!confirm(structureReviewText(plan)))return;await projectContext.structure.apply(plan);current.dirty=false;editor=null;globalThis.location.reload();});return;
   }
   if(current.kind==='schema'){
@@ -1411,7 +1425,7 @@ function newString() {
     if(!label.trim())throw new Error('Give the string a name.');
     await operation(async()=>{
       const definition={id:key,label:label.trim(),fields:[{name:'title',label:'Title',type:'text',required:true}]};
-      if(localStructure){if(loom?.isDirty())throw new Error('Save or discard unfinished Loom changes before changing the structure.');const plan=await projectContext.structure.review({kind:'add-string',...definition});if(!confirm(structureReviewText(plan)))return;await projectContext.structure.apply(plan);editor.dirty=false;editor=null;globalThis.location.reload();return;}
+      if(localStructure){if(loom?.isDirty()||fabricPages?.isDirty())throw new Error('Save or discard unfinished Loom or Fabric changes before changing the structure.');const plan=await projectContext.structure.review({kind:'add-string',...definition});if(!confirm(structureReviewText(plan)))return;await projectContext.structure.apply(plan);editor.dirty=false;editor=null;globalThis.location.reload();return;}
       await knott.createString(definition);
       editor.dirty=false;await renderNav();await selectString(key,{initial:true});await openStructure({skipGuard:true});
     });if(!localStructure)notify(draftNotice('String created'),'success');
@@ -1672,7 +1686,7 @@ function openStorage(){
   if(!projectPanel('Storage','storage'))return;
   const root=$('project-detail'),section=el('section',null,'settings-form-section');
   const active=el('div',null,'settings-field-group');
-  active.append(el('h3','Current project'),el('div',direct?'Device':'Repository','field-label'),el('p',direct?'Fictional test project. Records, reviewed additive structures and saved Loom definitions are stored on this device. No repository or server is connected.':'Active for this authoring project. Records are staged and published through Git.','hint'));
+  active.append(el('h3','Current project'),el('div',direct?'Device':'Repository','field-label'),el('p',direct?'Fictional test project. Records, reviewed additive structures, saved Loom definitions and Fabric composition are stored on this device. No repository or server is connected.':'Active for this authoring project. Records are staged and published through Git.','hint'));
   if(direct){
     const backups=el('div',null,'settings-field-group'),actions=el('div',null,'structure-actions');
     actions.append(button('Export backup',safe(async()=>{const text=await projectContext.exportBackup();download('knott-device-authoring-test.backup.json',text,'application/json');}),'','file-export'));
@@ -2174,7 +2188,8 @@ async function startWorkspace(){
   if(workspaceStarted)return;
   workspaceStarted=true;
   if(direct){
-    for(const id of ['fabric-view','publishing-menu','getting-started','report-issue','project-sign-out-group','update-notice']){$(id).hidden=true;$(id).disabled=true;}
+    for(const id of ['publishing-menu','getting-started','report-issue','project-sign-out-group','update-notice']){$(id).hidden=true;$(id).disabled=true;}
+    if(!projectContext.compositionAuthoring){$('fabric-view').hidden=true;$('fabric-view').disabled=true;}
     // Do not render unused Settings section headings or empty groups.
     updateSettingsAvailability();
     for(const group of $('settings-section-select').querySelectorAll('optgroup'))group.hidden=!group.querySelectorAll('option').length;

@@ -34,10 +34,10 @@ export async function deviceProjectContext({project,projectKey,localStructure=fa
   if(localDefinitions&&!structural)throw new Error('Saved definition authoring requires a local-only project.');
   const records=recordBoundary(client);
   let definitions;
-  if(localDefinitions){const {createDeviceDefinitionAccess}=await import('./device-definitions.js?v=1.6.0-alpha.4');definitions=createDeviceDefinitionAccess({projectKey,indexedDB,client});}
+  if(localDefinitions){const {createDeviceDefinitionAccess}=await import('./device-definitions.js?v=1.6.0-alpha.4.1');definitions=createDeviceDefinitionAccess({projectKey,indexedDB,client});}
   return Object.freeze({kind:'device',identity:projectKey,records,authoring:null,
-    capabilities:Object.freeze({recordWrites:'direct',structure:structural?'reviewed-local':'unavailable',definitions:definitions?'local':'read-only',publication:'unavailable',backup:'snapshot',synchronisation:!structural}),
+    capabilities:Object.freeze({recordWrites:'direct',structure:structural?'reviewed-local':'unavailable',definitions:definitions?'local':'read-only',composition:definitions?'reviewed-local':'unavailable',publication:'unavailable',backup:'snapshot',synchronisation:!structural}),
     readDefinition:definitions?.readFile||client.readFile.bind(client),exportBackup:definitions?.exportBackup||project.exportBackup.bind(project),
-    ...(definitions?{definitionAuthoring:Object.freeze({...records,readFile:definitions.readFile,saveDefinition:definitions.saveDefinition})}:{}),
+    ...(definitions?{definitionAuthoring:Object.freeze({...records,readFile:definitions.readFile,saveDefinition:definitions.saveDefinition}),compositionAuthoring:Object.freeze({...records,readFile:definitions.readComposition}),composition:Object.freeze({review:definitions.reviewComposition,apply:definitions.applyComposition})}:{}),
     ...(structural?{structure,close:project.close.bind(project)}:{synchronise:project.synchronise.bind(project)})});
 }
