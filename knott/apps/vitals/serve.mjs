@@ -6,7 +6,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {openStorageService} from './knott/server/storage.mjs';
 import {sameData} from './knott/core/layout.js';
 import {inspectDeviceBackup,deviceBackupLimit} from './knott/core/device-backup.js?v=1.5.0-alpha.4';
-import {config,schemas,definitions,emptyRecords,projectKey,formRecord} from './model.js?v=01.0-rc.1';
+import {config,schemas,definitions,emptyRecords,projectKey,formRecord} from './model.js?v=01.0';
 import {assets} from './shell-assets.js';
 const root=await realpath(fileURLToPath(new URL('./',import.meta.url)));
 export const emptySeed=()=>({format:1,projectKey:projectKey('empty'),revision:0,config,schemas,records:emptyRecords(),provenance:[]});

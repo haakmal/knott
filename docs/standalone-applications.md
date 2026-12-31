@@ -48,8 +48,10 @@ Restore through the application's Storage controls into a new named recovery cop
 
 ## 5. Maintain the application independently
 
-Before app-specific checked updates, export device backups and stop the service for a database copy. Retain the same origin, database, dataset key and installation token. A core authoring update does not require replacing deployed apps; a fresh starter must never overwrite an existing installation. Existing Vitals 01.0-alpha.3 can remain deployed during Knott RC1. Keep application source under independent version control if desired, excluding credentials, exports and databases. Custom UI assets require an updated offline manifest and review.
+Before app-specific checked updates, export device backups and stop the service for a database copy. Retain the same origin, database, dataset key and installation token. A core authoring update does not require replacing deployed apps; a fresh starter must never overwrite an existing installation. Existing Vitals 01.0-alpha.3 can remain deployed with Knott 1.5.0. Keep application source under independent version control if desired, excluding credentials, exports and databases. Custom UI assets require an updated offline manifest and review.
 
-No remote shell, arbitrary app builder, live cross-origin Workbench connector, GUI deployment or container orchestration is included in RC1. Application creation starts in Knott, but a developer must provide the app template, hosting and deployment approval. The final stable update will consolidate the alpha/RC overlays. The 1.4.1 browser updater's reviewed path list does not include the new application starter paths; use the checked terminal overlay for this boundary rather than weakening the updater.
+No remote shell, arbitrary app builder, live cross-origin Workbench connector, GUI deployment or container orchestration is included in 1.5.0. Application creation starts in Knott, but a developer must provide the app template, hosting and deployment approval. The stable 1.5.0 update consolidates the alpha/RC overlays. The 1.4.1 browser updater's reviewed path list does not include the new application starter paths; use the checked terminal overlay for this boundary rather than weakening the updater.
+
+For first installation or updating an existing Knott project, see [Knott 1.5.0](../knott/updates/1.5.0.md).
 
 See [Persistence architecture](persistence.md) and [Record events](record-events.md).

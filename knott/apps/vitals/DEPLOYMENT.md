@@ -1,10 +1,10 @@
-# Vitals 01.0-rc.1 — private deployment and acceptance
+# Vitals 01.0 — private deployment and acceptance
 
 This is a fictional-data deployment checkpoint, not a medical device or a production security certification. The existing interface is intentionally retained except for Storage synchronisation. Use Node 24+, a dedicated unprivileged Linux account, a private HTTPS origin, and access restrictions. No public GitHub Pages, port forwarding, Funnel, public web server, third-party analytics or private data in Git. No accounts or background processing. Opt-in foreground sync and record-level reconciliation are supported. The server is a replica, not the authoritative source of every unsynced local edit.
 
 ## Existing installations
 
-The release candidate starter is for fresh installations. A working Vitals 01.0-alpha.3 deployment does not need to be updated for the Knott-side release candidate. Never overwrite an existing app with a starter or regenerate its token/database. Export device backups and stop the server before taking a SQLite backup. Use a checked incremental update when one is released. Keep the same origin, port, dataset key, token and database. No migration is required for the existing observation schemas.
+The 01.0 reference starter is for fresh installations. A working Vitals 01.0-alpha.3 deployment does not need to be updated for the Knott 1.5.0 release. Never overwrite an existing app with a starter or regenerate its token/database. Export device backups and stop the server before taking a SQLite backup. Use a checked incremental update when one is released. Keep the same origin, port, dataset key, token and database. No migration is required for the existing observation schemas.
 
 To revoke a lost browser, stop the service, back up the private database, and revoke all remembered credentials using the following command (does not touch records or revisions). Other browsers must authorise again. Rotate the master token privately as well if it might have been disclosed. Perform the same revocation before exposing a recovered database: old backups may contain formerly revoked credentials.
 
@@ -17,7 +17,7 @@ The installation token still grants full access. Keep the private HTTPS/Tailscal
 
 ## 1. Prepare the app and private files
 
-Generate from Knott 1.5.0-rc.1 with `node knott/applications.mjs create vitals ../Vitals`, or extract the independent starter. Verify the new application from Knott using `node knott/applications.mjs verify ../Vitals`. Never generate over an existing app. Existing browser data lives at its original origin and key; a new folder does not move it, and a new origin does not see it. Export fictional data first if you need it.
+Generate from Knott 1.5.0 with `node knott/applications.mjs create vitals ../Vitals`, or extract the independent starter. Verify the new application from Knott using `node knott/applications.mjs verify ../Vitals`. Never generate over an existing app. Existing browser data lives at its original origin and key; a new folder does not move it, and a new origin does not see it. Export fictional data first if you need it.
 
 Transfer the complete generated application to your private host (e.g. `~/apps/Vitals-alpha6`) using an authenticated transfer such as SSH/SCP; exclude any private backup files, databases and credentials. No npm install is needed. On the host, from the app directory:
 

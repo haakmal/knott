@@ -1,3 +1,13 @@
+## 1.5.0 — Responsive applications — 2026-12-31
+
+- Contextual structured-list Inputs support eligible Reference choices, with clear controller-change and validation behaviour.
+- Relational Aggregates, typed Chain outputs and participation calculations support nested references and deduplicated participation.
+- Durable record events and explicitly activated client-session Watchers support consequential Chains without replay on refresh, import or sync.
+- Reviewed standalone application generation pins a runtime and offline shell. Vitals demonstrates local-first recording, history, trends, reports and recovery.
+- Optional protected SQLite replicas support independent record reconciliation, exact shared-baseline checks, revision CAS and revocable browser credentials. Foreground auto-sync is opt-in; no unattended jobs or last-writer-wins conflict resolution.
+- Settings > Storage provides application setup and local read-only backup inspection; CLI lists, generates, verifies and inspects reviewed applications.
+- Consolidates seven alpha increments and RC1. No project-data migration. Existing theme/source records and deployed standalone apps are retained. The public upgrade from 1.4.1 is a checked terminal TAR; discovery does not offer browser installation for this boundary.
+
 ## 1.4.1 — Reviewed browser updates
 
 - Restore the browser installation route from stable 1.4.0 using a legacy-compatible format 1 package.
