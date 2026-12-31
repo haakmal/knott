@@ -20,8 +20,8 @@ import {disclosure} from './disclosure.js?v=04.13.2';
 import {loadThemeContract} from '../core/theme-contract.js?v=1.5.0-alpha.2';
 import {directPublishingPreference} from '../core/site-publisher.js?v=04.14.1';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.14';
-import { knott as repositoryClient } from '../core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.4';
 import {repositoryProjectContext} from '../core/project-context.js?v=1.6.0-alpha.1';
+import {commitKnotEdit} from './knot-edit.js?v=1.6.0-alpha.2';
 import { parse, stringify } from '../core/yaml.js';
 import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.14.1';
 import { createRepositorySession } from '../core/repository-session.js';
@@ -47,8 +47,19 @@ import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
 
 const projectRoot = new URL('../../', import.meta.url).href;
-const projectContext=repositoryProjectContext({client:repositoryClient,projectURL:projectRoot});
-const knott=projectContext.authoring;
+// The explicit fixture is a development-only entry to the SAME Workbench.
+// Never infer a persistence mode from saved preferences or open real app data.
+const deviceFixture=new URLSearchParams(globalThis.location?.search||'').get('context')==='device-test';
+let projectContext;
+try{
+  if(deviceFixture){
+    if(!['localhost','127.0.0.1','[::1]'].includes(globalThis.location?.hostname))throw new Error('Device authoring test is available only on loopback.');
+    const fixtureURL=new URL('../tests/device-authoring-fixture.js?v=1.6.0-alpha.2',import.meta.url);
+    projectContext=await (await import(fixtureURL.href)).openAuthoringFixture();
+  }else{const {knott:repositoryClient}=await import('../core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.4');projectContext=repositoryProjectContext({client:repositoryClient,projectURL:projectRoot});}
+}catch(error){document.getElementById('local-lock-status').textContent=error.message;throw error;}
+const direct=projectContext.capabilities.recordWrites==='direct';
+const knott=projectContext.authoring||projectContext.records;
 export { knott };
 
 const $ = id => document.getElementById(id);
@@ -82,11 +93,13 @@ const visibleEditorialScope = scope => scope===editorialScope()||scope===localEd
 const editorialStore = (scope=editorialScope()) => createKnotDraftStore(()=>localStorage,scope);
 let editorialWarning='';
 function editorialDrafts(){
+  if(direct)return [];
   const scopes=[...new Set([editorialScope(),localEditorialScope])], drafts=[];editorialWarning='';
   for(const scope of scopes){try{drafts.push(...editorialStore(scope).read().map(d=>({...d,scope})));}catch{editorialWarning='Some unfinished drafts could not be read from browser storage.';}}
   return drafts;
 }
 function persistEditorial(current){
+  if(direct)throw new Error('Unfinished device edits stay in the inspector until saved.');
   if(!visibleEditorialScope(current.scope))throw new Error('The repository or branch changed. Return to the original destination to save this draft.');
   const entry=editorialStore(current.scope).save({id:current.draftId||crypto.randomUUID(),string:stringName,originalId:current.originalId,base:current.base,data:current.data,tab:current.tab,source:current.tab==='source'?current.source:null},current.draftRevision||null);
   current.draftId=entry.id;current.draftRevision=entry.revision;current.dirty=false;current.editorial=true;
@@ -192,7 +205,7 @@ async function operation(action,{announce=false}={}) {
 }
 function showError(error) {
   let message = error?.message || String(error);
-  if(error?.status===401&&!error.connectionHandled){
+  if(!direct&&error?.status===401&&!error.connectionHandled){
     const warning=disconnectRepository();if(warning)message+=` ${warning}`;
     if(projectEditor?.kind==='commit')showCommit({reviewState:projectEditor.reviewState});
   }
@@ -200,6 +213,13 @@ function showError(error) {
 }
 function updateStatus() {
   const status = projectContext.records.status(), count = status.dirtyCount;
+  if(direct){
+    $('commit').hidden=true;$('mobile-commit').hidden=true;$('publication-status').hidden=true;
+    $('connection-status').textContent='Device · Fictional test';$('connection-label').textContent='Device';
+    $('connection-button').dataset.connected='false';$('connection-button').title='Device storage';$('connection-button').setAttribute('aria-label','Device storage');
+    const glyph=document.querySelector('.status-connection')?.querySelector('.icon');if(glyph)glyph.dataset.icon='database';
+    $('file-status').textContent='';$('status').textContent=status.storageWarning||'';return;
+  }
   $('change-count').textContent = count;
   $('mobile-commit').hidden = !count; $('mobile-commit').disabled = !count || uiBusy;
   $('mobile-commit-label').textContent = `${publishingEnabled()?'Publish':'Commit'} changes (${count})`;
@@ -258,7 +278,7 @@ function mountLoomOnce() {
   return loomMount;
 }
 async function switchWorkspace(next) {
-  if(uiBusy)return;
+  if(uiBusy||(direct&&next!=='workbench'))return;
   if(settingsVisible){if(!canLeaveProject())return;closeProject(true);}
   if(projectEditor || (next===activeWorkspace && (next!=='loom'||loom)&&(next!=='fabric'||fabricPages?.loaded)))return;
   const ticket=++workspaceRequest;
@@ -321,7 +341,7 @@ function setSettingsVisible(visible) {
   $('project-close').title=visible?'Return to workspace':'Close project dialog';
 }
 const specialisedSettings={connections:'settings.advanced',mappings:'settings.advanced',advanced:'settings.advanced',configuration:'settings.configuration'};
-const sectionAllowed=section=>!specialisedSettings[section]||experiencePreferences.allows(specialisedSettings[section]);
+const sectionAllowed=section=>direct?['storage','preferences','accessibility'].includes(section):!specialisedSettings[section]||experiencePreferences.allows(specialisedSettings[section]);
 let settingsOptionGroups,settingsLevel;
 function updateSettingsAvailability(){
   if(settingsLevel===experiencePreferences.level)return;
@@ -345,7 +365,7 @@ function projectPanel(title,kind) {
   projectEditor={kind,dirty:false};
   setSettingsVisible(page);
   dialog.classList.toggle('configuration-dialog',kind==='configuration');
-  $('publishing-tabs').hidden=!page;
+  $('publishing-tabs').hidden=direct||!page;
   selectSettingsSection(kind,title);$('project-state').textContent='';
   $('project-detail').replaceChildren();$('project-actions').replaceChildren();
   if(!page&&!dialog.open){dialog.append($('toast'));dialog.showModal();}
@@ -369,6 +389,7 @@ function closeProject(force=false) {
   if(uiBusy)pendingProjectFocus=target;else restoreProjectFocus(target);
 }
 function openGettingStarted() {
+  if(direct)return;
   const current = projectPanel('Getting started', 'start');
   if (!current) return;
   const openWorkspace = next => safe(async () => {
@@ -394,7 +415,7 @@ function modified() {
 }
 function canLeave() {
   if (uiBusy) return false;
-  if (editor?.dirty && !confirm('Discard the unsaved changes in this inspector? Previously saved drafts will remain.')) return false;
+  if (editor?.dirty && !confirm(direct?'Discard the unsaved changes in this inspector? Previously saved knots will remain.':'Discard the unsaved changes in this inspector? Previously saved drafts will remain.')) return false;
   return true;
 }
 let stopObservingTitle=()=>{};
@@ -426,7 +447,7 @@ function markNav() {
   $('new-label').textContent=$('new').title;
   $('workspace-hint').textContent=bench==='strings'?'Fields define the selected string. Choose a field to edit it. Order arranges fields for every knot. Save stages the whole structure.':'A string is a collection, such as Games or Recipes. Open a knot to edit it. Columns controls the table layout; Page fields is in String actions.';
   $('view-menu').hidden = bench === 'strings';
-  $('select-mode').hidden=!schema||(!selectionMode&&!experiencePreferences.allows('workbench.bulk-edit'));
+  $('select-mode').hidden=direct||!schema||(!selectionMode&&!experiencePreferences.allows('workbench.bulk-edit'));
   if(editor?.kind==='schema'&&!$('inspector').hidden){
     const sourceAvailable=editor.tab==='source'||experiencePreferences.allows('workbench.schema-source');
     $('source-tab').hidden=!sourceAvailable;$('inspector-tabs').hidden=!sourceAvailable;
@@ -437,6 +458,10 @@ function markNav() {
   $('bench-knots').disabled = !schema; $('bench-fields').disabled = !schema; $('columns').disabled = !schema; $('field-order').disabled = !schema; $('page-fields').disabled = !schema; $('new').disabled = !schema;
   $('export-string').disabled = !stringName;
   $('remove-string').disabled = !stringName;
+  if(direct){
+    for(const id of ['bench-fields','columns','field-order','new-string','page-fields','remove-string','select-mode','save-structure'])$(id).hidden=true;
+    $('workspace-hint').textContent='Fictional device project. Save writes directly to this browser. Fields, bulk operations and publishing are not available in this checkpoint.';
+  }
 }
 async function renderNav(nextManifest) {
   manifest = nextManifest || await projectContext.records.config();
@@ -583,6 +608,7 @@ function toggleSelection(key,event={}){
   selectionAnchor=key;selectionChanged(key);
 }
 function toggleSelectionMode(){
+  if(direct)return;
   if(uiBusy||!schema)return;
   if(selectionMode){leaveSelection();return;}
   if(!experiencePreferences.allows('workbench.bulk-edit'))return;
@@ -822,7 +848,7 @@ function renderRecords() {
   if (!schema) {
     recordSnapshot=null;editorialFilter='all';
     const nodes=[];
-    if(manifest&&!Object.keys(manifest.strings).length){const empty=el('div',null,'empty');empty.append(el('h3','No strings'),button('New string',newString));nodes.push(empty);}
+    if(!direct&&manifest&&!Object.keys(manifest.strings).length){const empty=el('div',null,'empty');empty.append(el('h3','No strings'),button('New string',newString));nodes.push(empty);}
     replaceRecords(...nodes);
     return;
   }
@@ -890,6 +916,7 @@ function defaults() {
   return values;
 }
 function readyBase(){
+  if(direct)return null;
   const pending=knott.changes().find(file=>file.path===manifest?.strings?.[stringName]?.data);
   if(!pending){readyBaseCache=null;return null;}
   if(readyBaseCache?.path===pending.path&&readyBaseCache.source===pending.base)return readyBaseCache.records;
@@ -900,7 +927,7 @@ function recordIsReady(record,baseline=readyBase()){
   return !!baseline&&!sameData(record,baseline.get(record.id));
 }
 function renderEditorialFilter(drafts,ready,published){
-  const host=$('knot-status-filter');host.hidden=!drafts&&!ready&&editorialFilter==='all';
+  const host=$('knot-status-filter');host.hidden=direct||(!drafts&&!ready&&editorialFilter==='all');
   if(host.hidden)return;
   const signature=JSON.stringify([drafts,ready,published,editorialFilter]);
   if(host.dataset.signature===signature)return;
@@ -994,11 +1021,12 @@ async function renderEditor() {
     const label = el('label','YAML source','field-label'), source = el('textarea',null,'source-editor'); source.id = 'yaml-source'; label.htmlFor = source.id;
     source.value = current.source ?? stringify(current.data); current.source = source.value; source.spellcheck = false;
     source.addEventListener('input',()=>{ current.source = source.value; modified(); });
-    const head=el('div',null,'field-head');head.append(label,helpHint('Saving normalises YAML formatting and removes comments.'));$('detail').append(head,source); 
+    const head=el('div',null,'field-head');head.append(label,helpHint(direct?'Saving updates stored values. YAML comments are not stored.':'Saving normalises YAML formatting and removes comments.'));$('detail').append(head,source); 
   } else if (isRecord) {
-    const form = await recordFields(schema,current.data,knott,modified,{source:stringName,quickAdd:{labels:Object.fromEntries(Object.entries(manifest.strings).map(([key,def])=>[key,def.label||key])),open:safe((field,reference,trigger)=>quickAddToRecord(current,field,reference,trigger))}});
+    const form = await recordFields(schema,current.data,knott,modified,{source:stringName,quickAdd:direct?undefined:{labels:Object.fromEntries(Object.entries(manifest.strings).map(([key,def])=>[key,def.label||key])),open:safe((field,reference,trigger)=>quickAddToRecord(current,field,reference,trigger))}});
     if (editor !== current || ticket!==renderTicket || current.tab!=='form') return;
     current.form = form; $('detail').append(form);
+    if(!direct){
     const pageOptions=el('div',null,'page-options'), pageHead=el('div',null,'field-head');
     let slugInput;
     const entryOnly=toggle('Entry only',current.data.entryOnly===true,checked=>{
@@ -1018,12 +1046,13 @@ async function renderEditor() {
       slug.input.name = 'slug'; slug.input.spellcheck = false; slug.input.disabled=current.data.entryOnly===true;slugInput=slug.input;pageOptions.append(slug.wrapper);
     }
     form.append(pageOptions);
+    }
   } else await renderStructure(current,ticket);
   if (editor !== current || ticket!==renderTicket) return;
   const actions = $('inspector-actions');
   if (isRecord && current.originalId && !current.draftId) {
     $('record-menu').hidden = false;
-    $('record-actions').append(button('Delete',safe(async()=>{
+    if(!direct)$('record-actions').append(button('Delete',safe(async()=>{
       if (!confirm(`Delete “${titleOf(current.data)}”? This change will be a local draft until committed.`)) return;
       await operation(async()=>{await projectContext.records.remove(stringName,current.originalId,{provenance:{source:'workbench',origin:'remove'}}); editor = null; dismiss(true); await reloadCollection();}); notify(draftNotice('Knot removal saved'),'success');
     }),'quiet','trash'));
@@ -1035,7 +1064,9 @@ async function renderEditor() {
       await openRecord(copy,true,true);
     }),'quiet','copy'));
   }
-  if(isRecord){
+  if(isRecord&&direct){
+    const save=button('Save',safe(saveEditor),'primary','floppy-disk');save.title='Save this knot on this device';actions.append(save);
+  }else if(isRecord){
     if(current.draftId){$('record-menu').hidden=false;$('record-actions').append(button('Discard draft',safe(discardEditorial),'quiet','file-x'));}
     if(current.originalId&&recordIsReady(current.base||current.data))$('detail').append(el('p','An earlier approved revision is pending publication. Saving unfinished edits does not withdraw it. Mark ready again to replace it.','field-hint'));
     const draft=button('Save draft',safe(saveEditorial),'quiet','floppy-disk');draft.title='Keep incomplete work in this browser';actions.append(draft);
@@ -1047,8 +1078,8 @@ async function saveEditor() {
   if (uiBusy || !editor || !['record','schema'].includes(editor.kind)) return;
   const current=editor;let cleanupWarning, completedKeys=[];
   if (current.tab === 'form' && current.form && !current.form.reportValidity()) return;
-  if(current.kind==='record'&&!visibleEditorialScope(current.scope))throw new Error('The repository or branch changed. Reopen this knot in the correct destination.');
-  if(current.kind==='record'&&current.scope===localEditorialScope&&current.scope!==editorialScope()&&!confirm(`Mark this unassigned local edit ready for ${repoSettings.owner}/${repoSettings.repo} (${repoSettings.branch})?`))return;
+  if(!direct&&current.kind==='record'&&!visibleEditorialScope(current.scope))throw new Error('The repository or branch changed. Reopen this knot in the correct destination.');
+  if(!direct&&current.kind==='record'&&current.scope===localEditorialScope&&current.scope!==editorialScope()&&!confirm(`Mark this unassigned local edit ready for ${repoSettings.owner}/${repoSettings.repo} (${repoSettings.branch})?`))return;
   if(current.draftId){const latest=editorialStore(current.scope).read().find(d=>d.id===current.draftId);if(latest?.revision!==current.draftRevision)throw new Error('This draft changed in another tab. Reopen it before marking ready.');}
   if(!manifest.strings[stringName])throw new Error('This String no longer exists. Your form is unchanged.');
   applySource();
@@ -1058,19 +1089,8 @@ async function saveEditor() {
   }
   await operation(async()=>{
     if (current.kind === 'record') {
-      for(const field of schema.fields) if(Array.isArray(current.data[field.name])) current.data[field.name]=orderedList(field,current.data[field.name]);
-      let record;
-      if (current.originalId) {
-        if (current.data.id !== current.originalId) throw new Error('A knot id is stable and cannot be changed.');
-        if(current.draftId)await projectContext.records.refresh(stringName);
-        const dataPath=manifest.strings[stringName].data, expected=await knott.readFile(dataPath);
-        const records = parse(expected), index = records.findIndex(item=>item.id===current.originalId);
-        if (index<0) throw new Error('This knot no longer exists. Close the inspector and reload the string.');
-        if(!sameData(current.base,records[index]))throw new Error('The underlying knot changed since this draft was created. Your draft is preserved. Review the current version before copying or merging your edits.');
-        record = structuredClone(current.data); records[index] = record;
-        await knott.stageFile(dataPath,stringify(records),{expected,provenance:{source:'workbench',origin:'mark-ready'}});
-      } else record=await projectContext.records.add(stringName,current.draftId&&!current.data.id?{...current.data,id:current.draftId}:current.data,{provenance:{source:'workbench',origin:'mark-ready'}});
-      current.data=record; completedKeys=[record.id]; current.originalId=record.id; selected=record.id;current.base=structuredClone(record);current.ready=true;
+      const record=await commitKnotEdit({context:projectContext,string:stringName,schema,data:current.data,originalId:current.originalId,base:current.base,draftId:current.draftId,dataPath:manifest.strings[stringName].data});
+      current.data=record; completedKeys=[record.id]; current.originalId=record.id; selected=record.id;current.base=structuredClone(record);current.ready=!direct;
       if(current.draftId){
         try{editorialStore(current.scope).remove(current.draftId,current.draftRevision);}catch(error){cleanupWarning=`Knot marked ready, but the unfinished draft could not be removed. Do not mark the same draft ready again: ${error.message}`;}
         current.draftId=null;current.draftRevision=null;current.editorial=false;
@@ -1084,7 +1104,7 @@ async function saveEditor() {
   if(current.kind==='schema'&&bench!=='strings')completedKeys=[];
   const visible=acknowledgeRows(completedKeys);
   const hidden=completedKeys.length>visible?' Some saved entries are hidden by the current filter.':'';
-  notify(cleanupWarning||(current.kind==='record'?draftNotice('Marked ready for publication'):draftNotice('Saved'))+hidden,cleanupWarning?'error':'success');
+  notify(cleanupWarning||(direct?'Saved on this device.':current.kind==='record'?draftNotice('Marked ready for publication'):draftNotice('Saved'))+hidden,cleanupWarning?'error':'success');
 }
 async function reloadCollection() {
   await renderNav();
@@ -1336,6 +1356,7 @@ async function openStructure({skipGuard=false}={}) {
   selected=null;editor={kind:'schema',data:structuredClone(schema),dirty:false,tab:'form',source:null,originalKeys:new Set(schema.fields.map(f=>f.name)),openField:null};$('inspector').hidden=true;renderRecords();
 }
 async function openLayout(mode) {
+  if(direct)return;
   if(uiBusy||!schema)return;
   if(selectionMode||editor?.kind!=='schema') {
     if(!canLeave())return;
@@ -1346,6 +1367,7 @@ async function openLayout(mode) {
   await renderEditor();
 }
 async function switchBench(next) {
+  if(direct&&next!=='knots')return;
   if(uiBusy||!schema)return;
   if(selectionMode&&next==='strings'&&bench==='strings')return;
   if(next==='strings'&&editor?.kind==='schema') {
@@ -1356,6 +1378,7 @@ async function switchBench(next) {
   else{dismiss(true);$('search').value='';searchState(false);renderRecords();}
 }
 async function removeCurrentString() {
+  if(direct)return;
   if(!stringName||!canLeave())return;
   const name=stringName, label=manifest.strings[name].label||name;
   if(editorialDrafts().some(d=>d.string===name))throw new Error('This String contains unfinished drafts. Mark them ready or discard them before removing the String.');
@@ -1369,6 +1392,7 @@ async function removeCurrentString() {
   notify(draftNotice(`Removed ${label} from the project`),'success');
 }
 function newString() {
+  if(direct)return;
   if(!canLeave())return;
   editor={kind:'new-string',dirty:false}; bench='knots';selected=null;markNav();panel('New string');
   let label='',key='',keyEdited=false;
@@ -1402,8 +1426,9 @@ function appearance(section='appearance') {
   if(uiBusy||!sectionAllowed(section))return;
   if(projectEditor?.kind==='appearance'&&settingsVisible){projectEditor.showSection(section);return;}
   const manifest=projectManifest;
-  const current = projectPanel('Appearance', 'appearance');
+  const current = projectPanel('Appearance', direct?section:'appearance');
   if (!current) return;
+  if(direct)current.kind='appearance';
   const experience=el('section',null,'settings-form-section');
   const comparison=el('fieldset',null,'experience-comparison');
   comparison.append(el('legend','Authoring level','field-label'));
@@ -1491,8 +1516,8 @@ function appearance(section='appearance') {
   });
   const save = button('Save', saveAppearance, 'primary', 'floppy-disk');
   save.id = 'appearance-save'; save.disabled = true;
-  current.save = saveAppearance;
-  website = mountSiteAppearance({
+  if(!direct)current.save = saveAppearance;
+  if(!direct)website = mountSiteAppearance({
     host: websiteHost, knott, fabric: manifest.fabric, manifest, projectRoot,
     isCurrent: () => projectEditor === current,
     onChange: ({dirty, checking}) => {
@@ -1503,12 +1528,12 @@ function appearance(section='appearance') {
     },
     onError: showError
   });
-  const scope=el('span','Project settings · Save stages changes locally','field-hint');
-  $('project-actions').append(scope,el('span', null, 'grow'), button('Done', () => closeProject(), ''), save);
+  const scope=el('span',direct?'Local preferences apply immediately.':'Project settings · Save stages changes locally','field-hint');
+  $('project-actions').append(scope,el('span', null, 'grow'), button('Done', () => closeProject(), ''));if(!direct)$('project-actions').append(save);
   current.showSection=section=>{
-    activeSection=section;const local=['experience','preferences','accessibility'].includes(section);experience.hidden=section!=='experience';preferences.hidden=section!=='preferences';accessibility.hidden=section!=='accessibility';websiteHost.hidden=local;save.hidden=local&&!website.dirty;
-    website.showSection(local?'appearance':section);
-    scope.textContent=local?(website.dirty?'Local preferences apply immediately. Website changes are pending.':'Local preferences apply immediately.'):'Project settings · Save stages changes locally';
+    activeSection=section;const local=['experience','preferences','accessibility'].includes(section);experience.hidden=section!=='experience';preferences.hidden=section!=='preferences';accessibility.hidden=section!=='accessibility';websiteHost.hidden=local;save.hidden=local&&!website?.dirty;
+    website?.showSection(local?'appearance':section);
+    scope.textContent=local?(website?.dirty?'Local preferences apply immediately. Website changes are pending.':'Local preferences apply immediately.'):'Project settings · Save stages changes locally';
     selectSettingsSection(section,({experience:'Experience',preferences:'Preferences',accessibility:'Accessibility',appearance:'Appearance',content:'Content',connections:'Connections',regions:'Regions',mappings:'Field mappings',advanced:'Advanced'})[section]);
     if(document.activeElement!==$('settings-section-select'))$(websiteSections[section]).focus();
   };
@@ -1637,7 +1662,13 @@ function openStorage(){
   if(!projectPanel('Storage','storage'))return;
   const root=$('project-detail'),section=el('section',null,'settings-form-section');
   const active=el('div',null,'settings-field-group');
-  active.append(el('h3','Current project'),el('div',projectContext.kind==='repository'?'Repository':'Device','field-label'),el('p','Active for this authoring project. Records are staged and published through Git.','hint'));
+  active.append(el('h3','Current project'),el('div',direct?'Device':'Repository','field-label'),el('p',direct?'Fictional test project. Records are saved on this device. No repository or server is connected.':'Active for this authoring project. Records are staged and published through Git.','hint'));
+  if(direct){
+    const backups=el('div',null,'settings-field-group'),actions=el('div',null,'structure-actions');
+    actions.append(button('Export backup',safe(async()=>{const text=await projectContext.exportBackup();download('knott-device-authoring-test.backup.json',text,'application/json');}),'','file-export'));
+    backups.append(el('h3','Backup'),actions,el('p','Export only this fictional device project. No records are published.','hint'));
+    section.append(active,backups);root.append(section);return;
+  }
   const applications=el('div',null,'settings-field-group');
   applications.append(el('h3','Device applications'),el('p','Standalone Fabric applications store records separately from this repository. Device storage and optional synchronisation are configured in the application.','hint'));
   function action(label,href,iconName,hint){
@@ -1774,7 +1805,7 @@ function renderUpdates(current){
   root.replaceChildren();current.updateCheck.disabled=state.status==='checking';
   if(updateReceipt){renderUpdateReceipt(root);return;}
   const versions=el('div',null,'update-versions');
-  for(const [label,value] of [['Installed version','1.6.0-alpha.1'],['Available stable version',plan?.latest?.version||'—']]){
+  for(const [label,value] of [['Installed version','1.6.0-alpha.2'],['Available stable version',plan?.latest?.version||'—']]){
     const col=el('div');col.append(el('p',label,'muted'),el('h3',value));versions.append(col);
   }root.append(versions,el('p',`Development checkpoint. Stable release discovery uses ${installedRelease} as its baseline. Use checked terminal overlays on this branch.`, 'hint'));
   if(state.status==='idle')root.append(el('p','Not checked yet.'));
@@ -1987,6 +2018,7 @@ async function reviewGitHubChanges({changes=knott.changes(),reviewState,review}=
   updateApply();
 }
 function showCommit({reviewState}={}) {
+  if(direct)return;
   const publishing=publishingEnabled();
   const current=projectPanel(publishing?'Publish changes':'Commit changes','commit');if(!current)return;
   const changes=knott.changes();
@@ -2070,12 +2102,12 @@ $('list-view').onclick=()=>{view='list';renderRecords();};$('table-view').onclic
 $('select-mode').onclick=toggleSelectionMode;
 function closeEditor(){if(uiBusy)return;if(isSelectionEditor()){if(!canLeave())return;editor=bench==='strings'?schemaListEditor():null;$('inspector').hidden=true;renderRecords();return;}if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderRecords();}catch(error){showError(error);}return;}dismiss();}
 $('close').onclick=closeEditor;$('form-tab').onclick=safe(()=>switchEditorTab('form'));$('source-tab').onclick=safe(()=>switchEditorTab('source'));
-$('publishing-menu').onclick=safe(openRepository);$('settings-menu').onclick=safe(()=>appearance());
+$('publishing-menu').onclick=safe(openRepository);$('settings-menu').onclick=safe(()=>direct?openStorage():appearance());
 $('fabric-view').onclick=safe(()=>switchWorkspace('fabric'));
 for(const [section,id] of Object.entries(websiteSections))$(id).onclick=safe(()=>appearance(section));
 $('configuration').onclick=safe(configuration);$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
 $('getting-started').onclick=openGettingStarted;
-$('connection-button').onclick=safe(openRepository);
+$('connection-button').onclick=safe(()=>direct?openStorage():openRepository());
 $('publishing-settings').onclick=safe(openPublishing);$('storage-settings').onclick=safe(openStorage);
 $('settings-section-select').onchange=async()=>{
   const selector=$('settings-section-select'),target=selector.value;
@@ -2089,14 +2121,14 @@ $('loom-view').onclick=safe(()=>switchWorkspace('loom'));
 $('project-close').onclick=()=>closeProject();
 $('project-dialog').addEventListener('cancel',event=>{event.preventDefault();closeProject();});
 $('new-string').onclick=newString;$('remove-string').onclick=safe(removeCurrentString);
-$('export-string').onclick=safe(async()=>{if(stringName)download(`${stringName}.yaml`,await knott.readFile(manifest.strings[stringName].data),'text/yaml');});
+$('export-string').onclick=safe(async()=>{if(stringName)download(`${stringName}.yaml`,direct?stringify(await projectContext.records.get(stringName)):await knott.readFile(manifest.strings[stringName].data),'text/yaml');});
 document.addEventListener('click',event=>{document.querySelectorAll('details.menu[open],details.field-help[open]').forEach(menu=>{if(!menu.contains(event.target)||event.target.closest('.menu-popover button,.menu-popover a'))menu.open=false;});});
 document.addEventListener('focusin',event=>{
   if($('workspace').contains(event.target))workspaceFocus.workbench=event.target;
   if($('loom-workspace').contains(event.target))workspaceFocus.loom=event.target;
 });
-window.addEventListener('storage',event=>{if(event.key===editorialStore().key||event.key===editorialStore(localEditorialScope).key){if(schema&&bench==='knots')renderRecords();}});
-window.addEventListener('beforeunload',event=>{if(workspacesDirty()||projectEditor?.dirty||(!projectContext.records.status().storageAvailable && knott.changes().length)){event.preventDefault();event.returnValue='';}});
+window.addEventListener('storage',event=>{if(direct)return;if(event.key===editorialStore().key||event.key===editorialStore(localEditorialScope).key){if(schema&&bench==='knots')renderRecords();}});
+window.addEventListener('beforeunload',event=>{if(workspacesDirty()||projectEditor?.dirty||(!direct&&!projectContext.records.status().storageAvailable && knott.changes().length)){event.preventDefault();event.returnValue='';}});
 document.addEventListener('keydown',event=>{
   if(!workspaceStarted||event.defaultPrevented||document.querySelector('.markdown-reference-dialog[open],.quick-add-dialog[open]'))return;
   if(event.key==='Escape'){
@@ -2112,13 +2144,14 @@ document.addEventListener('keydown',event=>{
     if(projectEditor)return projectEditor.save?.();
     if(activeWorkspace==='loom')return safe(()=>loom?.save())();
     if(activeWorkspace==='fabric')return safe(()=>fabricPages?.save())();
-    if(editor?.kind==='record')return safe(saveEditorial)();
+    if(editor?.kind==='record')return safe(direct?saveEditor:saveEditorial)();
     if(editor?.kind==='sequence'&&editor.dirty)return safe(()=>saveSequence(editor,false))();
     if(editor?.kind==='selection'&&editor.dirty)return safe(()=>applyBulkSelection(editor,false))();
     if(editor?.kind==='field-selection'&&editor.dirty)return safe(()=>applyFieldSelection(editor,'edit'))();
     if(editor?.kind==='schema'&&(editor.dirty||!$('inspector').hidden))return safe(saveEditor)();
   }
 });
+if(!direct){
 try{repoSettings=repositoryDetails(JSON.parse(localStorage.getItem(repositorySettingsKey) || localStorage.getItem('knott-repository') || '{}'));}catch{}
 const savedConnection=repositorySession.load();if(savedConnection)repoSettings=repositoryDetails(savedConnection);
 try {
@@ -2126,9 +2159,19 @@ try {
   const prefix=`https://github.com/${encodeURIComponent(repoSettings.owner)}/${encodeURIComponent(repoSettings.repo)}/actions/`;
   if(saved&&/^[a-f0-9]{40,64}$/i.test(saved.sha||'')&&typeof saved.label==='string'&&typeof saved.url==='string'&&saved.url.startsWith(prefix)&&/^[a-z0-9_.-]+\.ya?ml$/i.test(saved.workflow||''))publication=saved;
 }catch{}
+}
 async function startWorkspace(){
   if(workspaceStarted)return;
-  workspaceStarted=true;document.body.dataset.access='ready';$('project-sign-out').hidden=!projectAccess?.enabled;$('project-sign-out-group').hidden=!projectAccess?.enabled;
+  workspaceStarted=true;
+  if(direct){
+    for(const id of ['loom-view','fabric-view','publishing-menu','getting-started','report-issue','project-sign-out-group','update-notice']){$(id).hidden=true;$(id).disabled=true;}
+    // Do not render unused Settings section headings or empty groups.
+    updateSettingsAvailability();
+    for(const group of $('settings-section-select').querySelectorAll('optgroup'))group.hidden=!group.querySelectorAll('option').length;
+    const sections=$('settings-tabs');for(const heading of sections.querySelectorAll('h2'))if(heading.textContent==='Website')heading.hidden=true;
+    const wordmark=document.querySelector('.wordmark');if(wordmark)wordmark.href='./?context=device-test';
+  }
+  document.body.dataset.access='ready';$('project-sign-out').hidden=!projectAccess?.enabled;$('project-sign-out-group').hidden=!projectAccess?.enabled;
 projectContext.records.subscribe('*',queueBenchChange);
 try{
   await renderNav();const first=Object.keys(manifest.strings)[0];
@@ -2136,16 +2179,17 @@ try{
   const parameters = new URLSearchParams(globalThis.location?.search || '');
   if (parameters.get('view') === 'loom') await switchWorkspace('loom');
   if (parameters.get('view') === 'fabric') await switchWorkspace('fabric');
-  if (parameters.get('setup') === '1') openGettingStarted();
+  if (!direct&&parameters.get('setup') === '1') openGettingStarted();
 }catch(error){$('heading').textContent='Unable to load';showError(error);}
 
-  preloadLoom();
-  void reconnectSavedRepository();
-  if(updateChecks.automatic)void updates.check();
+  if(!direct){preloadLoom();void reconnectSavedRepository();if(updateChecks.automatic)void updates.check();}
 }
 try{
+  if(direct)await startWorkspace();
+  else{
   const authentication=await publishedAuthentication();let session,device;try{session=globalThis.sessionStorage;}catch{}try{device=globalThis.localStorage;}catch{}
   projectAccess=createProjectAccess({project:projectRoot,authentication,session,device});
   if(projectAccess.signedIn())await startWorkspace();
   else {$('local-lock-status').textContent='';$('local-lock-form').hidden=false;$('project-login-username').focus();}
-}catch(error){$('local-lock-status').textContent=`${error.message} Check knott.yaml or return to the website.`;}
+  }
+}catch(error){$('local-lock-status').textContent=direct?error.message:`${error.message} Check knott.yaml or return to the website.`;}

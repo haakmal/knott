@@ -59,3 +59,5 @@ See [Persistence architecture](persistence.md) and [Record events](record-events
 ## 1.6 development checkpoint
 
 The alpha.1 development checkout can generate only the byte-identical stable Vitals 01.0 reference (verified against its published manifest). There is no new application builder or authoring deployment in this checkpoint. See [Project context](project-context.md).
+
+Alpha.2 introduces a loopback-only, fictional device Workbench acceptance context; it is not a live Vitals authoring route. The stable reference starter remains byte-identical and is still generated as Knott 1.5.0. See [Project context](project-context.md) for the direct-record test. No deployment update is needed.

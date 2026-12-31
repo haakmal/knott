@@ -1,6 +1,6 @@
 # Persistence architecture
 
-Development note (1.6.0-alpha.1): the [project context audit](project-context.md) describes the existing repository and device boundaries and the new explicit context seam. The historical 1.4 architecture below remains the basis of 1.5; for the stable Vitals reference and synchronisation setup see [Standalone applications](standalone-applications.md). No new storage or schema migration is introduced here.
+Development note (1.6.0-alpha.1–2): the [project context audit](project-context.md) describes the existing repository and device boundaries and the new explicit context seam. The historical 1.4 architecture below remains the basis of 1.5; for the stable Vitals reference and synchronisation setup see [Standalone applications](standalone-applications.md). Alpha.2 reuses the existing Workbench in a fictional device context. No new storage or schema migration is introduced here.
 
 Stable Knott 1.4.0. Repository-backed authoring continues unchanged. Standalone device applications explicitly initialize a device project; optional server replication never becomes a prerequisite for recording. There is no central service or account system. The Storage section in Settings describes the current repository authoring mode rather than offering an unsafe migration switch.
 

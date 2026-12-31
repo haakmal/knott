@@ -105,3 +105,7 @@ Vitals is a separate mobile-first, monochrome application shell with flat native
 ## 1.6.0-alpha.1 Storage consistency
 
 Storage uses existing Settings form groups, dividers, field widths, bordered action links, built-in icons and muted contextual hints. No new CSS, standalone cards, repeated navigation or mode controls. Maintain keyboard focus, narrow layout, density and contrast behavior. The repository context is stated explicitly; links do not imply a live application connection. Test both authoring levels, desktop and narrow layouts in light/dark mode; DOM regression checks establish structure and link behavior, not visual correctness.
+
+## 1.6.0-alpha.2 — Portable Knot inspector
+
+The existing Workbench browser, inspector, Form/Source tabs, controls, feedback and Settings sections are reused in the explicit fictional device context. No new stylesheet, alternative workspace or new editor. The inspector uses Save with the existing floppy-disk icon rather than repository-specific draft/ready actions. Local display preferences and accessibility retain their existing patterns. Storage identifies the current context and exposes only its applicable backup action. Unsupported structural/bulk/publishing controls are hidden rather than staged into an unrelated repository. Native desktop/mobile, comfortable/compact, light/dark, focus, long labels, stale-edit error feedback and unfinished-edit protection are local acceptance criteria. See [Project context](project-context.md) for the isolated loopback route and its limits.
