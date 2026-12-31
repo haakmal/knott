@@ -11,7 +11,7 @@ import {chainPath} from './chains.js?v=1.5.0-alpha.4';
 // stable record adapter is deliberately left untouched during this checkpoint.
 const copy=structuredClone;
 const fail=(message,code='DEVICE_STRUCTURE')=>Object.assign(new Error(message),{code});
-async function withState({projectKey,indexedDB=globalThis.indexedDB},mode,operation){
+export async function withDeviceState({projectKey,indexedDB=globalThis.indexedDB},mode,operation){
   if(typeof projectKey!=='string'||!projectKey.trim()||projectKey.length>512||!indexedDB?.open)throw fail('An explicit device project and IndexedDB are required.');
   const db=await new Promise((resolve,reject)=>{let blocked=false;const req=indexedDB.open(`knott:device:v1:${projectKey}`,1);
     req.onupgradeneeded=()=>{if(blocked){req.transaction.abort();return;}req.result.createObjectStore('state');};
@@ -32,7 +32,7 @@ function localSnapshot(raw,projectKey){
 }
 /** Read persisted definitions explicitly. Absence is not a replacement request. */
 export async function readLocalDeviceStructure(options){
-  const raw=await withState(options,'readonly',s=>s);
+  const raw=await withDeviceState(options,'readonly',s=>s);
   if(raw===undefined)return null;
   const snapshot=localSnapshot(raw,options.projectKey);await validateCompleteDeviceSnapshot(snapshot);
   return {config:copy(snapshot.config),schemas:copy(snapshot.schemas)};
@@ -46,8 +46,8 @@ function ensureNewFields(old,next,rows){
   }
   return after.slice(before.length).map(f=>f.name);
 }
-function checkPaths(config){const paths=new Set([config.weaves||'fabric/weaves/saved.yaml',chainPath,'knott.yaml']);for(const d of Object.values(config.strings))for(const p of [d.schema,d.data]){if(typeof p!=='string'||paths.has(p))throw fail('String definition paths must be distinct.');paths.add(p);}}
-async function validateReferences(snapshot){for(const schema of Object.values(snapshot.schemas))for(const {field} of referenceSpecs(schema)){const target=snapshot.schemas[field.string];if(!target)throw fail(`Unknown reference String: ${field.string}.`);validateConditions(field.filters||[],target);if(field.display&&field.display!=='id'&&!target.fields.some(f=>f.name===field.display))throw fail(`Unknown reference display Field: ${field.display}.`);}}
+export function checkPaths(config){const paths=new Set([config.weaves||'fabric/weaves/saved.yaml',chainPath,'knott.yaml']);for(const d of Object.values(config.strings))for(const p of [d.schema,d.data]){if(typeof p!=='string'||paths.has(p))throw fail('String definition paths must be distinct.');paths.add(p);}}
+export async function validateReferences(snapshot){for(const schema of Object.values(snapshot.schemas))for(const {field} of referenceSpecs(schema)){const target=snapshot.schemas[field.string];if(!target)throw fail(`Unknown reference String: ${field.string}.`);validateConditions(field.filters||[],target);if(field.display&&field.display!=='id'&&!target.fields.some(f=>f.name===field.display))throw fail(`Unknown reference display Field: ${field.display}.`);}}
 /** Review against the opened record client; only an opaque issued review may
  * be applied. Any record, definition or receipt change invalidates review. */
 export function createDeviceStructureAccess({projectKey,indexedDB,client}={}){
@@ -56,7 +56,7 @@ export function createDeviceStructureAccess({projectKey,indexedDB,client}={}){
   async function review(change){
     validateData(change);change=copy(change);const base=await client.exportSnapshot();
     if(base.projectKey!==projectKey)throw fail('Device project identity differs.');
-    const raw=await withState(options,'readonly',s=>s),current=localSnapshot(raw,projectKey);
+    const raw=await withDeviceState(options,'readonly',s=>s),current=localSnapshot(raw,projectKey);
     if(!sameData(base,current))throw fail('Project changed during review. Reopen and retry.','DEVICE_CONFLICT');
     await validateCompleteDeviceSnapshot(base);const next=copy(base);let summary;
     if(change.kind==='add-string'){
@@ -76,7 +76,7 @@ export function createDeviceStructureAccess({projectKey,indexedDB,client}={}){
   }
   async function apply(plan){
     const entry=reviews.get(plan);if(!entry)throw fail('Review this structure change before applying.');
-    await withState(options,'readwrite',(raw,store)=>{localSnapshot(raw,projectKey);if(!sameData(raw,entry.raw))throw fail('Project changed after review. Nothing was saved. Reopen and review again.','DEVICE_CONFLICT');store.put(Object.hasOwn(raw,'_sync')?{...entry.next,_sync:raw._sync}:entry.next,'project');});
+    await withDeviceState(options,'readwrite',(raw,store)=>{localSnapshot(raw,projectKey);if(!sameData(raw,entry.raw))throw fail('Project changed after review. Nothing was saved. Reopen and review again.','DEVICE_CONFLICT');store.put(Object.hasOwn(raw,'_sync')?{...entry.next,_sync:raw._sync}:entry.next,'project');});
     reviews.delete(plan);return {revision:entry.next.revision,reopen:true};
   }
   return Object.freeze({review,apply});
