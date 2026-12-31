@@ -1,6 +1,6 @@
 import {validateCompleteDeviceSnapshot} from './device-record-adapter.js?v=1.5.0-alpha.4';
 import {snapshotDigest,validateSyncEnvelope,reconcileSnapshots,syncLimit} from './device-sync.js?v=1.5.0-alpha.4';
-import {withDeviceState,checkPaths,validateReferences} from './device-structure.js?v=1.6.0-alpha.3.1';
+import {withDeviceState,checkPaths,validateReferences} from './device-structure.js?v=1.6.0-alpha.4';
 import {sameData} from './layout.js';
 import {validKey} from './validation.js?v=1.5.0-alpha.2';
 import {validateData} from './yaml.js';

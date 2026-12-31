@@ -1,6 +1,6 @@
 import {openDeviceProject} from '../core/device-project.js?v=1.5.0-alpha.4';
-import {deviceProjectContext} from '../core/project-context.js?v=1.6.0-alpha.3';
-import {readLocalDeviceStructure} from '../core/device-structure.js?v=1.6.0-alpha.3';
+import {deviceProjectContext} from '../core/project-context.js?v=1.6.0-alpha.4';
+import {readLocalDeviceStructure} from '../core/device-structure.js?v=1.6.0-alpha.4';
 // A fixed, fictional, loopback-only acceptance project. Never import repository
 // records, accept a URL-supplied key, or reuse a live application database.
 export const projectKey='knott-1.6-alpha2-workbench-fixture';
@@ -10,5 +10,5 @@ const records={observations:[{id:'sample-a',title:'Fictional sample',date:'2026-
 export async function openAuthoringFixture({indexedDB=globalThis.indexedDB}={}){
   const stored=await readLocalDeviceStructure({projectKey,indexedDB});
   const project=await openDeviceProject({scope:{querySelectorAll:()=>[]},projectKey,config:stored?.config??config,schemas:stored?.schemas??schemas,records:stored?{}:records,indexedDB});
-  try{return await deviceProjectContext({project,projectKey,localStructure:true,indexedDB});}catch(error){project.close();throw error;}
+  try{return await deviceProjectContext({project,projectKey,localStructure:true,localDefinitions:true,indexedDB});}catch(error){project.close();throw error;}
 }

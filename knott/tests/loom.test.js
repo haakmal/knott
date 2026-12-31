@@ -1259,3 +1259,16 @@ await test('Loom authors a Watcher and simulates it without writes; placed Watch
     await v.knott.add('plays',{id:'watcher-ui-example',game_id:'azul',date:'2026-12-31',players:3});for(let i=0;i<25&&!host.textContent.includes('created · completed');i++)await settle();assert.match(host.textContent,/created · completed/);assert.equal((await v.knott.get('plays')).length,5);await click(host,'Stop Watcher');await v.knott.add('plays',{id:'watcher-ui-disabled',game_id:'azul',date:'2026-12-31',players:3});await settle();assert.equal((await v.knott.get('plays')).length,6);dispose();
   }finally{confirmation=true;v.controller.destroy();}
 });
+
+await test('the existing Loom saves local definitions, hides repository embeds and retains a stale device form',async()=>{
+ const {openAuthoringFixture}=await import('./device-authoring-fixture.js');const {indexedDBModel}=await import('./fixtures/indexeddb-model.js');const {loadWeaves}=await import('../../fabric/weaves/runtime.js');
+ const db=indexedDBModel(),a=await openAuthoringFixture({indexedDB:db}),b=await openAuthoringFixture({indexedDB:db});const host=new Element('main'),notices=[];
+ let controller=await mountLoom({host,knott:a.definitionAuthoring,notify:(message,kind)=>notices.push({message,kind})});
+ const edit=async(name,value,event='input')=>{const node=[...host.querySelectorAll('input,select')].find(n=>n.name===name);assert.ok(node,name);node.value=value;await node.fire(event);};
+ try{
+  await host.querySelector('#loom-new').fire('click');await edit('name','Local observations');await edit('type','counter','change');
+  await controller.save();assert.equal((await loadWeaves(a.definitionAuthoring))[0].name,'Local observations');assert.match(notices.at(-1).message,/saved on this device/);assert.equal(host.querySelector('.loom-embed-actions').hidden,true);assert.equal(controller.isDirty(),false);
+  const raw=await b.readDefinition('fabric/weaves/saved.yaml'),latest=await loadWeaves(b.definitionAuthoring);await edit('name','Unsaved local name');latest[0].name='Other tab name';await b.definitionAuthoring.saveDefinition('fabric/weaves/saved.yaml',stringify(latest),{expected:raw});assert.equal(await controller.save(),false);assert.match(notices.at(-1).message,/changed elsewhere/);assert.equal(controller.isDirty(),true);assert.equal([...host.querySelectorAll('input')].find(n=>n.name==='name').value,'Unsaved local name');
+  controller.destroy();controller=await mountLoom({host,knott:a.definitionAuthoring});assert.equal([...host.querySelectorAll('input')].find(n=>n.name==='name').value,'Other tab name');assert.equal((await a.records.get('observations')).length,1);
+ }finally{controller.destroy();a.close();b.close();}
+});

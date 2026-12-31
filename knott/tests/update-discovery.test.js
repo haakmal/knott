@@ -6,7 +6,7 @@ const release=(version,baseRelease,extra={})=>({version,baseRelease,kind:'checke
 const catalogue=(...releases)=>({format:1,releases});
 test('development version matches status and retains stable browser discovery baseline',async()=>{
   const version=JSON.parse(await readFile(new URL('../version.json',import.meta.url),'utf8')).version;
-  assert.equal(version,'1.6.0-alpha.3.1');
+  assert.equal(version,'1.6.0-alpha.4');
   assert.equal(installedRelease,'1.5.0');
   assert.ok((await readFile(new URL('../index.html',import.meta.url),'utf8')).includes(`Knott ${version}</span>`));
   assert.equal(planUpdates(installedRelease,[]).latest,null);

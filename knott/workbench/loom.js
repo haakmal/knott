@@ -5,7 +5,7 @@ import {renderAggregateEditor} from './loom-aggregate.js?v=1.5.0-alpha.2';
 import {createThreadRegistry} from '../core/threads.js?v=1.1.0';
 import {savedThreads} from '../core/saved-threads.js?v=1.5.0-alpha.2';
 import {mountLoomLayout} from './loom-layout.js?v=1.3.0';
-import {mountChainPanel,stageKind} from './loom-chains.js?v=1.5.0-alpha.4';
+import {mountChainPanel,stageKind} from './loom-chains.js?v=1.6.0-alpha.4';
 import {mountChainPreview} from './loom-chain-preview.js?v=1.5.0-alpha.4';
 import { MATCHER_WEAVE, matcherFields } from '../core/reference-matcher.js?v=04.15';
 import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=1.5.0-alpha.2';
@@ -132,7 +132,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     control.className += ' loom-toolbar-action';
   }
   const dirtyState = el('span', '', 'loom-state'); dirtyState.setAttribute('aria-live', 'polite');
-  const loomHelp = helpHint('Save a Weave or Chain as a draft. Publish to update the website. Switching workspaces keeps unfinished forms.', 'Help: Loom');
+  const loomHelp = helpHint(knott.saveDefinition?'Save a Weave or Chain on this device. Switching workspaces keeps unfinished forms.':'Save a Weave or Chain as a draft. Publish to update the website. Switching workspaces keeps unfinished forms.', 'Help: Loom');
   const actions = el('div', null, 'loom-toolbar-actions');
   const chainToggle=button('',()=>toggleChains(),'quiet loom-chain-toggle','waypoints');chainToggle.append(el('span','Chains','loom-chain-toggle-label'));chainToggle.id='loom-chains-toggle';chainToggle.title='Chains';chainToggle.setAttribute('aria-label','Chains');chainToggle.setAttribute('aria-expanded','false');chainToggle.setAttribute('aria-controls','loom-chain-panel');
   const weaveToggle=button('',()=>toggleRegion('weaves'),'quiet loom-panel-toggle','grid-lines');weaveToggle.id='loom-weaves-toggle';weaveToggle.setAttribute('aria-controls','loom-config');weaveToggle.title='Weaves';weaveToggle.setAttribute('aria-label','Weaves');weaveToggle.append(el('span','Weaves','loom-panel-label'));
@@ -157,7 +157,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   const codeButton = button('View code', () => toggleCode(), 'quiet', 'code'); codeButton.id = 'loom-code-toggle';
   codeButton.setAttribute('aria-expanded', 'false'); codeButton.setAttribute('aria-controls', 'loom-code');
   const embedHint = el('span', '', 'loom-embed-hint'); embedHint.setAttribute('role', 'status');
-  embedActions.append(copyButton, codeButton, embedHint);
+  embedActions.append(copyButton, codeButton, embedHint);embedActions.hidden=!!knott.saveDefinition;
   const codePanel = el('section', null, 'loom-code'); codePanel.id = 'loom-code'; codePanel.hidden = true;
   const pathInput = el('input'); pathInput.name = 'embedPath'; pathInput.value = embedPath; pathInput.spellcheck = false;
   pathInput.addEventListener('input', () => { embedPath = pathInput.value; updateEmbed(); });
@@ -280,7 +280,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   }
   function updateControls() {
     if (!alive) return;
-    syncPreviewSwitch();codeButton.hidden=!allows('loom.embed-source')&&codePanel.hidden;
+    syncPreviewSwitch();codeButton.hidden=!!knott.saveDefinition||(!allows('loom.embed-source')&&codePanel.hidden);
     root.setAttribute('aria-busy', String(busy || chainPreviewBusy || refreshing || sourceLoading || waitingForRecords()));
     saveButton.disabled = inspectOnly() || busy || chainPreviewBusy || refreshing || sourceLoading || waitingForRecords() || !!problem() || ((!!selected||!!stageEdit) && !dirty()) || (!!stageEdit&&!stageKind(current));
     saveButton.setAttribute('aria-label',stageEdit?'Apply stage settings':'Save');saveButton.title=stageEdit?'Apply stage settings':'Save';
@@ -300,7 +300,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     onDirty();scheduleExperience();
   }
   function updateEmbed() {
-    const blocked = stageEdit ? 'This stage belongs to the Chain. Save the Chain in its panel.' : !selected ? 'Save this weave to create its embed.' : dirty() ? 'Save changes before copying the embed.' : problem();
+    const blocked = knott.saveDefinition?'Embedding requires a published Fabric.':stageEdit ? 'This stage belongs to the Chain. Save the Chain in its panel.' : !selected ? 'Save this weave to create its embed.' : dirty() ? 'Save changes before copying the embed.' : problem();
     let text = '';
     try { if (!blocked) text = generateEmbed(selected, { basePath: embedPath }); }
     catch (error) { embedHint.textContent = error.message; source.value = ''; copyButton.disabled = true; return; }
@@ -310,6 +310,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     embedHint.textContent = blocked || (bindings.length ? `Supply page values when embedding: ${bindings.join(', ')}. Preview values are not copied.` : '');
   }
   function toggleCode() {
+    if(knott.saveDefinition)return;
     if(!allows('loom.embed-source')&&codePanel.hidden)return;
     codePanel.hidden = !codePanel.hidden;
     codeButton.setAttribute('aria-expanded', String(!codePanel.hidden));
@@ -546,7 +547,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       chooseCompactField(); includeRequiredInputs(); onModeChange(); update();
       await changed(); await readRecords(); await changed();
     });
-    section.append(field('Control', control, 'Form shows several fields. Button adds an entry or adjusts a number. Number, Text area and Toggle each update one compatible field. All changes are browser drafts until published from Workbench.'));
+    section.append(field('Control', control, 'Form shows several fields. Button adds an entry or adjusts a number. Number, Text area and Toggle each update one compatible field. '+(knott.saveDefinition?'Preview does not save records.':'All changes are browser drafts until published from Workbench.')));
     const mode = el('select'); mode.name = 'mode';
     mode.append(option('create', 'Add knot'), option('update', 'Update knot'));
     mode.value = inputMode(current);
@@ -805,7 +806,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       // Retain the actual condition inputs, including incomplete native number input.
       renderButtonText(); updateType(); await changed(); await readRecords(); await changed();
     });
-    configPane.append(field('Type', typeSelect, 'Randomiser picks one or more matching records. Filtered list shows every match. Counter counts matches. Aggregate calculates and charts grouped values. Reference matcher ranks coverage of selected references. Filter provides live Thread controls. Input adds or updates an entry as a browser draft. Changing type keeps this weave’s source and conditions.'));
+    configPane.append(field('Type', typeSelect, 'Randomiser picks one or more matching records. Filtered list shows every match. Counter counts matches. Aggregate calculates and charts grouped values. Reference matcher ranks coverage of selected references. Filter provides live Thread controls. '+(knott.saveDefinition?'Input adds or updates an entry on the device.':'Input adds or updates an entry as a browser draft.')+' Changing type keeps this weave’s source and conditions.'));
     const name = textControl('name', current.name, value => { current.name = value; }); name.placeholder = 'Weave name';
     configPane.append(field('Name', name, 'The name shown above this weave. Renaming keeps its saved ID, so placed embeds continue to work.'));
     const presentation = el('select'); presentation.name = 'presentation';
@@ -1011,10 +1012,11 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     const nextManifest = await knott.config();
     const path = nextManifest.weaves || 'fabric/weaves/saved.yaml';
     if (path !== filePath) throw new Error('The weave file location changed. Discard this form and reopen the weave before saving.');
-    const latest = await loadWeaves(knott);
+    const raw=await knott.readFile(path,{optional:true,fresh:true});
+    const latest = await loadWeaves({...knott,readFile:async()=>raw});
     const previous = latest.find(item => item.id === selected);
     if (selected && serialise(previous) !== baselineRecord) throw new Error('This weave changed elsewhere. Your form is still here. Discard it to load the saved version before editing again.');
-    return { path, latest };
+    return { path, latest, raw };
   }
   async function finishWrite() {
     busy = false; updateControls();
@@ -1032,32 +1034,32 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     if (selected && !dirty()) return allows('loom.chains')&&chainLoaded&&chainPanel.isDirty()?chainPanel.save():true;
     busy = true; updateControls();
     try {
-      const { path, latest } = await latestForWrite();
+      const { path, latest, raw } = await latestForWrite();
       const snapshot = copy(current); snapshot.name = snapshot.name.trim();
       if (!snapshot.id) snapshot.id = makeId(snapshot.name, latest);
       validateWeave(snapshot, schema);
       const index = latest.findIndex(item => item.id === snapshot.id);
       if (index >= 0) latest[index] = snapshot; else latest.push(snapshot);
-      await knott.stageFile(path, stringify(latest));
+      if(knott.saveDefinition)await knott.saveDefinition(path,stringify(latest),{expected:raw});else await knott.stageFile(path,stringify(latest),raw===null?{}:{expected:raw});
       if (!alive) return false;
       saved = latest; current.id = snapshot.id; current.name = snapshot.name; selected = snapshot.id;
       baselineRecord = serialise(snapshot); markClean(); updateOptions();
       const name = [...configPane.querySelectorAll('input')].find(item => item.name === 'name'); if (name) name.value = current.name;
-      notify(knott.status?.().storageAvailable === false ? 'Weave kept for this visit. Export drafts or publish before closing.' : 'Weave draft saved.', 'success');
+      notify(knott.saveDefinition?'Weave saved on this device.':knott.status?.().storageAvailable === false ? 'Weave kept for this visit. Export drafts or publish before closing.' : 'Weave draft saved.', 'success');
       return true;
     } catch (error) { if (alive) notify(error.message, 'error'); return false; }
     finally { if (alive) await finishWrite(); }
   }
   async function removeCurrent() {
-    if (inspectOnly() || busy || chainPreviewBusy || refreshing || sourceLoading || !selected || !globalThis.confirm(`Delete “${current.name || selected}”? Placed embeds will no longer have this configuration after publishing. Unsaved changes to this weave will also be discarded.`)) return;
+    if (inspectOnly() || busy || chainPreviewBusy || refreshing || sourceLoading || !selected || !globalThis.confirm(`Delete “${current.name || selected}”? ${knott.saveDefinition?'Saved placements must be removed before deleting their definition.':'Placed embeds will no longer have this configuration after publishing.'} Unsaved changes to this weave will also be discarded.`)) return;
     busy = true; updateControls();
     try {
-      const { path, latest } = await latestForWrite();
+      const { path, latest, raw } = await latestForWrite();
       const next = latest.filter(item => item.id !== selected);
-      await knott.stageFile(path, stringify(next));
+      if(knott.saveDefinition)await knott.saveDefinition(path,stringify(next),{expected:raw});else await knott.stageFile(path,stringify(next),raw===null?{}:{expected:raw});
       if (!alive) return;
       saved = next; await setCurrent(saved[0] || null);
-      notify('Weave removal saved as a draft.', 'success');
+      notify(knott.saveDefinition?'Weave removed from this device.':'Weave removal saved as a draft.', 'success');
     } catch (error) { if (alive) notify(error.message, 'error'); }
     finally { if (alive) await finishWrite(); }
   }

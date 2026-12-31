@@ -11,7 +11,7 @@ import {chainPath} from './chains.js?v=1.5.0-alpha.4';
 // stable record adapter is deliberately left untouched during this checkpoint.
 const copy=structuredClone;
 const fail=(message,code='DEVICE_STRUCTURE')=>Object.assign(new Error(message),{code});
-export async function withDeviceState({projectKey,indexedDB=globalThis.indexedDB},mode,operation){
+export async function withDeviceState({projectKey,indexedDB=globalThis.indexedDB,includeDefinitions=false},mode,operation){
   if(typeof projectKey!=='string'||!projectKey.trim()||projectKey.length>512||!indexedDB?.open)throw fail('An explicit device project and IndexedDB are required.');
   const db=await new Promise((resolve,reject)=>{let blocked=false;const req=indexedDB.open(`knott:device:v1:${projectKey}`,1);
     req.onupgradeneeded=()=>{if(blocked){req.transaction.abort();return;}req.result.createObjectStore('state');};
@@ -22,7 +22,8 @@ export async function withDeviceState({projectKey,indexedDB=globalThis.indexedDB
   try{return await new Promise((resolve,reject)=>{let tx,result,error;
     try{tx=db.transaction('state',mode);const store=tx.objectStore('state'),req=store.get('project');
       tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(error||tx.error||fail('Structure transaction aborted. Nothing was saved.','DEVICE_STORAGE'));
-      req.onsuccess=()=>{try{result=operation(req.result,store);}catch(e){error=e;tx.abort();}};
+      const run=files=>{try{result=operation(req.result,store,files);}catch(e){error=e;tx.abort();}};
+      req.onsuccess=()=>{if(!includeDefinitions){run();return;}const defs=store.get('definitions');defs.onsuccess=()=>run(defs.result);};
     }catch(e){reject(e);}});}finally{db.close();}
 }
 function localSnapshot(raw,projectKey){

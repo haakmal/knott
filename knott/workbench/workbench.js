@@ -20,7 +20,7 @@ import {disclosure} from './disclosure.js?v=04.13.2';
 import {loadThemeContract} from '../core/theme-contract.js?v=1.5.0-alpha.2';
 import {directPublishingPreference} from '../core/site-publisher.js?v=04.14.1';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.14';
-import {repositoryProjectContext} from '../core/project-context.js?v=1.6.0-alpha.3';
+import {repositoryProjectContext} from '../core/project-context.js?v=1.6.0-alpha.4';
 import {commitKnotEdit} from './knot-edit.js?v=1.6.0-alpha.2';
 import { parse, stringify } from '../core/yaml.js';
 import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.14.1';
@@ -54,7 +54,7 @@ let projectContext;
 try{
   if(deviceFixture){
     if(!['localhost','127.0.0.1','[::1]'].includes(globalThis.location?.hostname))throw new Error('Device authoring test is available only on loopback.');
-    const fixtureURL=new URL('../tests/device-authoring-fixture.js?v=1.6.0-alpha.3',import.meta.url);
+    const fixtureURL=new URL('../tests/device-authoring-fixture.js?v=1.6.0-alpha.4',import.meta.url);
     projectContext=await (await import(fixtureURL.href)).openAuthoringFixture();
   }else{const {knott:repositoryClient}=await import('../core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.4');projectContext=repositoryProjectContext({client:repositoryClient,projectURL:projectRoot});}
 }catch(error){document.getElementById('local-lock-status').textContent=error.message;throw error;}
@@ -258,7 +258,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty() || !!fabricPages?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.5.0-alpha.4').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.6.0-alpha.4').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -269,7 +269,7 @@ function mountLoomOnce() {
   const host=$('loom-workspace');
   if(!loomMount){
     const loading=el('p','Loading Loom…','hint'), panel=el('div',null,'loom-test');loading.setAttribute('role','status');panel.append(loading);host.replaceChildren(panel);host.setAttribute('aria-busy','true');
-    loomMount=loadLoomModule().then(({mountLoom})=>mountLoom({host,knott,notify,onDirty:updateStatus,getAuthoringLevel:()=>experiencePreferences.level,active:activeWorkspace==='loom'&&!settingsVisible,isVisible:()=>activeWorkspace==='loom'&&!settingsVisible})).then(controller=>{
+    loomMount=loadLoomModule().then(({mountLoom})=>mountLoom({host,knott:projectContext.definitionAuthoring||knott,notify,onDirty:updateStatus,getAuthoringLevel:()=>experiencePreferences.level,active:activeWorkspace==='loom'&&!settingsVisible,isVisible:()=>activeWorkspace==='loom'&&!settingsVisible})).then(controller=>{
       loom=controller;host.removeAttribute('aria-busy');return controller;
     }).catch(error=>{
       loomMount=null;host.removeAttribute('aria-busy');
@@ -279,7 +279,7 @@ function mountLoomOnce() {
   return loomMount;
 }
 async function switchWorkspace(next) {
-  if(uiBusy||(direct&&next!=='workbench'))return;
+  if(uiBusy||(direct&&next!=='workbench'&&!(next==='loom'&&projectContext.definitionAuthoring)))return;
   if(settingsVisible){if(!canLeaveProject())return;closeProject(true);}
   if(projectEditor || (next===activeWorkspace && (next!=='loom'||loom)&&(next!=='fabric'||fabricPages?.loaded)))return;
   const ticket=++workspaceRequest;
@@ -1086,6 +1086,7 @@ async function saveEditor() {
   if(!manifest.strings[stringName])throw new Error('This String no longer exists. Your form is unchanged.');
   applySource();
   if(current.kind==='schema'&&localStructure){
+    if(loom?.isDirty())throw new Error('Save or discard unfinished Loom changes before changing the structure.');
     await operation(async()=>{const plan=await projectContext.structure.review({kind:'append-fields',string:stringName,schema:current.data,expected:schema});if(!confirm(structureReviewText(plan)))return;await projectContext.structure.apply(plan);current.dirty=false;editor=null;globalThis.location.reload();});return;
   }
   if(current.kind==='schema'){
@@ -1410,7 +1411,7 @@ function newString() {
     if(!label.trim())throw new Error('Give the string a name.');
     await operation(async()=>{
       const definition={id:key,label:label.trim(),fields:[{name:'title',label:'Title',type:'text',required:true}]};
-      if(localStructure){const plan=await projectContext.structure.review({kind:'add-string',...definition});if(!confirm(structureReviewText(plan)))return;await projectContext.structure.apply(plan);editor.dirty=false;editor=null;globalThis.location.reload();return;}
+      if(localStructure){if(loom?.isDirty())throw new Error('Save or discard unfinished Loom changes before changing the structure.');const plan=await projectContext.structure.review({kind:'add-string',...definition});if(!confirm(structureReviewText(plan)))return;await projectContext.structure.apply(plan);editor.dirty=false;editor=null;globalThis.location.reload();return;}
       await knott.createString(definition);
       editor.dirty=false;await renderNav();await selectString(key,{initial:true});await openStructure({skipGuard:true});
     });if(!localStructure)notify(draftNotice('String created'),'success');
@@ -1671,7 +1672,7 @@ function openStorage(){
   if(!projectPanel('Storage','storage'))return;
   const root=$('project-detail'),section=el('section',null,'settings-form-section');
   const active=el('div',null,'settings-field-group');
-  active.append(el('h3','Current project'),el('div',direct?'Device':'Repository','field-label'),el('p',direct?'Fictional test project. Records and reviewed additive structures are saved on this device. No repository or server is connected.':'Active for this authoring project. Records are staged and published through Git.','hint'));
+  active.append(el('h3','Current project'),el('div',direct?'Device':'Repository','field-label'),el('p',direct?'Fictional test project. Records, reviewed additive structures and saved Loom definitions are stored on this device. No repository or server is connected.':'Active for this authoring project. Records are staged and published through Git.','hint'));
   if(direct){
     const backups=el('div',null,'settings-field-group'),actions=el('div',null,'structure-actions');
     actions.append(button('Export backup',safe(async()=>{const text=await projectContext.exportBackup();download('knott-device-authoring-test.backup.json',text,'application/json');}),'','file-export'));
@@ -2173,7 +2174,7 @@ async function startWorkspace(){
   if(workspaceStarted)return;
   workspaceStarted=true;
   if(direct){
-    for(const id of ['loom-view','fabric-view','publishing-menu','getting-started','report-issue','project-sign-out-group','update-notice']){$(id).hidden=true;$(id).disabled=true;}
+    for(const id of ['fabric-view','publishing-menu','getting-started','report-issue','project-sign-out-group','update-notice']){$(id).hidden=true;$(id).disabled=true;}
     // Do not render unused Settings section headings or empty groups.
     updateSettingsAvailability();
     for(const group of $('settings-section-select').querySelectorAll('optgroup'))group.hidden=!group.querySelectorAll('option').length;

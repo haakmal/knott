@@ -20,7 +20,7 @@ export function repositoryProjectContext({client,projectURL}={}){
   return Object.freeze({kind:'repository',identity:url.href,records,authoring:client,
     capabilities:Object.freeze({recordWrites:'staged',structure:'staged',definitions:'staged',publication:'repository',backup:'drafts',synchronisation:false})});
 }
-export async function deviceProjectContext({project,projectKey,localStructure=false,indexedDB}={}){
+export async function deviceProjectContext({project,projectKey,localStructure=false,localDefinitions=false,indexedDB}={}){
   if(typeof projectKey!=='string'||!projectKey.trim()||projectKey.length>512)throw new Error('Supply the explicit device project key.');
   const client=assertRecordAdapter(project?.client);
   if(client.kind!=='device'||client.writeMode!=='direct')throw new Error('Device project identity does not match the opened adapter.');
@@ -30,9 +30,14 @@ export async function deviceProjectContext({project,projectKey,localStructure=fa
   // Explicit local-only opt-in. A project that supports ordinary synchronisation
   // must not expose local schema writes through the same context.
   let structure;
-  if(structural){requireMethods(project,['close']);const {createDeviceStructureAccess}=await import('./device-structure.js?v=1.6.0-alpha.3');structure=createDeviceStructureAccess({projectKey,indexedDB,client});}
-  return Object.freeze({kind:'device',identity:projectKey,records:recordBoundary(client),authoring:null,
-    capabilities:Object.freeze({recordWrites:'direct',structure:structural?'reviewed-local':'unavailable',definitions:'read-only',publication:'unavailable',backup:'snapshot',synchronisation:!structural}),
-    readDefinition:client.readFile.bind(client),exportBackup:project.exportBackup.bind(project),
+  if(structural){requireMethods(project,['close']);const {createDeviceStructureAccess}=await import('./device-structure.js?v=1.6.0-alpha.4');structure=createDeviceStructureAccess({projectKey,indexedDB,client});}
+  if(localDefinitions&&!structural)throw new Error('Saved definition authoring requires a local-only project.');
+  const records=recordBoundary(client);
+  let definitions;
+  if(localDefinitions){const {createDeviceDefinitionAccess}=await import('./device-definitions.js?v=1.6.0-alpha.4');definitions=createDeviceDefinitionAccess({projectKey,indexedDB,client});}
+  return Object.freeze({kind:'device',identity:projectKey,records,authoring:null,
+    capabilities:Object.freeze({recordWrites:'direct',structure:structural?'reviewed-local':'unavailable',definitions:definitions?'local':'read-only',publication:'unavailable',backup:'snapshot',synchronisation:!structural}),
+    readDefinition:definitions?.readFile||client.readFile.bind(client),exportBackup:definitions?.exportBackup||project.exportBackup.bind(project),
+    ...(definitions?{definitionAuthoring:Object.freeze({...records,readFile:definitions.readFile,saveDefinition:definitions.saveDefinition})}:{}),
     ...(structural?{structure,close:project.close.bind(project)}:{synchronise:project.synchronise.bind(project)})});
 }
