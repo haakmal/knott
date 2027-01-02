@@ -1,3 +1,4 @@
+import {assertBindings,resolveBoundField,bindingRows} from './field-bindings.js?v=1.6.0-alpha.4.4';
 import { assertVisibility, fieldVisible } from './visibility.js';
 import { validateConditions } from './conditions.js?v=04.14.1';
 import { validateData } from './yaml.js';
@@ -10,7 +11,7 @@ export { FIELD_TYPES } from './field-values.js?v=04.14.1';
 export const isObject = value => value !== null && !Array.isArray(value) && typeof value === 'object';
 export const validKey = value => typeof value === 'string' && /^[a-z][a-z0-9_-]*$/.test(value) && !['__proto__', 'prototype', 'constructor', 'id'].includes(value);
 
-export function assertSchema(schema) {
+export function assertSchema(schema, {nested=false}={}) {
   validateData(schema);
   if (!isObject(schema) || !Array.isArray(schema.fields)) throw new Error('A structure must contain a fields list.');
   const seen = new Set();
@@ -24,12 +25,14 @@ export function assertSchema(schema) {
     if (field.required !== undefined && typeof field.required !== 'boolean') throw new Error(`${field.name}: required must be true or false.`);
     for (const bound of ['min', 'max']) if (field[bound] !== undefined && (typeof field[bound] !== 'number' || !Number.isFinite(field[bound]))) throw new Error(`${field.name}: ${bound} must be a number.`);
     if (field.min !== undefined && field.max !== undefined && field.min > field.max) throw new Error(`${field.name}: minimum cannot exceed maximum.`);
-    if (field.type === 'select' && (!Array.isArray(field.options) || !field.options.length || field.options.some(option => typeof option !== 'string'))) throw new Error(`${field.name}: supply at least one text option.`);
+    if (field.type === 'select' && !field.bindings?.options && (!Array.isArray(field.options) || !field.options.length || field.options.some(option => typeof option !== 'string'))) throw new Error(`${field.name}: supply at least one text option.`);
     if (field.internalReferences !== undefined && (field.type !== 'markdown' || typeof field.internalReferences !== 'boolean')) throw new Error(`${field.name}: internalReferences is a Markdown option.`);
     if (field.type === 'structured-list') {
       if (!Array.isArray(field.fields) || !field.fields.length || field.fields.some(child=>!isObject(child)||!STRUCTURED_TYPES.includes(child.type)||child.visibleWhen!==undefined||child.lessThanOrEqualTo!==undefined||child.internalReferences!==undefined)) throw new Error(`${field.name}: supply scalar item Fields; nested lists, conditions and Markdown are not supported.`);
-      assertSchema({fields:field.fields}); assertItemFormat(field);
+      assertSchema({fields:field.fields},{nested:true}); assertItemFormat(field);
     }
+    for(const p of ['minItems','maxItems'])if(field[p]!==undefined&&(field.type!=='structured-list'||!Number.isSafeInteger(field[p])||field[p]<0))throw Error(`${field.name}: ${p} must be a non-negative whole number on a structured list.`);
+    if(field.minItems!==undefined&&field.maxItems!==undefined&&field.minItems>field.maxItems)throw Error(`${field.name}: minimum instances cannot exceed maximum.`);
     if (field.type === 'list' && field.order !== undefined && !['manual','alphabetical'].includes(field.order)) throw new Error(`${field.name}: choose manual or alphabetical item order.`);
     if (field.type === 'reference' && !validKey(field.string)) throw new Error(`${field.name}: choose a reference string.`);
     if(field.additionalReferences!==undefined&&field.type!=='relation')throw Error(`${field.name}: additional Reference paths need a Relation.`);
@@ -52,6 +55,7 @@ export function assertSchema(schema) {
     if (Object.hasOwn(field, 'default')) assertField(field, field.default, { defaults: true });
   }
   for (const field of schema.fields) if (field.lessThanOrEqualTo && !seen.has(field.lessThanOrEqualTo)) throw new Error(`${field.name}: comparison field does not exist.`);
+  assertBindings(schema,{nested});
   assertVisibility(schema);
   if (schema.presentation !== undefined) {
     if (!isObject(schema.presentation)) throw new Error('Presentation must be an object.');
@@ -99,6 +103,7 @@ export function assertField(field, value, { defaults = false, required = field.r
   const label = field.label || field.name;
   if (field.type==='relation') { if (value !== undefined) throw new Error(`${label} is computed; do not store a relation list in a knot.`); return; }
   if(field.type==='structured-list'&&value!=null&&!Array.isArray(value))throw new Error(`${label} must be a structured list.`);
+  if(field.type==='structured-list'){const count=Array.isArray(value)?value.length:0;if(field.minItems!==undefined&&count<field.minItems)throw Error(`${label} must contain at least ${field.minItems} items.`);if(field.maxItems!==undefined&&count>field.maxItems)throw Error(`${label} must contain at most ${field.maxItems} items.`);}
   if (!present(value)) { if (required && !defaults) throw new Error(`${label} is required.`); return; }
   switch (field.type) {
     case 'number':
@@ -125,7 +130,7 @@ export function assertField(field, value, { defaults = false, required = field.r
       if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) throw new Error(`${label} must be a valid calendar date.`);
       break;
     }
-    case 'select': if (!field.options?.includes(value)) throw new Error(`${label} must match one of its options.`); break;
+    case 'select': if (typeof value!=='string'||(!field.bindings?.options&&!field.options?.includes(value))) throw new Error(`${label} must match one of its options.`); break;
     case 'url':
     case 'image':
       if (!resolveContentURL(value, { image: field.type === 'image' })) throw new Error(`${label} must be an HTTP(S) URL or a safe project-relative path${field.type === 'url' ? ' (mailto links are also supported)' : ''}.`);
@@ -138,6 +143,8 @@ export async function assertRecords(records, schema, getReference) {
   assertSchema(schema); validateData(records);
   if (!Array.isArray(records)) throw new Error('A string must be a list of knots.');
   const seen = new Set(), referenceCache = new Map(), specs=referenceSpecs(schema);
+  const readReference=async name=>{if(!referenceCache.has(name))referenceCache.set(name,await getReference(name));return referenceCache.get(name);};
+  const getRows=await bindingRows(schema,readReference);
   for (const record of records) {
     if (!isObject(record) || typeof record.id !== 'string' || !record.id.trim()) throw new Error('Every knot needs a non-empty text id.');
     if (seen.has(record.id)) throw new Error(`Duplicate knot id: ${record.id}.`);
@@ -145,13 +152,16 @@ export async function assertRecords(records, schema, getReference) {
     isEntryOnly(record);
     if (record.relationVisibility !== undefined && (!isObject(record.relationVisibility) || Object.entries(record.relationVisibility).some(([key,value])=>!validKey(key)||typeof value!=='boolean'))) throw new Error('Relation visibility must map field keys to true or false.');
     for (const field of schema.fields) {
-      const value = record[field.name]; assertField(field, value, {required: field.required && fieldVisible(field, record, schema)});
+      const value = record[field.name],visible=fieldVisible(field,record,schema);
+      const resolved=(visible&&(present(value)||field.required||field.type==='structured-list'))||present(value)?resolveBoundField(field,schema,record,getRows):field;
+      const effective=!visible&&!present(value)&&field.type==='structured-list'?{...resolved,minItems:undefined}:resolved;
+      try{assertField(effective, value, {required: field.required && visible});}catch(error){if(Object.keys(field.bindings||{}).length)throw Error(`${record.id} / ${error.message}`);throw error;}
       if(field.type==='markdown'&&field.internalReferences&&present(value))renderMarkdown(value,{resolveReference:token=>resolveInternalReference(token,schema,record),onMissingReference:token=>{throw new Error(`${record.id} / ${field.label||field.name}: unresolved internal reference [[${token}]].`);}});
       if (field.lessThanOrEqualTo && present(value) && present(record[field.lessThanOrEqualTo]) && value > record[field.lessThanOrEqualTo]) throw new Error(`${field.label || field.name} cannot exceed ${schema.fields.find(f => f.name === field.lessThanOrEqualTo)?.label || field.lessThanOrEqualTo}.`);
     }
     for(const spec of specs)for(const value of spec.values(record).filter(present)){
       const field=spec.field;
-      if(!referenceCache.has(field.string))referenceCache.set(field.string,await getReference(field.string));
+      await readReference(field.string);
       if(!referenceCache.get(field.string)?.some(knot=>knot.id===value))throw new Error(`${spec.key.includes('.')?spec.key:(field.label||field.name)}: the referenced knot ${value} does not exist.`);
     }
   }

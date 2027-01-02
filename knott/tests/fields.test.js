@@ -328,3 +328,21 @@ test('renaming a structured reference updates every enabled Markdown field and l
   const row=form.querySelector('.structured-item');const quantity=row.querySelector('.structured-controls').querySelectorAll('input')[1];quantity.value='150';await quantity.fire('input');assert.match(methodField.querySelector('.markdown-preview').innerHTML,/150 Cream/);
   assert.ok(changes.includes('method')&&changes.includes('notes')&&changes.includes('ingredients'));assert.ok(!changes.includes('literal'));
 });
+
+test('Field bindings inspector keeps literal controls first and offers only compatible paths in existing disclosure',async t=>{
+ installDocument(t);
+ const {fieldBindingEditor}=await import('../workbench/field-binding-editor.js');
+ const field={name:'value',type:'number',max:9},schema={fields:[{name:'limit',type:'number'},{name:'title',type:'text'},{name:'profile',type:'reference',string:'profiles'},field]};let changes=0;
+ const root=await fieldBindingEditor(field,schema,async()=>({fields:[{name:'cap',label:'Capacity',type:'number'},{name:'labels',type:'list'}]}),()=>changes++);
+ const details=root.querySelector('details'),[min,max]=details.querySelectorAll('select');assert.equal(details.open,false);assert.equal(root.children[0].className,'field-row');assert.deepEqual(max.querySelectorAll('option').map(o=>o.value),['','limit','profile.cap']);assert.equal(min.value,'');
+ max.value='profile.cap';await max.fire('change');assert.deepEqual(field.bindings,{max:'profile.cap'});assert.equal(Object.hasOwn(field,'max'),false);assert.ok(root.children[0].querySelectorAll('input').some(input=>input.value==='profile → Capacity'&&input.readOnly));
+ max.value='';await max.fire('change');assert.equal(field.max,9);assert.equal(field.bindings,undefined);assert.equal(changes,2);
+});
+test('record editor refreshes bound limits, options and list availability when Reference changes without discarding values',async t=>{
+ installDocument(t);
+ const schema={fields:[{name:'profile',type:'reference',string:'profiles'},{name:'amount',type:'number',bindings:{max:'profile.limit'}},{name:'choice',type:'select',bindings:{options:'profile.choices'}},{name:'items',type:'structured-list',bindings:{maxItems:'profile.limit'},fields:[{name:'person',type:'text'}]}]},rows=[{id:'a',title:'A',limit:2,choices:['Red','Blue']},{id:'b',title:'B',limit:0,choices:['Green']}],data={profile:'a',amount:2,choice:'Red',items:[{id:'one',person:'Alex'}]},changed=[];
+ const form=await recordFields(schema,data,{get:async()=>rows,schema:async()=>({fields:[{name:'title',type:'text'}],presentation:{primary:'title'}})},name=>changed.push(name));
+ const input=n=>controls(form).find(c=>c.name===n),add=form.querySelectorAll('button').find(b=>b.textContent==='Add item');assert.equal(String(input('amount').max),'2');assert.deepEqual(input('choice').querySelectorAll('option').map(o=>o.value),['','Red','Blue']);assert.equal(add.disabled,false);
+ input('profile').value='b';await input('profile').fire('input');assert.equal(String(input('amount').max),'0');assert.deepEqual(input('choice').querySelectorAll('option').map(o=>o.value),['','Green','Red']);assert.equal(data.choice,'Red');assert.equal(data.amount,2);assert.equal(data.items.length,1);assert.equal(add.disabled,true);assert.deepEqual(changed,['profile']);
+ input('profile').value='';await input('profile').fire('input');assert.equal(add.disabled,true);assert.match(form.textContent,/source must contain/);
+});

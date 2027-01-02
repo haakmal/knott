@@ -1,3 +1,4 @@
+import {assertBindingSchemas,hasBindings} from './field-bindings.js?v=1.6.0-alpha.4.4';
 import {createRecordEvents,recordOrigin} from './record-events.js?v=1.5.0-alpha.3';
 import {assertRecordAdapter} from './record-adapter.js?v=1.5.0-alpha.3';
 import {assertSchema,assertRecords,isObject} from './validation.js?v=1.5.0-alpha.2';
@@ -29,7 +30,7 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
     assertSchema(structures[name]);
     for(const {field} of referenceSpecs(structures[name]))if(!names.includes(field.string))throw new Error(`Unknown reference string: ${field.string}.`);
   }
-  await assertRelationSchemas(names,n=>structures[n]);
+  await assertRelationSchemas(names,n=>structures[n]);await assertBindingSchemas(names,n=>structures[n]);
   const seed={format:1,projectKey,revision:0,provenance:[],config:manifest,schemas:structures,records:Object.fromEntries(names.map(n=>[n,copy(Object.hasOwn(records,n)?records[n]:[])]))};
   // A restore is a seed-only operation. It cannot replace any existing state,
   // including an empty project that was intentionally initialized earlier.
@@ -175,7 +176,7 @@ export function validateDeviceSnapshot(s){
 /** Shared collection checks used by both device and server persistence. */
 async function validateRecordCollections(snapshot,manifest,structures,name){
   const names=Object.keys(manifest.strings),get=n=>{if(!names.includes(n))throw new Error(`Unknown string: ${n}`);return snapshot.records[n];};
-  for(const n of name===undefined?names:[name])await assertRecords(get(n),structures[n],get);
+  for(const n of name===undefined?names:[name,...names.filter(n=>n!==name&&hasBindings(structures[n]))])await assertRecords(get(n),structures[n],get);
   await assertAuthoredPages(manifest,get);
   const paths=new Set();
   for(const n of names){const path=stringPath(manifest,n);if(path===null)continue;
@@ -190,5 +191,5 @@ export async function validateCompleteDeviceSnapshot(snapshot){
   const {config,schemas}=snapshot,names=Object.keys(config.strings);
   if(Object.keys(schemas).length!==names.length||names.some(n=>!Object.hasOwn(schemas,n)))throw new Error('Snapshot schemas must match its Strings.');
   for(const n of names){assertSchema(schemas[n]);for(const {field} of referenceSpecs(schemas[n]))if(!names.includes(field.string))throw new Error(`Unknown reference string: ${field.string}.`);}
-  await assertRelationSchemas(names,n=>schemas[n]);await validateRecordCollections(snapshot,config,schemas);return snapshot;
+  await assertRelationSchemas(names,n=>schemas[n]);await assertBindingSchemas(names,n=>schemas[n]);await validateRecordCollections(snapshot,config,schemas);return snapshot;
 }

@@ -1,5 +1,6 @@
+import {bindingRows,resolveBoundField} from '../core/field-bindings.js?v=1.6.0-alpha.4.4';
 import {renameItemReferences} from './reference-editing.js?v=1.5.0-alpha.2';
-import {structuredRecordEditor} from './structured-editor.js?v=04.20.8';
+import {structuredRecordEditor} from './structured-editor.js?v=1.6.0-alpha.4.4';
 import {referenceLabels} from '../core/references.js?v=04.14.1';
 import {internalReferenceChoices,resolveInternalReference} from '../core/structured-list.js?v=04.14.3';
 import { orderedList } from '../core/list-order.js';
@@ -93,7 +94,9 @@ export async function recordFields(schema, data, knott, onChange, {source, only,
   const form = el('form');
   form.addEventListener('submit', e => e.preventDefault());
   let checkboxGroup;
-  const entries = [], groups = [], previews=[];
+  const entries = [], groups = [], previews=[],boundControls=[];
+  const getRows=await bindingRows(schema,n=>knott.get(n));
+  const resolve=field=>resolveBoundField(field,schema,data,n=>(getRows(n)||[]).map(row=>n===source&&row.id===data.id?data:row));
   const refs=fields.some(field=>field.type==='markdown'&&field.internalReferences)?await referenceLabels(knott,source,schema,undefined,v=>Array.isArray(v)?v.join(', '):typeof v==='boolean'?(v?'Yes':'No'):String(v??'')):{};
   function updateVisibility() {
     for (const {field,wrapper,input} of entries) {
@@ -102,6 +105,7 @@ export async function recordFields(schema, data, knott, onChange, {source, only,
       if (input) { input.disabled = !visible; input.required = visible && field.required === true && !['boolean','relation'].includes(field.type); }
     }
     for (const group of groups) group.hidden = Array.from(group.children).every(child => child.hidden);
+    boundControls.forEach(refresh=>refresh());
     previews.forEach(refresh=>refresh());
   }
   const relations=fields.some(field=>field.type==='relation')?await resolveRelations(knott,source,schema):new Map();
@@ -111,7 +115,23 @@ export async function recordFields(schema, data, knott, onChange, {source, only,
     const id = `field-${++controlSequence}`;
     const label = el('label', field.label || field.name);
     label.htmlFor = id;
-    let input;
+    let input,bindingStatus;
+    if(Object.keys(field.bindings||{}).length){
+      const status=el('p',null,'muted');status.setAttribute('role','status');bindingStatus=status;let previousOptions;
+      boundControls.push(()=>{
+        let resolved;try{resolved=resolve(field);status.textContent=Object.entries(field.bindings).map(([p,path])=>`${p==='min'?'Minimum':p==='max'?'Maximum':p==='minItems'?'Minimum instances':p==='maxItems'?'Maximum instances':'Options'}: ${p==='options'?path:resolved[p]}`).join(' · ');}catch(error){status.textContent=error.message;}
+        if(field.type==='structured-list'){input.refreshLimits?.();return;}
+        if(!input)return;
+        input.disabled=wrapper.hidden||(!resolved&&(data[field.name]===undefined||data[field.name]===null||data[field.name]===''));
+        if(field.type==='number'){input.min=resolved?.min??'';input.max=resolved?.max??'';}
+        if(field.type==='select'){
+          const options=resolved?.options||[],value=data[field.name],signature=JSON.stringify([options,value]);if(previousOptions===signature)return;previousOptions=signature;const empty=el('option','Choose…');empty.value='';input.replaceChildren(empty);
+          for(const v of options){const option=el('option',v);option.value=v;input.append(option);}
+          if(value&&!options.includes(value)){const option=el('option',`${value} — current (unavailable)`);option.value=value;input.append(option);}
+          input.value=value??'';
+        }
+      });
+    }
     if(field.type==='structured-list'){
       const renameReference=only?undefined:(oldId,newId)=>{
         const updates=schema.fields.filter(f=>f.type==='markdown'&&f.internalReferences).map(f=>[f.name,renameItemReferences(data[f.name],field.name,oldId,newId)]).filter(([key,value])=>value!==data[key]);
@@ -119,7 +139,7 @@ export async function recordFields(schema, data, knott, onChange, {source, only,
         for(const [key,value] of updates){data[key]=value;const entry=entries.find(e=>e.field.name===key);if(entry?.input)entry.input.value=value;}
         previews.forEach(refresh=>refresh(true));updateVisibility();for(const [key] of updates)onChange(key);onChange(field.name);
       };
-      input=await structuredRecordEditor(field,data,knott,()=>{updateVisibility();onChange(field.name);},{source,quickAdd,renameReference});
+      input=await structuredRecordEditor(field,data,knott,()=>{updateVisibility();onChange(field.name);},{source,quickAdd,renameReference,resolveLimits:()=>resolve(field)});
       wrapper.append(input);entries.push({field,wrapper,input});form.append(wrapper);checkboxGroup=undefined;continue;
     }
     if (field.type==='relation') {
@@ -162,6 +182,7 @@ export async function recordFields(schema, data, knott, onChange, {source, only,
       wrapper.append(label,input);
     }
     input.id = id; input.name = field.name;
+    if(bindingStatus)wrapper.append(bindingStatus);
     entries.push({field,wrapper,input});
     const commit = () => {
       data[field.name] = orderedList(field,fieldInputValue(field, input));

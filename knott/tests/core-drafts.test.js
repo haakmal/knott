@@ -78,8 +78,11 @@ test('another tab changing drafts during an async save rejects without overwriti
     for (const sendStorageEvent of [false, true]) {
       const handlers = [];
       globalThis.window = { addEventListener: (type, handler) => { if (type === 'storage') handlers.push(handler); } };
-      const f = fixture(), k = f.make();
-      await k.add('visits', { thing: 'one', date: '2026-12-05' });
+      const f = fixture();
+      await f.make().add('visits', { thing: 'one', date: '2026-12-05' });
+      // Binding dependency checks warm all schema sources. Use a fresh tab
+      // for the asynchronous read barrier, retaining the persisted draft.
+      const k = f.make();
       await k.get('things');
       const other = f.make();
       let enter, release;
@@ -292,8 +295,10 @@ test('missing remote files can be restored, while malformed, stale and implicit-
   assert.equal((await f.make().get('things', 'one')).title, 'Later local edit');
 });
 test('another tab updating drafts during resolution validation prevents a partial local overwrite', async () => {
-  const f = fixture(), k = f.make();
-  await k.update('things', 'one', { title: 'Draft' }); const expected = k.changes()[0];
+  const f = fixture(), writer = f.make();
+  await writer.update('things', 'one', { title: 'Draft' }); const expected = writer.changes()[0];
+  // Reopen with a cold schema cache so the read barrier actually pauses.
+  const k = f.make();
   let enter, release;
   const entered = new Promise(resolve => { enter = resolve; });
   const paused = new Promise(resolve => { release = resolve; });

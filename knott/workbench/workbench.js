@@ -1,3 +1,4 @@
+import {fieldBindingEditor} from './field-binding-editor.js?v=1.6.0-alpha.4.4';
 import {createExperience, authoringLevels, allowsAuthoring, experienceComparison} from './experience.js?v=1.5.0-alpha.1';
 import {mountFabricPages} from './fabric-pages.js?v=1.6.0-alpha.4.3';
 import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=1.5.0-alpha.4';
@@ -14,7 +15,7 @@ import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.j
 import {mountHelpPopups} from './help-popups.js?v=04.16';
 import {sameData} from '../core/layout.js';
 import {createReferenceSummaries,summaryText} from './reference-summary.js?v=1.5.0-alpha.2';
-import {structuredSchemaEditor} from './structured-editor.js?v=04.20.8';
+import {structuredSchemaEditor} from './structured-editor.js?v=1.6.0-alpha.4.4';
 import {referenceSpecs,structuredText} from '../core/structured-list.js';
 import {disclosure} from './disclosure.js?v=04.13.2';
 import {loadThemeContract} from '../core/theme-contract.js?v=1.5.0-alpha.2';
@@ -41,7 +42,7 @@ import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js?v=04.14.1';
 import { orderedList } from '../core/list-order.js';
-import { recordFields, fieldTypes } from './fields.js?v=1.5.0-alpha.2';
+import { recordFields, fieldTypes } from './fields.js?v=1.6.0-alpha.4.4';
 import { createToast } from '../core/toast.js?v=04.9';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
@@ -750,7 +751,7 @@ async function saveSequence(current,ready){
 }
 function mountBulkEditor(current,actions){
   let values;try{values=current.items.map(item=>item.kind==='record'?item.record:draftData(item.draft));}catch(error){$('detail').append(el('p',error.message,'hint'));return;}
-  const fields=editableFields(current.schema), root=el('div',null,'bulk-fields');$('detail').append(root);
+  const fields=editableFields(current.schema).filter(f=>!Object.keys(f.bindings||{}).length), root=el('div',null,'bulk-fields');$('detail').append(root);
   const save=button('Save drafts',safe(()=>applyBulkSelection(current,false)),'bulk-action','floppy-disk');
   const ready=button('Mark ready',safe(()=>applyBulkSelection(current,true)),'bulk-action','check');
   actions.append(save,ready);
@@ -1239,7 +1240,7 @@ async function renderStructure(current,ticket) {
     const index=current.openField, field=structure.fields[index];
     if(!field){root.append(el('p','Select a field','muted'));return;}
     const body=el('div',null,'structure-field-body');
-    if(localStructure&&current.originalKeys.has(field.name)){for(const [name,value] of [['Label',field.label||field.name],['Field key',field.name],['Type',field.type],['Required',field.required?'Yes':'No']])body.append(formField(name,value,()=>{},{readOnly:true}).wrapper);body.append(el('p','Existing Fields are read-only in this checkpoint. Add a new Field instead.','hint'));root.append(body);return;}
+    if(localStructure&&current.originalKeys.has(field.name)){for(const [name,value] of [['Label',field.label||field.name],['Field key',field.name],['Type',field.type],['Required',field.required?'Yes':'No']])body.append(formField(name,value,()=>{},{readOnly:true}).wrapper);for(const [property,path] of Object.entries(field.bindings||{}))body.append(formField(({min:'Minimum source',max:'Maximum source',options:'Options source',minItems:'Minimum instances source',maxItems:'Maximum instances source'})[property]||property,path,()=>{},{readOnly:true}).wrapper);body.append(el('p','Existing Fields are read-only in this checkpoint. Add a new Field instead.','hint'));root.append(body);return;}
     // Existing Relations remain in the full schema and are still resolved in
     // record forms. Basic inspects their definition without rewriting it.
     const canConfigureRelation=experiencePreferences.allows('workbench.relations');
@@ -1254,21 +1255,19 @@ async function renderStructure(current,ticket) {
     const isExisting=current.originalKeys.has(field.name);
     const key=formField('Field key',field.name,value=>{field.name=value.trim();modified();},{readOnly:isExisting,hint:isExisting?'Saved field keys stay stable. Change the label instead.':'Use a key such as title or player_count.'});
     if(isExisting){key.wrapper.append(el('p','Saved key — change its label instead.','muted'));key.input.addEventListener('keydown',event=>{if((event.key.length===1||['Backspace','Delete'].includes(event.key))&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();notify('Field key cannot be changed. Change its label instead.','error');}});}
-    const type=formField('Type',field.type,value=>{field.type=value;delete field.default;delete field.order;if(value!=='structured-list'){delete field.fields;delete field.itemFormat;}if(value!=='markdown')delete field.internalReferences;if(!['reference','relation'].includes(value)){delete field.string;delete field.display;delete field.filters;} if(value!=='reference')delete field.excludeSelf;if(value!=='relation'){delete field.reference;delete field.additionalReferences;delete field.perKnot;delete field.order;delete field.hideEmpty;}else{delete field.required;delete field.default;}modified();safe(renderEditor)();},{options:fieldTypes.filter(value=>value!=='relation'||canConfigureRelation).map(value=>({value,label:value==='structured-list'?'structured list':value})),hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
+    const type=formField('Type',field.type,value=>{field.type=value;delete field.bindings;delete field.minItems;delete field.maxItems;delete field.default;delete field.order;if(value!=='structured-list'){delete field.fields;delete field.itemFormat;}if(value!=='markdown')delete field.internalReferences;if(!['reference','relation'].includes(value)){delete field.string;delete field.display;delete field.filters;} if(value!=='reference')delete field.excludeSelf;if(value!=='relation'){delete field.reference;delete field.additionalReferences;delete field.perKnot;delete field.order;delete field.hideEmpty;}else{delete field.required;delete field.default;}modified();safe(renderEditor)();},{options:fieldTypes.filter(value=>value!=='relation'||canConfigureRelation).map(value=>({value,label:value==='structured-list'?'structured list':value})),hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
     const flags=el('div',null,'checkbox-grid');flags.setAttribute('role','group');flags.setAttribute('aria-label','Field options');
     if(field.type!=='relation'&&(!localStructure||!knots.length))flags.append(toggle('Required',field.required===true,value=>{field.required=value;modified();}));
     if(field.type==='number')flags.append(toggle('Whole numbers only',field.integer===true,value=>{field.integer=value;modified();}));
     if(field.type==='boolean')flags.append(toggle('Default value: on',field.default===true,value=>{field.default=value;modified();}));
     body.append(label.wrapper,key.wrapper,type.wrapper,formField('Help text',field.description || '',value=>{if(value.trim())field.description=value;else delete field.description;modified();},{type:'textarea',hint:'Optional. Appears only when the field help icon is opened.'}).wrapper,flags);
-    if (field.type === 'number') {
-      const row=el('div',null,'field-row');
-      for(const [key,label] of [['min','Minimum'],['max','Maximum']]) row.append(formField(label,field[key],value=>{if(value==='')delete field[key];else field[key]=Number(value);modified();},{type:'number'}).wrapper);
-      body.append(row);
-    }
+    const bindingControls=await fieldBindingEditor(field,structure,n=>n===stringName?structure:projectContext.records.schema(n),modified);
+    if(editor!==current||ticket!==renderTicket)return;
+    if(bindingControls)body.append(bindingControls);
     if(field.type==='structured-list')body.append(structuredSchemaEditor(field,manifest.strings,modified));
     if(field.type==='markdown')body.append(toggle('Enable internal Field references',field.internalReferences===true,v=>{if(v)field.internalReferences=true;else delete field.internalReferences;modified();}));
     if(field.type==='list') body.append(formField('Item order',field.order || 'manual',value=>{if(value==='manual')delete field.order;else field.order=value;modified();},{options:[{value:'manual',label:'As entered'},{value:'alphabetical',label:'Alphabetical'}],hint:'Alphabetical lists are displayed sorted and saved in order when a knot is saved.'}).wrapper);
-    if (field.type==='select') body.append(formField('Options',(field.options||[]).map(v=>typeof v==='object'?v.value:v).join('\n'),value=>{field.options=value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);modified();},{type:'textarea',hint:'One option per line.'}).wrapper);
+
     if (field.type==='reference') {
       if (!field.string) field.string=Object.keys(manifest.strings)[0];
       body.append(formField('Reference string',field.string,value=>{field.string=value;delete field.display;delete field.filters;delete field.excludeSelf;modified();safe(renderEditor)();},{options:Object.entries(manifest.strings).map(([value,def])=>({value,label:def.label || value}))}).wrapper);

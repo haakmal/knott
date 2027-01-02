@@ -1,3 +1,4 @@
+import {assertBindingSchemas,hasBindings} from './field-bindings.js?v=1.6.0-alpha.4.4';
 import {createRecordEvents,recordOrigin} from './record-events.js?v=1.5.0-alpha.3';
 import {assertThreadSchemas,savedThreads} from './saved-threads.js?v=1.5.0-alpha.2';
 import {assertAuthoredPages, authoredPages, assertPageAssets} from './pages.js?v=1.5.0-alpha.4';
@@ -261,7 +262,10 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     assertSchema(value);
     if(structure)await assertThreadSchemas(manifest,other=>other===name?value:schema(other));
     for (const {field} of referenceSpecs(value)) if (!Object.hasOwn(manifest.strings, field.string)) throw new Error(`Unknown reference string: ${field.string}.`);
-    await assertRecords(records, value, other => other === name ? records : get(other));
+    const names=Object.keys(manifest.strings),getSchema=other=>other===name?value:schema(other),getRows=other=>other===name?records:get(other);
+    await assertBindingSchemas(names,getSchema);
+    await assertRecords(records,value,getRows);
+    for(const other of names)if(other!==name){const dependent=await getSchema(other);if(hasBindings(dependent))await assertRecords(await getRows(other),dependent,getRows);}
     if (manifest.strings[name]?.publish?.enabled || authoredPages(manifest).some(p=>p.source.string===name)) await assertPageRoutes(manifest, name, records);
     return records;
   }
@@ -421,6 +425,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (!records.some(record => record.id === id)) throw new Error(`Knot not found: ${id}.`);
       const next = records.filter(record => record.id !== id);
       await assertReferencesRetained(name, records, next);
+      await validateRecords(name,next);
       await stageMany([{ path: (await definition(name)).data, source: stringify(next) }], name,recordEvents.prepare(name,[records.find(r=>r.id===id)],[],origin)); return true;
     });
   }
@@ -439,6 +444,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       const structure = { presentation: { primary: fields.find(field=>field.type!=='relation')?.name || 'id', secondary: [] }, fields: copy(fields) }; assertSchema(structure);
       for (const {field} of referenceSpecs(structure)) if (field.string !== id && !Object.hasOwn(manifest.strings, field.string)) throw new Error(`Unknown reference string: ${field.string}.`);
       await assertRelationSchemas([...Object.keys(manifest.strings),id],other=>other===id?structure:schema(other));
+      await assertBindingSchemas([...Object.keys(manifest.strings),id],other=>other===id?structure:schema(other));
       const def = { label: String(label || id), schema: `data/schemas/${id}.yaml`, data: `data/strings/${id}.yaml` };
       if (snapshots.has(def.schema) || snapshots.has(def.data) || await published(def.schema, false, true) !== null || await published(def.data, false, true) !== null) throw new Error('Files already exist for that string key, including any retained drafts. Restore the string definition in knott.yaml or choose a different key.');
       manifest.strings[id] = def;
@@ -603,6 +609,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
         records.set(name, data); schemas.set(name, structure);
       }));
       await assertRelationSchemas([...schemas.keys()],name=>schemas.get(name));
+      await assertBindingSchemas([...schemas.keys()],n=>schemas.get(n));
       await Promise.all([...records].map(([name, data]) => assertRecords(data, schemas.get(name), other => records.get(other))));
       await assertPageRoutes(manifest, null, null, name => records.get(name));
       const pageReader=(file,options)=>resolved.has(file)?resolved.get(file):readFile(file,options);

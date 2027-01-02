@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {assertBindingSchemas} from './core/field-bindings.js?v=1.6.0-alpha.4.4';
 // Optional static publishing. Browser editing does not depend on Node.
 import { promises as fs } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -74,6 +75,7 @@ async function loadProject(root) {
     for (const {field} of referenceSpecs(schema)) if (!Object.hasOwn(records, field.string)) throw new Error(`${name}: unknown reference string ${field.string}.`);
   }
   await assertRelationSchemas(Object.keys(schemas),name=>schemas[name]);
+  await assertBindingSchemas(Object.keys(schemas),name=>schemas[name]);
   if (config.weaves !== undefined) {
     if (typeof config.weaves !== 'string') throw new Error('The weaves setting must be a repository path.');
     const source = await readSource(root, config.weaves);
