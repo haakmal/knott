@@ -50,7 +50,7 @@ export function validateWeave(config, schema) {
   const creating = config.type === 'form' && inputMode(config) === 'create';
   fields?.set('id', {name: 'id', label: 'ID', type: 'text'});
   if (fields && !fields.has('slug')) fields.set('slug', {name: 'slug', label: 'Slug', type: 'text'});
-  if(!creating&&fields?.get(config.display)?.type==='structured-list')throw new Error('Choose a scalar result Field.');
+  if(!creating&&['structured-list','formation'].includes(fields?.get(config.display)?.type))throw new Error('Choose a scalar result Field.');
   if (!creating && fields && config.display && !fields.has(config.display)) throw new Error(`Result field not found: ${config.display}.`);
   // Creation has no existing records to select. Retain inactive read/update
   // settings for type switches without making hidden conditions block a form.

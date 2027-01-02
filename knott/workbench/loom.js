@@ -47,13 +47,13 @@ function field(label, control, hint) {
 }
 function allowedOperators(type) {
   if (['boolean', 'select', 'reference'].includes(type)) return ['eq', 'neq', 'empty', 'filled'];
-  if(type==='structured-list')return ['empty','filled'];
+  if(['structured-list','formation'].includes(type))return ['empty','filled'];
   if (type === 'list') return ['contains', 'empty', 'filled'];
   if (['number', 'date'].includes(type)) return ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'empty', 'filled'];
   return ['eq', 'neq', 'contains', 'empty', 'filled'];
 }
 function initialRule(field) {
-  if(field.type==='structured-list')return {field:field.name,operator:'filled'};
+  if(['structured-list','formation'].includes(field.type))return {field:field.name,operator:'filled'};
   return { field: field.name, operator: field.type === 'list' ? 'contains' : 'eq', value: field.type === 'boolean' ? true : field.type === 'number' ? 0 : '' };
 }
 function makeId(name, saved) {
@@ -211,7 +211,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   async function toggleChains(){return toggleRegion('chains');}
   const normalFields = () => [{ name: 'id', label: 'ID', type: 'text' }, ...(schema.fields || []).filter(item => item.name !== 'id' && item.type!=='relation')];
   const primaryField = () => schema.presentation?.primary || schema.fields?.find(field=>field.type!=='relation')?.name || 'id';
-  const labelFields = () => [...normalFields().filter(item=>item.type!=='structured-list'), ...((schema.fields || []).some(item => item.name === 'slug') ? [] : [{name: 'slug', label: 'Slug', type: 'text'}])];
+  const labelFields = () => [...normalFields().filter(item=>!['structured-list','formation'].includes(item.type)), ...((schema.fields || []).some(item => item.name === 'slug') ? [] : [{name: 'slug', label: 'Slug', type: 'text'}])];
   const missingDisplay = () => !!current?.display && !labelFields().some(item => item.name === current.display);
   const defaultConfig = () => ({ name: '', type: 'randomiser', source: Object.keys(manifest.strings)[0] || '', filters: [], buttonLabel: 'Pick a knot' });
   const createsKnots = () => current?.type === 'form' && inputMode(current) === 'create';

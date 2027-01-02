@@ -71,7 +71,7 @@ async function loadProject(root) {
     await assertRecords(records[name], schema, async reference => {
       if (!Object.hasOwn(records, reference)) throw new Error(`${name}: unknown reference string ${reference}.`);
       return records[reference];
-    });
+    }, reference=>schemas[reference]);
     for (const {field} of referenceSpecs(schema)) if (!Object.hasOwn(records, field.string)) throw new Error(`${name}: unknown reference string ${field.string}.`);
   }
   await assertRelationSchemas(Object.keys(schemas),name=>schemas[name]);

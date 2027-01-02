@@ -1,3 +1,4 @@
+import {assertFormationField,assertFormation,assertFormationContext} from './formation.js';
 import {assertSequenceSchema,assertSequenceValue,assertSequenceCollections} from './incrementing.js';
 import {assertBindings,resolveBoundField,bindingRows} from './field-bindings.js?v=1.6.0-alpha.4.4';
 import { assertVisibility, fieldVisible } from './visibility.js';
@@ -20,6 +21,8 @@ export function assertSchema(schema, {nested=false}={}) {
     if (!isObject(field) || !validKey(field.name)) throw new Error('Field keys must begin with a lowercase letter and use letters, digits, _ or -. The id key is reserved.');
     if (seen.has(field.name)) throw new Error(`Duplicate field key: ${field.name}.`);
     seen.add(field.name);
+    assertFormationField(field);
+    if(nested&&field.type==='formation')throw Error('Nested formations are not supported.');
     if (!FIELD_TYPES.includes(field.type)) throw new Error(`${field.name}: unsupported field type ${field.type}.`);
     if (field.label !== undefined && typeof field.label !== 'string') throw new Error(`${field.name}: label must be text.`);
     if (field.description !== undefined && typeof field.description !== 'string') throw new Error(`${field.name}: help text must be text.`);
@@ -104,10 +107,12 @@ export function assertSchema(schema, {nested=false}={}) {
 export function assertField(field, value, { defaults = false, required = field.required } = {}) {
   const label = field.label || field.name;
   if (field.type==='relation') { if (value !== undefined) throw new Error(`${label} is computed; do not store a relation list in a knot.`); return; }
+  if(field.type==='formation'&&value!=null&&!Array.isArray(value))throw Error(`${label} must be a list of group definitions.`);
   if(field.type==='structured-list'&&value!=null&&!Array.isArray(value))throw new Error(`${label} must be a structured list.`);
   if(field.type==='structured-list'){const count=Array.isArray(value)?value.length:0;if(field.minItems!==undefined&&count<field.minItems)throw Error(`${label} must contain at least ${field.minItems} items.`);if(field.maxItems!==undefined&&count>field.maxItems)throw Error(`${label} must contain at most ${field.maxItems} items.`);}
   if (!present(value)) { if (required && !defaults) throw new Error(`${label} is required.`); return; }
   switch (field.type) {
+    case 'formation': assertFormation(value,field); break;
     case 'incrementing': assertSequenceValue(field,value); break;
     case 'number':
       if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`${label} must be a number.`);
@@ -142,7 +147,7 @@ export function assertField(field, value, { defaults = false, required = field.r
   }
 }
 
-export async function assertRecords(records, schema, getReference) {
+export async function assertRecords(records, schema, getReference, getSchema) {
   assertSchema(schema); validateData(records);
   if (!Array.isArray(records)) throw new Error('A string must be a list of knots.');
   const seen = new Set(), referenceCache = new Map(), specs=referenceSpecs(schema);
@@ -159,6 +164,7 @@ export async function assertRecords(records, schema, getReference) {
       const resolved=(visible&&(present(value)||field.required||field.type==='structured-list'))||present(value)?resolveBoundField(field,schema,record,getRows):field;
       const effective=!visible&&!present(value)&&field.type==='structured-list'?{...resolved,minItems:undefined}:resolved;
       try{assertField(effective, value, {required: field.required && visible});}catch(error){if(Object.keys(field.bindings||{}).length)throw Error(`${record.id} / ${error.message}`);throw error;}
+      if(field.type==='formation'&&present(value))await assertFormationContext(value,field,schema,getSchema);
       if(field.type==='markdown'&&field.internalReferences&&present(value))renderMarkdown(value,{resolveReference:token=>resolveInternalReference(token,schema,record),onMissingReference:token=>{throw new Error(`${record.id} / ${field.label||field.name}: unresolved internal reference [[${token}]].`);}});
       if (field.lessThanOrEqualTo && present(value) && present(record[field.lessThanOrEqualTo]) && value > record[field.lessThanOrEqualTo]) throw new Error(`${field.label || field.name} cannot exceed ${schema.fields.find(f => f.name === field.lessThanOrEqualTo)?.label || field.lessThanOrEqualTo}.`);
     }

@@ -1,3 +1,4 @@
+import {hasFormations} from './formation.js';
 import {allocateSequences,assertSequenceEdits,assertSequenceSchemaEdits} from './incrementing.js';
 import {assertBindingSchemas,hasBindings} from './field-bindings.js?v=1.6.0-alpha.4.4';
 import {createRecordEvents,recordOrigin} from './record-events.js?v=1.5.0-alpha.3';
@@ -265,8 +266,8 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     for (const {field} of referenceSpecs(value)) if (!Object.hasOwn(manifest.strings, field.string)) throw new Error(`Unknown reference string: ${field.string}.`);
     const names=Object.keys(manifest.strings),getSchema=other=>other===name?value:schema(other),getRows=other=>other===name?records:get(other);
     await assertBindingSchemas(names,getSchema);
-    await assertRecords(records,value,getRows);
-    for(const other of names)if(other!==name){const dependent=await getSchema(other);if(hasBindings(dependent))await assertRecords(await getRows(other),dependent,getRows);}
+    await assertRecords(records,value,getRows,getSchema);
+    for(const other of names)if(other!==name){const dependent=await getSchema(other);if(hasBindings(dependent)||hasFormations(dependent))await assertRecords(await getRows(other),dependent,getRows,getSchema);}
     if (manifest.strings[name]?.publish?.enabled || authoredPages(manifest).some(p=>p.source.string===name)) await assertPageRoutes(manifest, name, records);
     return records;
   }
@@ -614,7 +615,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       }));
       await assertRelationSchemas([...schemas.keys()],name=>schemas.get(name));
       await assertBindingSchemas([...schemas.keys()],n=>schemas.get(n));
-      await Promise.all([...records].map(([name, data]) => assertRecords(data, schemas.get(name), other => records.get(other))));
+      await Promise.all([...records].map(([name, data]) => assertRecords(data, schemas.get(name), other => records.get(other), other=>schemas.get(other))));
       await assertPageRoutes(manifest, null, null, name => records.get(name));
       const pageReader=(file,options)=>resolved.has(file)?resolved.get(file):readFile(file,options);
       if (resolved.has('knott.yaml')) await validateConfiguration(await config(), manifest, name => records.get(name), name => schemas.get(name),pageReader);

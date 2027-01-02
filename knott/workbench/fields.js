@@ -1,3 +1,4 @@
+import {formationEditor} from './formation-editor.js?v=1.6.0-alpha.4.6';
 import {sequenceGroups,nextSequence} from '../core/incrementing.js';
 import {bindingRows,resolveBoundField} from '../core/field-bindings.js?v=1.6.0-alpha.4.4';
 import {renameItemReferences} from './reference-editing.js?v=1.5.0-alpha.2';
@@ -134,6 +135,9 @@ export async function recordFields(schema, data, knott, onChange, {source, only,
           input.value=value??'';
         }
       });
+    }
+    if(field.type==='formation'){
+      wrapper.append(await formationEditor(field,schema,data,knott,()=>{updateVisibility();onChange(field.name);},{source}));entries.push({field,wrapper});form.append(wrapper);checkboxGroup=undefined;continue;
     }
     if(field.type==='incrementing'){
       const status=el('p',null,'muted');status.setAttribute('role','status');

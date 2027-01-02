@@ -2278,3 +2278,19 @@ test('Incrementing Field form resolves scoped choices without allocating before 
   seq.value='new';await seq.fire('change');assert.deepEqual(draft.session,{allocate:'new'});assert.deepEqual(changed,['session','game','session']);
   const saved=await recordFields(s,structuredClone(rows[0]),client,()=>{},{source:'states',newRecord:false});assert.equal(saved.querySelectorAll('select').find(e=>e.name==='session'),undefined);assert.match(saved.textContent,/Saved sequence and scope/);assert.equal(saved.querySelectorAll('select').find(e=>e.name==='game').disabled,true);
 });
+
+await test('Formation authoring uses existing Knot controls and typed contextual bindings',async()=>{
+ const {recordFields}=await import('../workbench/fields.js');const {assertRecords}=await import('../core/validation.js');
+ const s={fields:[{name:'title',type:'text'},{name:'capacity',label:'Capacity',type:'number'},{name:'choices',label:'Choices',type:'list'},{name:'definition',label:'Formation',type:'formation'}]};
+ const client={config:async()=>({strings:{profiles:{label:'Profiles'}}}),get:async()=>[],schema:async()=>s};const draft={title:'Example',capacity:2,choices:['A','B'],definition:[]},changes=[];
+ const form=await recordFields(s,draft,client,k=>changes.push(k),{source:'profiles',newRecord:true});
+ const control=(root,label)=>{const l=root.querySelectorAll('label').find(n=>n.textContent===label);assert.ok(l,`Missing ${label}`);const input=root.querySelectorAll('input,select,textarea').find(n=>n.id===l.htmlFor);assert.ok(input,label);return input;};
+ const set=async(root,label,value)=>{const input=control(root,label);input.value=value;await input.fire(input.tagName==='SELECT'?'change':'input');};
+ const section=form.querySelector('.structured-record');await click(section,'Add grouping');assert.equal(draft.definition.length,1);const first=draft.definition[0].id;
+ await set(section,'Group label','Participants');await set(section,'Instances','repeat');await set(section,'Maximum instances source','capacity');assert.deepEqual(draft.definition[0].bindings,{maxItems:'capacity'});
+ await set(section,'Label','Choice');await set(section,'Field key','choice');await set(section,'Type','select');await set(section,'Options source','choices');assert.deepEqual(draft.definition[0].fields[0],{name:'choice',label:'Choice',type:'select',bindings:{options:'choices'}});
+ await click(section,'Add Field');const cards=section.querySelectorAll('.structured-item-head');assert.equal(cards.length,2);assert.equal(draft.definition[0].fields.length,2);
+ await click(section,'Add grouping');assert.equal(draft.definition.length,2);const second=draft.definition[1].id;const up=section.querySelectorAll('button').find(n=>n.getAttribute('aria-label')==='Move New grouping up');assert.ok(up);await up.fire('click');assert.deepEqual(draft.definition.map(g=>g.id),[second,first]);assert.ok(changes.every(k=>k==='definition'));
+ await assertRecords([{id:'example',...draft}],s,async()=>[],async()=>s);
+ const reopened=await recordFields(s,structuredClone(draft),client,()=>{},{source:'profiles'});assert.ok(reopened.querySelectorAll('label').filter(n=>n.textContent==='Field key').every(l=>reopened.querySelectorAll('input').find(n=>n.id===l.htmlFor)?.readOnly));assert.match(reopened.textContent,/Participants/);
+});

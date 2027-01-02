@@ -1,3 +1,4 @@
+import {hasFormations} from './formation.js';
 import {allocateSequences,assertSequenceEdits} from './incrementing.js';
 import {assertBindingSchemas,hasBindings} from './field-bindings.js?v=1.6.0-alpha.4.4';
 import {createRecordEvents,recordOrigin} from './record-events.js?v=1.5.0-alpha.3';
@@ -177,7 +178,7 @@ export function validateDeviceSnapshot(s){
 /** Shared collection checks used by both device and server persistence. */
 async function validateRecordCollections(snapshot,manifest,structures,name){
   const names=Object.keys(manifest.strings),get=n=>{if(!names.includes(n))throw new Error(`Unknown string: ${n}`);return snapshot.records[n];};
-  for(const n of name===undefined?names:[name,...names.filter(n=>n!==name&&hasBindings(structures[n]))])await assertRecords(get(n),structures[n],get);
+  for(const n of name===undefined?names:[name,...names.filter(n=>n!==name&&(hasBindings(structures[n])||hasFormations(structures[n])))])await assertRecords(get(n),structures[n],get,n=>structures[n]);
   await assertAuthoredPages(manifest,get);
   const paths=new Set();
   for(const n of names){const path=stringPath(manifest,n);if(path===null)continue;

@@ -9,7 +9,7 @@ import {describeWatcher,validateWatcherStages,consequentialOrigin} from '../../k
 import {filterKnots} from '../../knott/core/conditions.js?v=04.14.1';
 const own=(o,k)=>Object.hasOwn(o,k);
 const scalar=field=>{
-  if(!field||['relation','structured-list'].includes(field.type))throw Error('Chain bindings need a scalar Field.');
+  if(!field||['relation','structured-list','formation'].includes(field.type))throw Error('Chain bindings need a scalar Field.');
   return field.type==='reference'?{type:'reference',source:field.string}:['number','date','boolean'].includes(field.type)?{type:field.type}:{type:'text'};
 };
 const records=source=>({type:'records',source});

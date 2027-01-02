@@ -1,3 +1,4 @@
+import {formationText} from './formation.js';
 // Small, shared presentation helpers. Values are escaped; templates stay editable HTML.
 import { formatStructuredItem, resolveInternalReference } from './structured-list.js';
 import { orderedList } from './list-order.js';
@@ -133,6 +134,7 @@ export function renderMarkdown(value, options = {}) {
 export function renderFieldValue(field, value, { basePath = '/', referenceLabel, referenceHref, schema, record, referenceFields = {} } = {}) {
   if (field.type === 'boolean') return value === true ? 'Yes' : 'No';
   if (value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)) return '<span class="empty-value">—</span>';
+  if (field.type === 'formation') return `<span class="plain-value">${escapeHTML(formationText(value))}</span>`;
   if (field.type === 'incrementing') return `<span class="plain-value">${escapeHTML(value.number)}</span>`;
   if (field.type === 'markdown') return `<div class="markdown">${renderMarkdown(value, { basePath, ...(field.internalReferences&&schema&&record?{resolveReference:token=>resolveInternalReference(token,schema,record,referenceFields)}:{}) })}</div>`;
   if (field.type === 'structured-list') return renderStructuredList(field,value,referenceFields);

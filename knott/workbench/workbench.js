@@ -1,4 +1,5 @@
-import {fieldBindingEditor} from './field-binding-editor.js?v=1.6.0-alpha.4.4';
+import {formationText} from '../core/formation.js';
+import {fieldBindingEditor} from './field-binding-editor.js?v=1.6.0-alpha.4.6';
 import {createExperience, authoringLevels, allowsAuthoring, experienceComparison} from './experience.js?v=1.5.0-alpha.1';
 import {mountFabricPages} from './fabric-pages.js?v=1.6.0-alpha.4.3';
 import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=1.5.0-alpha.4';
@@ -42,7 +43,7 @@ import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js?v=04.14.1';
 import { orderedList } from '../core/list-order.js';
-import { recordFields, fieldTypes } from './fields.js?v=1.6.0-alpha.4.5';
+import { recordFields, fieldTypes } from './fields.js?v=1.6.0-alpha.4.6';
 import { createToast } from '../core/toast.js?v=04.9';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
@@ -187,7 +188,7 @@ $('local-lock-form').addEventListener('submit',async event=>{
 });
 const publishingEnabled = () => projectManifest?.publishing?.enabled === true;
 const safe = action => (...args) => Promise.resolve().then(() => action(...args)).catch(showError);
-const titleOf = record => {const key=schema?.presentation?.primary||schema?.fields?.find(field=>field.type!=='relation')?.name||'id';return display((schema?.fields?.find(f=>f.name===key)?.type==='incrementing'?record[key]?.number:record[key])??record.id);};
+const titleOf = record => {const key=schema?.presentation?.primary||schema?.fields?.find(field=>field.type!=='relation')?.name||'id';const type=schema?.fields?.find(f=>f.name===key)?.type;return display((type==='incrementing'?record[key]?.number:type==='formation'?formationText(record[key]):record[key])??record.id);};
 function notify(message, kind = 'info') { toaster.show(message, { kind }); }
 function draftNotice(action = 'Draft saved') {
   return projectContext.records.status().storageAvailable ? `${action} locally.` : `${action} for this visit only. Export drafts before leaving.`;
@@ -544,7 +545,7 @@ async function flushBenchChanges() {
 async function referenceMap(name, structure, records) {
   return buildReferenceLabels(knott, name, structure, records, display);
 }
-function fieldValue(record, name) { if(relationLabels.has(name))return (relationLabels.get(name).get(record.id)||[]).map(item=>item.label).join(' · ')||'—';const field=schema?.fields.find(field=>field.name===name);if(field?.type==='incrementing')return record[name]?.number==null?'—':String(record[name].number);if(field?.type==='structured-list')return structuredText(field,record[name],referenceLabels)||'—';return referenceLabels[name]?.[record[name]] ?? display(orderedList(field,record[name])); }
+function fieldValue(record, name) { if(relationLabels.has(name))return (relationLabels.get(name).get(record.id)||[]).map(item=>item.label).join(' · ')||'—';const field=schema?.fields.find(field=>field.name===name);if(field?.type==='formation')return formationText(record[name])||'—';if(field?.type==='incrementing')return record[name]?.number==null?'—':String(record[name].number);if(field?.type==='structured-list')return structuredText(field,record[name],referenceLabels)||'—';return referenceLabels[name]?.[record[name]] ?? display(orderedList(field,record[name])); }
 function emptyWorkspace() {
   resetSelection();
   request++;editor=null;selected=null;stringName=null;schema=null;knots=[];referenceLabels={};relationLabels=new Map();bench='knots';
@@ -932,7 +933,7 @@ function defaults() {
   const values = fieldDefaults(schema);
   // Untouched list/checkbox controls still have their existing Workbench values.
   for (const field of schema.fields) {
-    if (['list','structured-list', 'boolean'].includes(field.type) && values[field.name] == null) {
+    if (['list','structured-list','formation', 'boolean'].includes(field.type) && values[field.name] == null) {
       values[field.name] = field.type !== 'boolean' ? [] : false;
     }
   }
@@ -1004,7 +1005,7 @@ async function quickAddToRecord(current, field, reference, trigger) {
   trigger.disabled=true;current.quickAddOpening=true;
   try{
     const targetSchema=await projectContext.records.schema(reference.string), label=manifest.strings[reference.string].label||reference.string;
-    if(targetSchema.fields.some(f=>f.type==='incrementing'))throw Error('Create this Knot through Workbench to choose its sequence. Quick Add does not allocate sequences yet.');
+    if(targetSchema.fields.some(f=>['incrementing','formation'].includes(f.type)))throw Error('Create this Knot through Workbench to choose its sequence. Quick Add does not author formations or allocate sequences yet.');
     if(editor!==current||stringName!==source)return;
     await openQuickAdd({host:$('inspector'),trigger,label,field,reference,targetSchema,source,parentId:current.data.id,client:knott,recordFields,previousValue:structured?undefined:current.data[field.name],rows:structured&&Array.isArray(current.data[field.name])?current.data[field.name]:[],isCurrent:()=>editor===current&&stringName===source&&current.tab==='form'&&$('detail').contains(trigger)&&scope===editorialScope(),
       save:async(target,item)=>{
@@ -1256,7 +1257,7 @@ async function renderStructure(current,ticket) {
     const isExisting=current.originalKeys.has(field.name);
     const key=formField('Field key',field.name,value=>{field.name=value.trim();modified();},{readOnly:isExisting,hint:isExisting?'Saved field keys stay stable. Change the label instead.':'Use a key such as title or player_count.'});
     if(isExisting){key.wrapper.append(el('p','Saved key — change its label instead.','muted'));key.input.addEventListener('keydown',event=>{if((event.key.length===1||['Backspace','Delete'].includes(event.key))&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();notify('Field key cannot be changed. Change its label instead.','error');}});}
-    const type=formField('Type',field.type,value=>{field.type=value;delete field.sequence;if(value==='incrementing'){field.sequence={scope:null,start:1,step:1,reuse:false};delete field.min;delete field.max;delete field.integer;delete field.options;delete field.visibleWhen;delete field.lessThanOrEqualTo;}delete field.bindings;delete field.minItems;delete field.maxItems;delete field.default;delete field.order;if(value!=='structured-list'){delete field.fields;delete field.itemFormat;}if(value!=='markdown')delete field.internalReferences;if(!['reference','relation'].includes(value)){delete field.string;delete field.display;delete field.filters;} if(value!=='reference')delete field.excludeSelf;if(value!=='relation'){delete field.reference;delete field.additionalReferences;delete field.perKnot;delete field.order;delete field.hideEmpty;}else{delete field.required;delete field.default;}modified();safe(renderEditor)();},{options:fieldTypes.filter(value=>value!=='relation'||canConfigureRelation).map(value=>({value,label:value==='structured-list'?'structured list':value})),hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
+    const type=formField('Type',field.type,value=>{field.type=value;delete field.sequence;if(value==='formation'){for(const k of ['min','max','integer','options','lessThanOrEqualTo'])delete field[k];}if(value==='incrementing'){field.sequence={scope:null,start:1,step:1,reuse:false};delete field.min;delete field.max;delete field.integer;delete field.options;delete field.visibleWhen;delete field.lessThanOrEqualTo;}delete field.bindings;delete field.minItems;delete field.maxItems;delete field.default;delete field.order;if(value!=='structured-list'){delete field.fields;delete field.itemFormat;}if(value!=='markdown')delete field.internalReferences;if(!['reference','relation'].includes(value)){delete field.string;delete field.display;delete field.filters;} if(value!=='reference')delete field.excludeSelf;if(value!=='relation'){delete field.reference;delete field.additionalReferences;delete field.perKnot;delete field.order;delete field.hideEmpty;}else{delete field.required;delete field.default;}modified();safe(renderEditor)();},{options:fieldTypes.filter(value=>value!=='relation'||canConfigureRelation).map(value=>({value,label:value==='structured-list'?'structured list':value})),hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
     const flags=el('div',null,'checkbox-grid');flags.setAttribute('role','group');flags.setAttribute('aria-label','Field options');
     if(field.type!=='relation'&&(!localStructure||!knots.length))flags.append(toggle('Required',field.required===true,value=>{field.required=value;modified();}));
     if(field.type==='number')flags.append(toggle('Whole numbers only',field.integer===true,value=>{field.integer=value;modified();}));
@@ -1270,6 +1271,7 @@ async function renderStructure(current,ticket) {
       body.append(formField('Scope',seq.scope??'',v=>{seq.scope=v||null;modified();},{options:[{value:'',label:'Current String'},...structure.fields.filter(f=>f.type==='reference').map(f=>({value:f.name,label:f.label||f.name}))],hint:'Each selected Reference has an independent sequence.'}).wrapper);
       const limits=el('div',null,'field-row');for(const [property,label] of [['start','Starting value'],['step','Step']])limits.append(formField(label,seq[property],v=>{seq[property]=v===''?null:Number(v);modified();},{type:'number'}).wrapper);body.append(limits,toggle('Allow reuse of existing values',seq.reuse,v=>{seq.reuse=v;modified();}),el('p','The next value is derived from existing Knots. Removing the highest grouping makes its value available again.','muted'));
     }
+    if(field.type==='formation')body.append(el('p','Define ordered groups of typed Fields inside individual Knots. Formation values and resolution are not part of this checkpoint.','hint'));
     if(field.type==='structured-list')body.append(structuredSchemaEditor(field,manifest.strings,modified));
     if(field.type==='markdown')body.append(toggle('Enable internal Field references',field.internalReferences===true,v=>{if(v)field.internalReferences=true;else delete field.internalReferences;modified();}));
     if(field.type==='list') body.append(formField('Item order',field.order || 'manual',value=>{if(value==='manual')delete field.order;else field.order=value;modified();},{options:[{value:'manual',label:'As entered'},{value:'alphabetical',label:'Alphabetical'}],hint:'Alphabetical lists are displayed sorted and saved in order when a knot is saved.'}).wrapper);
@@ -1288,7 +1290,7 @@ async function renderStructure(current,ticket) {
       if(editor!==current || ticket!==renderTicket)return;
       body.append(relationEditor(field,target,stringName,modified));
     }
-    if(!['boolean','reference','relation','structured-list','incrementing'].includes(field.type)) body.append(formField('Default value',field.type==='list'?(field.default||[]).join('\n'):field.default,value=>{
+    if(!['boolean','reference','relation','structured-list','incrementing','formation'].includes(field.type)) body.append(formField('Default value',field.type==='list'?(field.default||[]).join('\n'):field.default,value=>{
       if(value==='')delete field.default;
       else field.default=field.type==='number'?Number(value):field.type==='list'?value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean):value;
       modified();
@@ -1705,7 +1707,7 @@ function openStorage(){
     const fabric=el('div',null,'settings-field-group'),fabricActions=el('div',null,'structure-actions');
     const link=el('a','Open application Fabric','button');link.href=publishedApplication?'apps/fabric/':'tests/device-fabric/';link.target='_blank';link.rel='noopener noreferrer';link.prepend(icon('arrow-up-right-from-square'));fabricActions.append(link);
     fabricActions.append(button('Export application definitions',safe(async()=>{const {exportFabricPublication}=await import('../core/fabric-publication.js?v=1.6.0-alpha.4.3');const text=await exportFabricPublication(await projectContext.exportBackup());download('knott-fabric.definitions.json',text,'application/json');}),'','file-export'));
-    fabric.append(el('h3','Application Fabric'),fabricActions,el('p',publishedApplication?'Open the local application, or export its definitions for a new publication. Records and unsaved edits are excluded. Review fixed values for private information.':'Open saved Pages and Weaves in the fictional local application. Export saved definitions for a new local publication. Records and unsaved edits are excluded. Review fixed values for private information.','hint'));
+    fabric.append(el('h3','Application Fabric'),fabricActions,el('p',publishedApplication?'Open the local application, or export its definitions for a new publication. Records (including Knot-owned formations) and unsaved edits are excluded. Review fixed values for private information.':'Open saved Pages and Weaves in the fictional local application. Export saved definitions for a new local publication. Records (including Knot-owned formations) and unsaved edits are excluded. Review fixed values for private information.','hint'));
     section.append(active,fabric,backups);root.append(section);return;
   }
   const applications=el('div',null,'settings-field-group');

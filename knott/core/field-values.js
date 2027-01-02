@@ -3,7 +3,7 @@ export { orderedList } from './list-order.js';
 /** Pure field values shared by record editors, Input weaves and validation. */
 export const FIELD_TYPES = Object.freeze([
   'text', 'textarea', 'markdown', 'number', 'boolean', 'date',
-  'list', 'structured-list', 'incrementing', 'select', 'reference', 'relation', 'url', 'image'
+  'list', 'structured-list', 'formation', 'incrementing', 'select', 'reference', 'relation', 'url', 'image'
 ]);
 
 export function hasFieldValue(value) {
@@ -41,6 +41,7 @@ export function fieldInputText(field, value) {
 /** Option labels preserve zero and false, with IDs as an empty-value fallback. */
 export function fieldLabel(value, fallback) {
   if (!hasFieldValue(value)) return String(fallback ?? '');
+  if(Array.isArray(value)&&value.length&&value.every(v=>v&&typeof v==='object'&&typeof v.label==='string'&&Array.isArray(v.fields)&&typeof v.repeat==='boolean'))return value.map(v=>v.label).join(' · ');
   if(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===2&&Number.isSafeInteger(value.number)&&typeof value.group==='string')return String(value.number);
   return Array.isArray(value) ? value.join(', ') : String(value);
 }

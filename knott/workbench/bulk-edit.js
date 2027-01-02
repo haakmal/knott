@@ -2,7 +2,7 @@ import {sameData} from '../core/layout.js';
 import {parse,validateData} from '../core/yaml.js';
 import {fieldDefaults,orderedList} from '../core/field-values.js';
 import {isEntryOnly,knotSlug,slugify} from '../core/routes.js';
-export const editableFields=schema=>schema.fields.filter(f=>!['id','slug','entryOnly','relationVisibility'].includes(f.name)&&!['relation','incrementing'].includes(f.type));
+export const editableFields=schema=>schema.fields.filter(f=>!['id','slug','entryOnly','relationVisibility'].includes(f.name)&&!['relation','incrementing','formation'].includes(f.type));
 export function draftData(draft){
   let value;try{value=draft.tab==='source'?parse(draft.source):draft.data;}catch(error){throw new Error(`A selected draft has invalid YAML. Repair it individually before bulk editing: ${error.message}`);}
   if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('A selected draft has invalid YAML. Repair it individually before bulk editing.');
