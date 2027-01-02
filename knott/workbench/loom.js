@@ -1,3 +1,5 @@
+import {disclosure} from './disclosure.js?v=04.13.2';
+import {formationOperands,operandKey,continuationOrderFields} from '../core/contextual-operations.js';
 import {contextualInput,complexInputField,inputFields} from '../../fabric/weaves/contextual-input.js';
 import {allowsAuthoring} from './experience.js?v=1.5.0-alpha.1';
 import {validateAggregate} from '../core/aggregate.js?v=1.5.0-alpha.2';
@@ -48,13 +50,13 @@ function field(label, control, hint) {
 }
 function allowedOperators(type) {
   if (['boolean', 'select', 'reference'].includes(type)) return ['eq', 'neq', 'empty', 'filled'];
-  if(['structured-list','formation'].includes(type))return ['empty','filled'];
+  if(['structured-list','formation','incrementing'].includes(type))return ['empty','filled'];
   if (type === 'list') return ['contains', 'empty', 'filled'];
   if (['number', 'date'].includes(type)) return ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'empty', 'filled'];
   return ['eq', 'neq', 'contains', 'empty', 'filled'];
 }
 function initialRule(field) {
-  if(['structured-list','formation'].includes(field.type))return {field:field.name,operator:'filled'};
+  if(['structured-list','formation','incrementing'].includes(field.type))return {field:field.name,operator:'filled'};
   return { field: field.name, operator: field.type === 'list' ? 'contains' : 'eq', value: field.type === 'boolean' ? true : field.type === 'number' ? 0 : '' };
 }
 function makeId(name, saved) {
@@ -70,7 +72,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   let alive = true, busy = false, refreshing = false, sourceLoading = false, pendingRefresh = false;
   let manifest = { strings: {} }, saved = [], current = null, selected = '', clean = '', baselineRecord = null;
   let themeContext=null, threadDiscoveryError='', knownThreads=[];
-  let schema = { fields: [] }, references = new Map(), relationSchemas=new Map(), filePath = '', sourceError = '', loadError = '';
+  let schema = { fields: [] }, references = new Map(), relationSchemas=new Map(), formationChoices=[], formationChoicesError='', filePath = '', sourceError = '', loadError = '';
   let previewTicket = 0, sourceTicket = 0, previewDispose, previewFingerprint = '', embedPath = './';
   let previewContext = {}, contextFingerprint = '';
   let selectionMode = 'all', cleanSelectionMode = 'all', cleanEmptySelection = false, selectionOpen = false, selectionQuery = '';
@@ -80,7 +82,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   const allows=capability=>allowsAuthoring(authoringLevel,capability);
   const canType=type=>Object.hasOwn(types,type)&&allows(`loom.weave.${type}`);
   // Existing specialised definitions are inspected and previewed, never rewritten in Basic.
-  const inspectOnly=()=>!!current&&(!canType(current.type)||(!allows('loom.contextual-inputs')&&current.relatedSelection!==undefined)||(!allows('loom.page-values')&&(current.targetContext!==undefined||(current.filters||[]).some(rule=>Object.hasOwn(rule,'context'))||Object.values(current.values||{}).some(value=>value&&typeof value==='object'&&Object.hasOwn(value,'context')))));
+  const inspectOnly=()=>!!current&&(!canType(current.type)||(!allows('loom.contextual-inputs')&&(current.relatedSelection!==undefined||current.formationFilter!==undefined||current.previousOrder!==undefined))||(!allows('loom.page-values')&&(current.targetContext!==undefined||(current.filters||[]).some(rule=>Object.hasOwn(rule,'context'))||Object.values(current.values||{}).some(value=>value&&typeof value==='object'&&Object.hasOwn(value,'context')))));
   const previewSubscribers = new Set();
   const visible = () => active && isVisible();
   const relevant = event => !event || event.string==='*'||event.string===current?.source||(schema.fields?.some(field=>['reference','relation'].includes(field.type)&&field.string===event.string)||matcherFields(schema).some(spec=>spec.field.string===event.string));
@@ -536,7 +538,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     control.value = inputControl(current);
     control.addEventListener('change', async () => {
       if (!Object.hasOwn(inputControls, control.value)) { control.value = inputControl(current); return; }
-      if(current.relatedSelection&&control.value!=='form'){control.value=inputControl(current);notify('Remove the related selection before changing the control.','error');return;}
+      if((current.relatedSelection||current.previousOrder)&&control.value!=='form'){control.value=inputControl(current);notify(current.relatedSelection?'Remove the related selection before changing the control.':'Remove the latest continuation order before changing the control.','error');return;}
       const previous = inputControl(current);
       current.control = control.value;
       if (['number', 'textarea', 'toggle'].includes(control.value)) current.mode = 'update';
@@ -554,7 +556,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     mode.value = inputMode(current);
     mode.addEventListener('change', async () => {
       if (!['create', 'update'].includes(mode.value)) { mode.value = inputMode(current); return; }
-      if(current.relatedSelection&&mode.value!=='create'){mode.value=inputMode(current);notify('Remove the related selection before changing the action.','error');return;}
+      if((current.relatedSelection||current.previousOrder)&&mode.value!=='create'){mode.value=inputMode(current);notify(current.relatedSelection?'Remove the related selection before changing the action.':'Remove the latest continuation order before changing the action.','error');return;}
       current.mode = mode.value;
       if (inputControl(current) === 'button' && mode.value === 'create') valuesOpen = true;
       chooseCompactField(); includeRequiredInputs(); onModeChange(); update();
@@ -705,6 +707,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     relatedSection.append(el('h3','Related selection'),field('Source relation',relatedChoice,'Choose an optional Structured list, a controlling Reference and its Relation. The choices appear only when related Knots are available.'),initialGroup);
     if(!relatedCandidates.length&&!current.relatedSelection)relatedSection.append(el('p','Add an optional Structured list with one required Reference item and a compatible Relation in Workbench.','loom-muted'));
     if(allows('loom.contextual-inputs')&&!stageEdit&&(relatedCandidates.length||current.relatedSelection))section.append(relatedSection);
+    const orderChoices=continuationOrderFields(schema),orderSelect=el('select');orderSelect.name='previousOrder';orderSelect.append(option('','Choose previous entry manually'));for(const f of orderChoices)orderSelect.append(option(f.name,`${f.label||f.name} — latest first`));if(current.previousOrder&&!orderChoices.some(f=>f.name===current.previousOrder))orderSelect.append(option(current.previousOrder,'Saved ordering Field — unavailable'));orderSelect.value=current.previousOrder||'';orderSelect.addEventListener('change',async()=>{if(orderSelect.value)current.previousOrder=orderSelect.value;else delete current.previousOrder;await changed();});const orderGroup=field('Continue sequence',orderSelect,'On Load formation, copy the unique latest compatible entry using this Field. Missing ordering values are excluded; ties require a manual choice. New sequences remain empty.');if(allows('loom.contextual-inputs')&&!stageEdit&&(orderChoices.length||current.previousOrder))section.append(orderGroup);
     let targetFingerprint = '', compactFingerprint = '', valueChoicesFingerprint = '', modeControl = '';
     function update(rebuild = false) {
       section.hidden = current.type !== 'form';
@@ -722,7 +725,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       targetContextField.hidden = !targetFromPage.checked;
       targetRetry.hidden = !recordsError;
       fields.hidden = chosenControl !== 'form';
-      relatedSection.hidden=chosenControl!=='form'||chosenMode!=='create'||contextualInput(schema);
+      relatedSection.hidden=chosenControl!=='form'||chosenMode!=='create'||contextualInput(schema);orderGroup.hidden=chosenControl!=='form'||chosenMode!=='create';
       relatedChoice.value=key(current.relatedSelection);initialGroup.hidden=!current.relatedSelection;initial.value=current.relatedSelection?.initial||'none';
       compactGroup.hidden = chosenControl === 'form' || (chosenControl === 'button' && chosenMode === 'create');
       stepGroup.hidden = chosenControl !== 'button' || chosenMode !== 'update';
@@ -797,13 +800,15 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       const next = typeSelect.value;
       if (!alive || busy || chainPreviewBusy || refreshing || sourceLoading || !canType(next)) { typeSelect.value = current.type; return; }
       if (next === current.type) return;
-      const wasFilter = current.type === FILTER_WEAVE || current.type === MATCHER_WEAVE || current.type === 'aggregate';
-      if(current.relatedSelection&&next!=='form'){typeSelect.value=current.type;notify('Remove the related selection before changing the type.','error');return;}
+      const wasFilter = current.type === FILTER_WEAVE || current.type === MATCHER_WEAVE || current.type === 'aggregate' || ((current.type==='filter'||current.type==='counter')&&schema.fields.some(f=>['incrementing','formation'].includes(f.type)));
+      if((current.relatedSelection||current.previousOrder)&&next!=='form'){typeSelect.value=current.type;notify(current.relatedSelection?'Remove the related selection before changing the type.':'Remove the latest continuation order before changing the type.','error');return;}
+      if(current.formationFilter&&!['filter','counter','aggregate'].includes(next)&&!globalThis.confirm('Change the Weave type and remove its Formation condition?')){typeSelect.value=current.type;return;}
       current.type = next;
+      if(next!=='filter')delete current.groupBySequence;if(!['filter','counter','aggregate'].includes(next))delete current.formationFilter;
       if(next==='aggregate'){current.aggregate??={operation:'count'};delete current.display;}
       if (next === FILTER_WEAVE) { current.thread ||= `${current.source || 'collection'}-view`; current.controls ??= []; }
       if (next === 'form') { current.mode ||= inputMode(current); includeRequiredInputs(); }
-      if (wasFilter || next === FILTER_WEAVE || next === MATCHER_WEAVE || next === 'aggregate') { renderConfig(); await changed(); await readRecords(); await changed(); configPane.querySelector('select')?.focus(); return; }
+      if (wasFilter || next === FILTER_WEAVE || next === MATCHER_WEAVE || next === 'aggregate'||((next==='filter'||next==='counter')&&schema.fields.some(f=>['incrementing','formation'].includes(f.type)))) { renderConfig(); await changed(); await readRecords(); await changed(); configPane.querySelector('select')?.focus(); return; }
       // Retain the actual condition inputs, including incomplete native number input.
       renderButtonText(); updateType(); await changed(); await readRecords(); await changed();
     });
@@ -827,9 +832,9 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     sourceSelect.addEventListener('change', async () => {
       const next = sourceSelect.value;
       if (!alive || busy || chainPreviewBusy || refreshing || sourceLoading || next === current.source) { sourceSelect.value = current.source; return; }
-      if ((current.filters?.length || selectionMode === 'selected' || current.display || current.fields || current.targetId || current.targetContext || current.values || current.relatedSelection || current.controls?.length || current.thread || current.fromThread || current.matchField || current.aggregate?.field || current.aggregate?.groupBy || current.aggregate?.relation || current.distinctBy) && !globalThis.confirm('Changing the String clears this weave’s conditions, selected knots, result label, input fields, supplied values and Filter controls. Continue?')) { sourceSelect.value = current.source; return; }
+      if ((current.filters?.length || selectionMode === 'selected' || current.display || current.fields || current.targetId || current.targetContext || current.values || current.relatedSelection || current.controls?.length || current.thread || current.fromThread || current.matchField || current.aggregate?.field || current.aggregate?.groupBy || current.aggregate?.relation || current.aggregate?.formationMeasure || current.distinctBy || current.groupBySequence || current.formationFilter || current.previousOrder) && !globalThis.confirm('Changing the String clears this weave’s conditions, selected knots, result label, input fields, supplied values and Filter controls. Continue?')) { sourceSelect.value = current.source; return; }
       const form = current, ticket = sourceTicket + 1;
-      current.source = next; current.filters = []; delete current.selectedIds; delete current.display; delete current.fields; delete current.targetId; delete current.targetContext; delete current.values; delete current.relatedSelection; delete current.thread; delete current.fromThread; delete current.controls; delete current.matchField;delete current.aggregate;delete current.chart;delete current.distinctBy;
+      current.source = next; current.filters = []; delete current.selectedIds; delete current.display; delete current.fields; delete current.targetId; delete current.targetContext; delete current.values; delete current.relatedSelection; delete current.thread; delete current.fromThread; delete current.controls; delete current.matchField;delete current.aggregate;delete current.chart;delete current.distinctBy;delete current.groupBySequence;delete current.formationFilter;delete current.previousOrder;
       if(current.type === FILTER_WEAVE){current.thread = `${next || "collection"}-view`;current.controls=[];}
       previewContext = {}; contextFingerprint = '';
       selectionMode = 'all'; selectionQuery = ''; resetRecords();
@@ -854,7 +859,9 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       const mode=el('select');mode.name='matchMode';mode.append(option('closest','Closest matches'),option('complete','Complete matches'));mode.value=current.matchMode||'closest';mode.addEventListener('change',async()=>{current.matchMode=mode.value;await changed();});
       configPane.append(field('Match field',matchField,'Choose a reference or a reference inside a Structured list. Its target String supplies visitor choices.'),field('Default match mode',mode,'Closest ranks by coverage. Complete requires every unique reference. Visitors can change this in the Weave.'));
     }
-    if(current.type==='aggregate'){const aggregateSection=el('section',null,'loom-conditions');configPane.append(aggregateSection);renderAggregateEditor(aggregateSection,{config:current,schema,relationSchemas,el,field,option,changed});}
+    if(current.type==='filter'&&(schema.fields.some(f=>f.type==='incrementing')||current.groupBySequence)){const group=el('select');group.name='groupBySequence';group.append(option('','None'));for(const f of schema.fields.filter(f=>f.type==='incrementing'))group.append(option(f.name,f.label||f.name));if(current.groupBySequence&&!schema.fields.some(f=>f.name===current.groupBySequence&&f.type==='incrementing'))group.append(option(current.groupBySequence,'Saved grouping — unavailable'));group.value=current.groupBySequence||'';group.addEventListener('change',async()=>{if(group.value)current.groupBySequence=group.value;else delete current.groupBySequence;await changed();});configPane.append(field('Group by',group,'Group matching Knots by sequence identity. The underlying result remains a list of Knots.'));}
+    let updateFormationCondition=()=>{};
+    if(current.type==='aggregate'){const aggregateSection=el('section',null,'loom-conditions');configPane.append(aggregateSection);renderAggregateEditor(aggregateSection,{config:current,schema,relationSchemas,formationChoices,el,field,option,changed:async()=>{updateFormationCondition();await changed();}});}
     const threadSlot = el('div');
     if(allows('loom.connections'))threadSlot.append(threadChoice({config:current,key:'fromThread',choices:knownThreads,field,option,textControl,changed,discoveryError:threadDiscoveryError}));
     else{
@@ -891,6 +898,17 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     }, 'quiet', 'plus');
     add.dataset.unavailable = String(!current.source || !!sourceError);
     conditions.append(add); configPane.append(conditions);
+    if(['filter','counter','aggregate'].includes(current.type)&&(allows('loom.contextual-inputs')||current.formationFilter)&&(schema.fields.some(f=>f.type==='formation'&&f.formationSource)||current.formationFilter)){
+      const contextual=disclosure('Formation condition',{open:!!current.formationFilter}),body=contextual.body;conditions.append(contextual.root);
+      const draw=()=>{body.replaceChildren();if(formationChoicesError)body.append(el('p',formationChoicesError,'loom-muted'));else if(!formationChoices.length)body.append(el('p','Record a Formation instance to make its Fields available here.','loom-muted'));
+        if(current.type==='aggregate'&&current.aggregate?.relation){body.append(el('p','Formation conditions are available for source record calculations only.','loom-muted'));return;}
+        const rule=current.formationFilter,key=rule?operandKey(rule.operand):'';const select=el('select');select.name='formationConditionField';select.append(option('','None'));for(const c of formationChoices)select.append(option(c.key,c.label));if(key&&!formationChoices.some(c=>c.key===key))select.append(option(key,'Saved Formation Field — not present in current records'));select.value=key;
+        select.addEventListener('change',async()=>{const found=formationChoices.find(c=>c.key===select.value);if(found)current.formationFilter={operand:found.operand,operator:'eq',value:undefined};else if(!select.value)delete current.formationFilter;draw();await changed();});body.append(field('Field',select,'Choose the owning Knot, grouping and typed Field. A record matches when any instance satisfies this condition.'));
+        if(!rule)return;const op=el('select');op.name='formationConditionOperator';for(const o of ['number','date'].includes(rule.operand.type)?['eq','gt','gte','lt','lte']:['eq'])op.append(option(o,operators[o]));op.value=rule.operator;op.addEventListener('change',async()=>{rule.operator=op.value;await changed();});body.append(field('Condition',op));
+        const input=valueControl({type:rule.operand.type==='select'?'text':rule.operand.type},rule.value,'formationConditionValue',v=>{rule.value=v;return changed();},{optional:true}).input;body.append(field('Value',input,'Missing values do not match. Zero and No are valid recorded values.'));
+      };updateFormationCondition=draw;draw();
+    }
+
     const hideEmpty=toggle('Hide when no results',current.hideEmpty===true,value=>{current.hideEmpty=value;changed();});configPane.append(hideEmpty);
     function renderRules() {
       rules.replaceChildren();
@@ -960,7 +978,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   async function readSchema() {
     const ticket = ++sourceTicket;
     sourceLoading = true; updateControls();
-    sourceError = ''; references = new Map(); relationSchemas=new Map();
+    sourceError = ''; references = new Map(); relationSchemas=new Map();formationChoices=[];formationChoicesError='';
     try {
       if (!current?.source || !Object.hasOwn(manifest.strings, current.source)) { schema = { fields: [] }; return; }
       const next = await knott.schema(current.source);
@@ -976,6 +994,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       const structures=await Promise.allSettled(related.map(s=>s===current.source?Promise.resolve(next):knott.schema(s)));
       if(!alive||ticket!==sourceTicket)return;
       structures.forEach((result,i)=>{if(result.status==='fulfilled')relationSchemas.set(related[i],result.value);});
+      if(next.fields.some(f=>f.type==='formation'&&f.formationSource)){try{const rows=await knott.get(current.source);if(!alive||ticket!==sourceTicket)return;formationChoices=formationOperands(next,rows,new Map([...references].map(([key,choices])=>[key,new Map(choices.map(c=>[c.value,c.label]))])));}catch(error){if(!alive||ticket!==sourceTicket)return;formationChoicesError=error.message;}}
     } catch (error) { if (alive && ticket === sourceTicket) { schema = { fields: [] }; sourceError = error.message; } }
     finally { if (alive && ticket === sourceTicket) { sourceLoading = false; updateControls(); } }
   }
@@ -1095,16 +1114,16 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
         const item = selected ? saved.find(item => item.id === selected) : null;
         if ((selected && (!item || serialise(item) !== baselineRecord))) await setCurrent(item || saved[0] || null);
         else {
-          const before = serialise(schema), previousReferences = serialise([[...references],[...relationSchemas]]), previousSource = sourceError;
+          const before = serialise(schema), previousReferences = serialise([[...references],[...relationSchemas],formationChoices,formationChoicesError]), previousSource = sourceError;
           await readSchema();
-          if (threadsChanged || stringsChanged || serialise(schema) !== before || previousReferences !== serialise([[...references],[...relationSchemas]]) || previousSource !== sourceError) renderConfig();
+          if (threadsChanged || stringsChanged || serialise(schema) !== before || previousReferences !== serialise([[...references],[...relationSchemas],formationChoices,formationChoicesError]) || previousSource !== sourceError) renderConfig();
           await readRecords({reload: true});
           updateOptions(); await updatePreview();
         }
       } else {
-        const before = serialise(schema), previousReferences = serialise([[...references],[...relationSchemas]]);
+        const before = serialise(schema), previousReferences = serialise([[...references],[...relationSchemas],formationChoices,formationChoicesError]);
         await readSchema();
-        if (threadsChanged || stringsChanged || serialise(schema) !== before || previousReferences !== serialise([[...references],[...relationSchemas]])) renderConfig();
+        if (threadsChanged || stringsChanged || serialise(schema) !== before || previousReferences !== serialise([[...references],[...relationSchemas],formationChoices,formationChoicesError])) renderConfig();
         await readRecords({reload: true});
         updateOptions(); await updatePreview();
       }

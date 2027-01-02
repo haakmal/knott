@@ -237,7 +237,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
       const head = make('div', undefined, 'knott-weave-field-head');
       let node;
       if(contextualInput(schema)&&complexInputField(field)){
-        const custom=contextualControl({field,schema,client,source:config.source,make,data,rows:contextualRows,active:()=>current()&&ticket===loadTicket,changed:()=>{touched.add(field.name);updateVisibility();}});
+        const custom=contextualControl({field,schema,client,source:config.source,previousOrder:config.previousOrder,make,data,rows:contextualRows,active:()=>current()&&ticket===loadTicket,changed:()=>{touched.add(field.name);updateVisibility();}});
         row.append(head);head.append(label);row.append(custom.node);controls.set(field.name,{field,node:custom.node,row,custom});fieldsArea.append(row);continue;
       }
       if (control === 'textarea' || ['textarea', 'markdown', 'list'].includes(field.type)) {

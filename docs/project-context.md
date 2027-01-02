@@ -134,3 +134,7 @@ Formation supports a defining mode (unchanged) and a resolved mode using an expl
 ## 1.6.0-alpha.4.8 — Contextual Loom
 
 The existing create Form Input now supports live Number/Select bindings, Structured lists with resolved cardinality, Incrementing requests and resolved Formation instances. The form preserves entered values on context changes, requires explicit replacement, and can copy only compatible Formation values from a selected previous member of the same sequence. Preview validates an ephemeral candidate without a durable write; the existing writer still validates and allocates at commit. Counter can count distinct stable sequence identities after its existing conditions/Thread selection. Contextual update/compact forms, general copy initialisation, Formation operands, presentation grouping, Chain Actions and reviewed relational conflicts remain outstanding. The existing neutral Fabric runtime uses the same Weaves. See [Contextual Loom](contextual-loom.md). No new workspace, library or data migration.
+
+### Contextual operations (alpha.4.8.1)
+
+Existing Filtered list, Counter, Aggregate and create Form Input interpret contextual information through explicit typed Formation operands, stable sequence identities and optional authored continuation order. Read operations use retained snapshots; list grouping preserves flat result contracts. See `docs/contextual-operations.md`. No new workspace or persistence format.

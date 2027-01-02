@@ -1,3 +1,4 @@
+import {continuationOrderFields} from '../../knott/core/contextual-operations.js';
 import {contextualInput,complexInputField,inputFields} from './contextual-input.js';
 /** Shared Input configuration and explicit page values. No DOM or data writes. */
 import { assertField, assertSchema, validKey } from '../../knott/core/validation.js?v=1.5.0-alpha.2';
@@ -116,8 +117,10 @@ export function validateInputWeave(config, schema) {
     if (control !== 'form' || mode !== 'create' || !plain(rule) || Object.keys(rule).some(k=>!['field','via','relation','initial'].includes(k)) || ![rule.field,rule.via,rule.relation].every(validKey) || (rule.initial!==undefined&&!['none','all'].includes(rule.initial))) throw Error('Related selection requires a create Form and valid Field, Reference and Relation keys.');
     if (Object.hasOwn(config.values || {},rule.field) || config.fields?.includes(rule.field)) throw Error('A related selection must not also be supplied or shown as an ordinary Input Field.');
   }
+  if(config.previousOrder!==undefined&&(control!=='form'||mode!=='create'||!validKey(config.previousOrder)))throw Error('Latest continuation requires a create Form and an ordering Field.');
   if (!schema) return config;
   assertSchema(schema);
+  if(config.previousOrder!==undefined&&!continuationOrderFields(schema).some(f=>f.name===config.previousOrder))throw Error('Choose a Number or Date ordering Field and a reusable scoped Formation sequence.');
   const contextual=contextualInput(schema);
   if(schema.fields.some(f=>f.type==='formation'&&!f.formationSource))throw Error('This String defines Formations. Author them through Workbench.');
   if(contextual&&(control!=='form'||mode!=='create'||config.relatedSelection))throw Error('Contextual Fields require a create Form. Other controls remain in Workbench.');

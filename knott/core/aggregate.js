@@ -4,6 +4,8 @@ import { select, filterKnots } from './conditions.js?v=04.14.1';
 import { assertField } from './validation.js?v=1.5.0-alpha.2';
 import { fieldLabel } from './field-values.js?v=04.14.1';
 
+import {validateFormationOperand,validateFormationFilter,filterFormation,formationValues,sequenceGroupsForDisplay,sequenceReferenceLabels} from './contextual-operations.js';
+
 export const aggregateOperations = Object.freeze(['count','distinct','sum','mean','median','min','max']);
 export const aggregateIntervals = Object.freeze(['day','week','month','quarter','year']);
 const numeric = new Set(['sum','mean','median','min','max']);
@@ -29,15 +31,19 @@ export function validateAggregate(config,schema,relatedSchema) {
   if (!plain(config) || !aggregateOperations.includes(config.operation)) throw new Error('Choose an aggregation operation.');
   const fields = fieldsFor(schema);
   const group = config.groupBy === undefined ? null : fields.get(config.groupBy);
-  if (config.groupBy !== undefined && (!group || (!scalar.has(group.type) && group.type !== 'list'))) throw new Error('Choose a groupable Field.');
+  if (config.groupBy !== undefined && (!group || (!scalar.has(group.type) && !['list','incrementing'].includes(group.type)))) throw new Error('Choose a groupable Field.');
   if (config.interval !== undefined && (!aggregateIntervals.includes(config.interval) || group?.type !== 'date')) throw new Error('Choose a calendar interval for a Date grouping Field.');
   const measure = config.field === undefined ? null : fields.get(config.field);
+  const operand=config.formationMeasure;
+  if(config.formationFilter!==undefined)validateFormationFilter(config.formationFilter,schema);
+  if(operand!==undefined){validateFormationOperand(operand,schema);if(config.field!==undefined||!numeric.has(config.operation)||operand.type!=='number')throw Error('Choose a numerical Formation measure for this operation.');}
+  const typedMeasure=operand?{name:operand.field,type:'number'}:measure;
   if (config.operation === 'count' && config.field !== undefined) throw new Error('Count records does not use a measure Field.');
-  if (numeric.has(config.operation) && measure?.type !== 'number') throw new Error('Choose a Number Field for this operation.');
-  if (config.operation === 'distinct' && (!measure || !scalar.has(measure.type))) throw new Error('Choose a scalar Field for distinct count.');
+  if (numeric.has(config.operation) && typedMeasure?.type !== 'number') throw new Error('Choose a Number Field for this operation.');
+  if (config.operation === 'distinct' && (!measure || (!scalar.has(measure.type)&&measure.type!=='incrementing'))) throw new Error('Choose a scalar Field for distinct count.');
   if (config.order !== undefined && !orderings.has(config.order)) throw new Error('Choose a valid aggregate ordering.');
   if (config.selectedIds !== undefined && (!Array.isArray(config.selectedIds) || config.selectedIds.some(id=>typeof id !== 'string' || !id))) throw new Error('Selected knots must be a list of IDs.');
-  return {group,measure};
+  return {group,measure:typedMeasure,operand};
 }
 
 // Missing values are not zeros. Malformed nonempty values fail explicitly.
@@ -120,9 +126,12 @@ function calculate(operation,bucket) {
  */
 export function aggregateKnots(config,knots,{schema,context={},referenceLabels=new Map()}={}) {
   if(config?.relation!==undefined) throw Error('Use aggregateRelatedKnots for a relational calculation.');
-  const {group,measure} = validateAggregate(config,schema);
+  const {group,measure,operand} = validateAggregate(config,schema);
   if (!Array.isArray(knots)) throw new Error('Aggregation needs a list of Knots.');
-  const matches = select(knots,config,{schema,context});
+  const matches = filterFormation(select(knots,config,{schema,context}),config.formationFilter,schema);
+  const sequenceGroups=group?.type==='incrementing'?sequenceGroupsForDisplay(matches,group,referenceLabels):[];
+  const sequenceLabels=new Map(sequenceGroups.map((g,i)=>[g.key,{label:g.label,order:i}]));
+  if(measure?.type==='incrementing')sequenceGroupsForDisplay(matches,measure);
   const buckets = new Map();
   const bucket = key => {
     if (!buckets.has(key)) buckets.set(key,{recordCount:0,values:[],missingCount:0});
@@ -131,23 +140,24 @@ export function aggregateKnots(config,knots,{schema,context={},referenceLabels=n
   if (!group) bucket(null);
   let excludedGroupCount=0, missingMeasureCount=0, membershipCount=0;
   for (const record of matches) {
-    const keys = groupsFor(record,group,config.interval);
-    const value = measure ? readValue(record,measure) : null;
-    if (measure && value===null) missingMeasureCount++;
+    const keys = group?.type==='incrementing'?(!missing(record[group.name])?[record[group.name].group]:[]):groupsFor(record,group,config.interval);
+    const value = measure&&!operand ? readValue(record,measure) : null;
+    const values=operand?formationValues(record,operand,schema):value===null?[]:[measure?.type==='incrementing'?value.group:value];
+    if (measure && !values.length) missingMeasureCount++;
     if (!keys.length) excludedGroupCount++;
     membershipCount+=keys.length;
     for (const key of keys) {
       const entry = bucket(key);
       entry.recordCount++;
       if (measure) {
-        if (value===null) entry.missingCount++;
-        else entry.values.push(value);
+        if (!values.length) entry.missingCount++;
+        else for(const v of values)entry.values.push(v);
       }
     }
   }
   const rows = [...buckets].map(([key,b])=>({
     key,
-    label: !group ? 'Total' : group.type==='reference' ? referenceLabels.get(key) ?? String(key) : group.type==='boolean' ? (key?'Yes':'No') : group.type==='date' ? calendarLabel(key,config.interval) : String(key),
+    label: !group ? 'Total' : group.type==='incrementing'?sequenceLabels.get(key).label:group.type==='reference' ? referenceLabels.get(key) ?? String(key) : group.type==='boolean' ? (key?'Yes':'No') : group.type==='date' ? calendarLabel(key,config.interval) : String(key),
     value: calculate(config.operation,b), recordCount:b.recordCount,
     validCount:measure?b.values.length:b.recordCount, missingCount:b.missingCount
   }));
@@ -158,12 +168,12 @@ export function aggregateKnots(config,knots,{schema,context={},referenceLabels=n
         if (a.value!==b.value) return a.value===null?1:-1;
       } else if (a.value!==b.value) return cmp(a.value,b.value)*(ordering==='value-desc'?-1:1);
     }
-    return cmp(a.key,b.key)*(ordering==='group-desc'?-1:1);
+    return (group?.type==='incrementing'?cmp(sequenceLabels.get(a.key).order,sequenceLabels.get(b.key).order):cmp(a.key,b.key))*(ordering==='group-desc'?-1:1);
   });
   return {operation:config.operation,groupBy:group?.name??null,groupType:group?.type??null,field:measure?.name??null,
     ...(group?.type==='date'?{interval:config.interval??'day'}:{}),
     inputCount:knots.length,matchingCount:matches.length,excludedGroupCount,missingMeasureCount,membershipCount,
-    overlappingGroups:group?.type==='list',rows};
+    overlappingGroups:group?.type==='list',...(operand?{formationMeasure:operand}:{}),rows};
 }
 
 /** Read a String through the existing client; one fetch per related String.
@@ -180,6 +190,7 @@ export async function runAggregate(knott,config,{context={}}={}) {
 export async function aggregateReferenceLabels(knott,config,schema,knots) {
   const {group} = validateAggregate(config,schema);
   const labels=new Map();
+  if(group?.type==='incrementing')return sequenceReferenceLabels(knott,group,schema,config.source,knots);
   if (group?.type==='reference') {
     const [target,records] = group.string===config.source ? [schema,knots] : await Promise.all([knott.schema(group.string),knott.get(group.string)]);
     const display=group.display||target.presentation?.primary||target.fields.find(f=>f.type!=='relation')?.name||'id';
@@ -190,6 +201,7 @@ export async function aggregateReferenceLabels(knott,config,schema,knots) {
 
 /** A named inverse Relation is the join contract. No stored calculated Fields. */
 function validateRelatedAggregate(config,schema,relatedSchema) {
+  if(config.formationMeasure!==undefined||config.formationFilter!==undefined)throw Error('Formation operations are not supported for inverse Relation aggregation.');
   if(!plain(config)||!aggregateOperations.includes(config.operation))throw Error('Choose an aggregation operation.');
   const relation=fieldsFor(schema).get(config.relation);
   if(relation?.type!=='relation')throw Error('Choose an existing Relation Field.');
@@ -201,7 +213,7 @@ function validateRelatedAggregate(config,schema,relatedSchema) {
   if(config.order!==undefined&&!orderings.has(config.order))throw Error('Choose a valid aggregate ordering.');
   if(config.selectedIds!==undefined&&(!Array.isArray(config.selectedIds)||config.selectedIds.some(id=>typeof id!=='string'||!id)))throw Error('Selected knots must be a list of IDs.');
   let measure=null;
-  if(relatedSchema){assertRelationTarget(relation,config.source,relatedSchema);measure=validateAggregate({operation:config.operation,...(config.field!==undefined?{field:config.field}:{})},relatedSchema).measure;}
+  if(relatedSchema){assertRelationTarget(relation,config.source,relatedSchema);measure=validateAggregate({operation:config.operation,...(config.field!==undefined?{field:config.field}:{})},relatedSchema).measure;if(measure?.type==='incrementing')throw Error('Distinct sequence measures require source record aggregation.');}
   return {relation,measure,group:{name:mode==='coverage'?'coverage':'id',type:'text'},mode};
 }
 export async function loadAggregateRelation(knott,config,schema,fullSource){

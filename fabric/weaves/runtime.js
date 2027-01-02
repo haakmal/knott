@@ -1,3 +1,4 @@
+import {validateFormationFilter,filterFormation,sequenceField,sequenceGroupsForDisplay,sequenceReferenceLabels} from '../../knott/core/contextual-operations.js';
 import {assertSequenceValue} from '../../knott/core/incrementing.js';
 import {aggregateKnots,aggregateReferenceLabels,aggregateRelatedKnots,loadAggregateRelation} from '../../knott/core/aggregate.js?v=1.5.0-alpha.2';
 import {aggregateConfig,validateAggregateWeave,renderAggregate} from './aggregate-view.js?v=1.5.0-alpha.2';
@@ -44,6 +45,8 @@ export function validateWeave(config, schema) {
   resolvePresentation(config.presentation);
   if (config.selectedIds !== undefined && (!Array.isArray(config.selectedIds) || config.selectedIds.some(id => typeof id !== 'string' || !id))) throw new Error('Selected knots must be a list of IDs.');
   if (config.filters !== undefined && !Array.isArray(config.filters)) throw new Error('Conditions must be a list.');
+  if(config.formationFilter!==undefined){if(!['filter','counter','aggregate'].includes(config.type))throw Error('Formation conditions require a Filtered list, Counter or Aggregate.');validateFormationFilter(config.formationFilter,schema);}
+  if(config.groupBySequence!==undefined){if(config.type!=='filter'||typeof config.groupBySequence!=='string'||!config.groupBySequence)throw Error('Sequence grouping requires a Filtered list.');if(schema)sequenceField(schema,config.groupBySequence);}
   if (config.type === FILTER_WEAVE) return validateFilterControls(config, schema);
   if (connected(config) && !validThread(config.fromThread)) throw new Error('Use a valid Thread name.');
   if (config.type === 'randomiser' && config.resultCount !== undefined && (!Number.isInteger(config.resultCount) || config.resultCount < 1 || config.resultCount > 100)) throw new Error('Result count must be a whole number from 1 to 100.');
@@ -116,7 +119,7 @@ export function randomPicks(knots, count, options = {}) {
 
 export const counter = knots => knots.length;
 export function runWeave(config, knots, options = {}) {
-  const matches = select(knots, config, options);
+  const matches = filterFormation(select(knots, config, options),config.formationFilter,options.schema);
   if (config.type === 'aggregate') {
     const result=config.aggregate?.relation!==undefined?aggregateRelatedKnots(aggregateConfig(config),knots,options):aggregateKnots(aggregateConfig(config),knots,options);
     return {inputCount:knots.length,matchingCount:matches.length,matches,result};
@@ -324,7 +327,8 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
         updateMatcherControls(matcherSnapshot.choices);
       }
       let aggregateLabels,aggregateRelated;
-      if(config.type==='aggregate'){const group=schema.fields.find(f=>f.name===config.aggregate?.groupBy);const relation=schema.fields.find(f=>f.name===config.aggregate?.relation&&f.type==='relation');aggregateReferenceString=relation?.string??(group?.type==='reference'?group.string:undefined);if(relation)aggregateRelated=await loadAggregateRelation(knott,aggregateConfig(config),schema,thread?thread.sourceSnapshot().records:knots);else aggregateLabels=await aggregateReferenceLabels(knott,aggregateConfig(config),schema,thread?thread.sourceSnapshot().records:knots);if(!alive||current!==ticket||renderOwners.get(root)!==owner)return;}
+      if(config.type==='filter'&&config.groupBySequence){const f=sequenceField(schema,config.groupBySequence);aggregateReferenceString=schema.fields.find(x=>x.name===f.sequence.scope)?.string;aggregateLabels=await sequenceReferenceLabels(knott,f,schema,config.source,knots);if(!alive||current!==ticket||renderOwners.get(root)!==owner)return;}
+      if(config.type==='aggregate'){const group=schema.fields.find(f=>f.name===config.aggregate?.groupBy);const relation=schema.fields.find(f=>f.name===config.aggregate?.relation&&f.type==='relation');aggregateReferenceString=relation?.string??(group?.type==='reference'?group.string:group?.type==='incrementing'?schema.fields.find(x=>x.name===group.sequence.scope)?.string:undefined);if(relation)aggregateRelated=await loadAggregateRelation(knott,aggregateConfig(config),schema,thread?thread.sourceSnapshot().records:knots);else aggregateLabels=await aggregateReferenceLabels(knott,aggregateConfig(config),schema,thread?thread.sourceSnapshot().records:knots);if(!alive||current!==ticket||renderOwners.get(root)!==owner)return;}
       const display = config.display || schema.presentation?.primary || schema.fields?.find(field=>field.type!=='relation')?.name || 'id';
       if (!headless) output.replaceChildren();
       let result;
@@ -371,9 +375,8 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
         } else if (config.type === 'filter') {
           if (!matches.length) output.append(make('p', 'No matching knots.'));
           else {
-            const list = make('ul', undefined, 'knott-weave-list');
-            for (const knot of matches) { const item = make('li'); item.append(labelFor(knot, manifest, display)); list.append(item); }
-            output.append(list);
+            const renderList=rows=>{const list=make('ul',undefined,'knott-weave-list');for(const knot of rows){const item=make('li');item.append(labelFor(knot,manifest,display));list.append(item);}return list;};
+            if(config.groupBySequence){const f=sequenceField(schema,config.groupBySequence),grouped=make('div',undefined,'knott-weave-fields');for(const group of sequenceGroupsForDisplay(matches,f,aggregateLabels)){const section=make('section',undefined,'knott-weave-field');section.append(make('h4',group.label,'knott-weave-title'),renderList(group.records));grouped.append(section);}const unassigned=matches.filter(r=>empty(r[f.name]));if(unassigned.length){const section=make('section',undefined,'knott-weave-field');section.append(make('h4','Without a sequence','knott-weave-title'),renderList(unassigned));grouped.append(section);}output.append(grouped);}else output.append(renderList(matches));
           }
         }
         root.hidden = !preview && config.type === 'filter' && config.hideEmpty === true && !matches.length;
@@ -397,7 +400,7 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
   const pick = () => render(true);
   action?.addEventListener('click', pick);
   const unsubscribe = connected(config)
-    ? knott.subscribe?.('*', event => { if (!event?.string || event.string === '*' || (config.type === MATCHER_WEAVE && event.string === matcherReferenceString) || (config.type==='aggregate' && aggregateReferenceString!==config.source && event.string===aggregateReferenceString)) {manifestPromise=undefined;matcherSnapshot=undefined;render(false);} })
+    ? knott.subscribe?.('*', event => { if (!event?.string || event.string === '*' || (config.type === MATCHER_WEAVE && event.string === matcherReferenceString) || ((config.type==='aggregate'||(config.type==='filter'&&config.groupBySequence)) && aggregateReferenceString!==config.source && event.string===aggregateReferenceString)) {manifestPromise=undefined;matcherSnapshot=undefined;render(false);} })
     : observe ? knott.subscribe?.('*', () => render(false)) : null;
   await render(false);
   if (thread) { await thread.ready().catch(()=>{}); if(pendingRender)await pendingRender; }
@@ -457,7 +460,7 @@ export async function mountWeaves(scope = document, {knott, writer, context = {}
         if (formConfig && state.formConfig === formConfig && state.dispose) { applyPresentation(root, mode); return; }
         state.dispose?.(); state.dispose = null;
         state.formConfig = formConfig;
-        const dispose = await mountWeave(root, {knott, config, writer, context: values, preview, basePath, linkTarget, observe: !id || ['aggregate',MATCHER_WEAVE].includes(config.type), threads: (config.type===FILTER_WEAVE || connected(config)) ? (threads || (ownedThreads ??= createThreadRegistry({knott}))) : undefined});
+        const dispose = await mountWeave(root, {knott, config, writer, context: values, preview, basePath, linkTarget, observe: !id || ['aggregate',MATCHER_WEAVE].includes(config.type)||!!config.groupBySequence, threads: (config.type===FILTER_WEAVE || connected(config)) ? (threads || (ownedThreads ??= createThreadRegistry({knott}))) : undefined});
         if (!state.alive || ticket !== state.ticket) { dispose(); return; }
         state.dispose = dispose;
       } catch (error) {

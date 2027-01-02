@@ -1,19 +1,22 @@
 /** Aggregate presentation, independent of storage and calculation. */
 import { aggregateOperations, aggregateIntervals, validateAggregate } from '../../knott/core/aggregate.js?v=1.5.0-alpha.2';
+import {validateFormationOperand} from '../../knott/core/contextual-operations.js';
 export const aggregateCharts = Object.freeze(['value','table','bar','line','donut']);
 export const operationLabels = Object.freeze({count:'Count records',distinct:'Distinct count',sum:'Sum',mean:'Mean',median:'Median',min:'Minimum',max:'Maximum'});
 export const chartLabels = Object.freeze({value:'Value',table:'Table',bar:'Bar chart',line:'Line chart',donut:'Donut chart'});
 export function aggregateConfig(config) {
-  return {...config.aggregate,source:config.source,filters:config.filters,selectedIds:config.selectedIds};
+  return {...config.aggregate,source:config.source,filters:config.filters,selectedIds:config.selectedIds,...(config.formationFilter!==undefined?{formationFilter:config.formationFilter}:{})};
 }
 export function validateAggregateWeave(config,schema) {
   const a=config.aggregate;
   if (!a || typeof a!=='object' || Array.isArray(a) || !aggregateOperations.includes(a.operation)) throw Error('Choose an aggregation operation.');
   for(const key of ['field','groupBy']) if(a[key]!==undefined&&(typeof a[key]!=='string'||!a[key])) throw Error('Choose a valid Aggregate Field.');
-  if(a.operation==='count' ? a.field!==undefined : !a.field) throw Error(a.operation==='count'?'Count records does not use a measure Field.':'Choose a measure Field.');
+  if(a.operation==='count' ? a.field!==undefined||a.formationMeasure!==undefined : !a.field&&!a.formationMeasure) throw Error(a.operation==='count'?'Count records does not use a measure Field.':'Choose a measure Field.');
   if(a.order!==undefined&&!['group-asc','group-desc','value-asc','value-desc'].includes(a.order)) throw Error('Choose a valid aggregate ordering.');
+  if(a.formationMeasure!==undefined){if(a.relation||a.field!==undefined||!['sum','mean','median','min','max'].includes(a.operation))throw Error('Choose one numerical Formation measure.');validateFormationOperand(a.formationMeasure);if(a.formationMeasure.type!=='number')throw Error('Choose a numerical Formation measure.');}
   const grouped=!!(a.groupBy||a.relation);
   if(a.relation!==undefined&&(typeof a.relation!=='string'||!a.relation||a.groupBy!==undefined||a.interval!==undefined||!['records','coverage'].includes(a.relationMode??'records')||(a.relationMode==='coverage'&&a.operation!=='count')))throw Error('Choose a valid relational calculation.');
+  if(a.relation!==undefined&&config.formationFilter!==undefined)throw Error('Formation conditions require source record aggregation.');
   if(a.relation===undefined&&a.relationMode!==undefined)throw Error('Choose a Relation.');
   const chart=config.chart??(grouped?'bar':'value');
   if(!aggregateCharts.includes(chart)) throw Error('Choose a chart presentation.');
@@ -38,7 +41,7 @@ function labels(rows){const counts=new Map();for(const r of rows)counts.set(r.la
 function table(doc,result,names){
   const wrap=html(doc,'div',undefined,'knott-aggregate-table-wrap'),t=html(doc,'table',undefined,'knott-aggregate-table');
   const head=html(doc,'thead'),tr=html(doc,'tr');
-  for(const label of ['Group',operationLabels[result.operation],result.relationMode==='records'?'Related records':'Records','Valid','Missing']){const th=html(doc,'th',label);th.setAttribute('scope','col');tr.append(th);}head.append(tr);t.append(head);
+  for(const label of ['Group',operationLabels[result.operation],result.relationMode==='records'?'Related records':'Records',result.formationMeasure?'Values':'Valid',result.formationMeasure?'Records without values':'Missing']){const th=html(doc,'th',label);th.setAttribute('scope','col');tr.append(th);}head.append(tr);t.append(head);
   const body=html(doc,'tbody');result.rows.forEach((r,i)=>{const row=html(doc,'tr'),th=html(doc,'th',names[i]);th.setAttribute('scope','row');row.append(th);for(const v of [r.value,r.recordCount,r.validCount,r.missingCount])row.append(html(doc,'td',v===null?'\u2014':String(v)));body.append(row);});t.append(body);wrap.append(t);return wrap;
 }
 function svg(doc,viewBox){return svgNode(doc,'svg',{viewBox,role:'img','aria-hidden':'true',class:'knott-aggregate-svg'});}
@@ -70,5 +73,5 @@ export function renderAggregate(root,result,chart){const doc=root.ownerDocument|
   else if(kind==='table'){if(note)root.append(html(doc,'p',note,'knott-weave-note'));root.append(table(doc,result,names));}
   else{root.append(({bar:bars,line,donut})[kind](doc,result,names));}
   if(kind!=='table'&&kind!=='empty'){const details=html(doc,'details',undefined,'knott-aggregate-data');details.append(html(doc,'summary','Data table'),table(doc,result,names));root.append(details);}
-  const notes=[];if(result.relation)notes.push(`${result.matchingCount} source Knots · ${result.relatedCount} related records`);if(result.excludedGroupCount)notes.push(`${result.excludedGroupCount} without a group`);if(result.missingMeasureCount)notes.push(`${result.missingMeasureCount} missing measure`);if(result.overlappingGroups)notes.push(result.relation?'Related records may participate in multiple groups':'List groups may overlap');if(result.groupType==='date'&&kind==='line')notes.push('Periods without records are not zero-filled');if(notes.length)root.append(html(doc,'p',notes.join(' · '),'knott-weave-note'));
+  const notes=[];if(result.formationMeasure)notes.push('Each recorded numerical instance contributes one value; records without that operand are excluded from the measure. Conditions select whole records, not individual instances');if(result.relation)notes.push(`${result.matchingCount} source Knots · ${result.relatedCount} related records`);if(result.excludedGroupCount)notes.push(`${result.excludedGroupCount} without a group`);if(result.missingMeasureCount)notes.push(`${result.missingMeasureCount} missing measure`);if(result.overlappingGroups)notes.push(result.relation?'Related records may participate in multiple groups':'List groups may overlap');if(result.groupType==='date'&&kind==='line')notes.push('Periods without records are not zero-filled');if(notes.length)root.append(html(doc,'p',notes.join(' · '),'knott-weave-note'));
 }
