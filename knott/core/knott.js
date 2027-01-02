@@ -1,4 +1,4 @@
-import {hasFormations} from './formation.js';
+import {hasFormations,assertFormationWrites} from './formation.js';
 import {allocateSequences,assertSequenceEdits,assertSequenceSchemaEdits} from './incrementing.js';
 import {assertBindingSchemas,hasBindings} from './field-bindings.js?v=1.6.0-alpha.4.4';
 import {createRecordEvents,recordOrigin} from './record-events.js?v=1.5.0-alpha.3';
@@ -356,7 +356,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       const value = parse(source), manifest = await config(); let topic = '*',events=[];
       if (path === 'knott.yaml') throw new Error('Edit project settings through the workbench or the configuration API.');
       for (const [name, def] of Object.entries(manifest.strings)) {
-        if (def.data === path) { await validateRecords(name, value); const previous=await get(name); assertSequenceEdits(await schema(name),previous,value); await assertReferencesRetained(name, previous, value); topic = name; events=recordEvents.prepare(name,previous,value,origin); }
+        if (def.data === path) { await validateRecords(name, value); const previous=await get(name); assertSequenceEdits(await schema(name),previous,value); await assertFormationWrites(await schema(name),previous,value,get,schema); await assertReferencesRetained(name, previous, value); topic = name; events=recordEvents.prepare(name,previous,value,origin); }
         if (def.schema === path) { assertSchema(value); assertSequenceSchemaEdits(await schema(name),value,await get(name)); await validateRecords(name, await get(name), value); await assertRelationSchemas(Object.keys(manifest.strings),other=>other===name?value:schema(other)); topic = name; }
       }
       if ((path === 'fabric/weaves/saved.yaml' || path === manifest.weaves) && !Array.isArray(value)) throw new Error('Saved weaves must be a list.');
@@ -380,6 +380,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
         while (occupied.has(slug)) slug = `${candidate}-${suffix++}`;
         record.slug = slug;
       }
+      await assertFormationWrites(structure,existing,[record],get,schema);
       const records = [...existing, record];
       await validateRecords(name, records, structure);
       await stageMany([{ path: (await definition(name)).data, source: stringify(records) }], name,recordEvents.prepare(name,[],[record],origin)); return copy(record);
@@ -418,6 +419,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (sameData(updated, records[index])) return copy(records[index]);
       const previous=records[index];
       assertSequenceEdits(await schema(name),[previous],[updated]);
+      await assertFormationWrites(await schema(name),records,[updated],get,schema);
       records[index] = updated;
       await validateRecords(name, records);
       await stageMany([{ path: (await definition(name)).data, source: stringify(records) }], name,recordEvents.prepare(name,[previous],[updated],origin)); return copy(records[index]);

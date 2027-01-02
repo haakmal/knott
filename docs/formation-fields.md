@@ -1,4 +1,6 @@
-# Formation Fields — 1.6.0-alpha.4.6
+# Formation Fields — 1.6.0-alpha.4.6 (definition authoring)
+
+For recording instances of these definitions in alpha.4.7, see [Formation resolution](formation-resolution.md). This guide describes the defining mode.
 
 A Formation is an optional top-level Field whose value is an ordered list of group **definitions**, authored in the owning Knot. It is not a list of recorded instances. Different Knots of one String may define different formations. There is no global library, implicit date, domain-specific schema or automatic record generation. Existing Structured lists remain unchanged.
 

@@ -2294,3 +2294,17 @@ await test('Formation authoring uses existing Knot controls and typed contextual
  await assertRecords([{id:'example',...draft}],s,async()=>[],async()=>s);
  const reopened=await recordFields(s,structuredClone(draft),client,()=>{},{source:'profiles'});assert.ok(reopened.querySelectorAll('label').filter(n=>n.textContent==='Field key').every(l=>reopened.querySelectorAll('input').find(n=>n.id===l.htmlFor)?.readOnly));assert.match(reopened.textContent,/Participants/);
 });
+
+await test('resolved Formation editor loads contextual typed groups and retains values on context change',async()=>{
+ const {recordFields}=await import('../workbench/fields.js');
+ const p={fields:[{name:'title',type:'text'},{name:'capacity',type:'number'},{name:'definition',type:'formation'}]},s={fields:[{name:'profile',label:'Profile',type:'reference',string:'profiles'},{name:'state',label:'State',type:'formation',formationSource:'profile.definition'}]};
+ const rows=[{id:'a',title:'A',capacity:1,definition:[{id:'people',label:'People',repeat:true,bindings:{maxItems:'capacity'},fields:[{name:'person',label:'Person',type:'text'}]}]},{id:'b',title:'B',definition:[{id:'notes',label:'Notes',repeat:false,fields:[{name:'note',label:'Note',type:'markdown'}]}]}];
+ const client={get:async n=>n==='profiles'?rows:[],schema:async n=>n==='profiles'?p:s};const data={profile:'a'};
+ const form=await recordFields(s,data,client,()=>{},{source:'entries',newRecord:true});
+ const buttonNamed=name=>form.querySelectorAll('button').find(b=>b.textContent.trim()===name);
+ await buttonNamed('Load formation').fire('click');assert.equal(data.state.groups[0].maxItems,1);await buttonNamed('Add instance').fire('click');assert.equal(data.state.values.people.length,1);assert.equal(buttonNamed('Add instance').disabled,true);
+ const field=form.querySelectorAll('label').find(l=>l.textContent==='Person');const input=form.querySelectorAll('input').find(i=>i.id===field.htmlFor);input.value='Alex';await input.fire('input');
+ const ref=form.querySelectorAll('select').find(e=>e.name==='profile');ref.value='b';await ref.fire('input');assert.match(form.textContent,/Context changed/);assert.equal(data.state.values.people[0].person,'Alex');
+ const prior=confirmAnswer;try{confirmAnswer=false;await buttonNamed('Load formation').fire('click');assert.equal(data.state.source.id,'a');confirmAnswer=true;await buttonNamed('Load formation').fire('click');assert.equal(data.state.source.id,'b');assert.equal(data.state.values.notes.length,1);}finally{confirmAnswer=prior;}
+ const saved=await recordFields(s,structuredClone(data),client,()=>{},{source:'entries',newRecord:false});assert.equal(saved.querySelectorAll('select').find(e=>e.name==='profile').disabled,true);assert.match(saved.textContent,/original structure and constraints retained/);
+});

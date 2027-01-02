@@ -43,7 +43,7 @@ import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js?v=04.14.1';
 import { orderedList } from '../core/list-order.js';
-import { recordFields, fieldTypes } from './fields.js?v=1.6.0-alpha.4.6';
+import { recordFields, fieldTypes } from './fields.js?v=1.6.0-alpha.4.7';
 import { createToast } from '../core/toast.js?v=04.9';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
@@ -933,7 +933,7 @@ function defaults() {
   const values = fieldDefaults(schema);
   // Untouched list/checkbox controls still have their existing Workbench values.
   for (const field of schema.fields) {
-    if (['list','structured-list','formation', 'boolean'].includes(field.type) && values[field.name] == null) {
+    if (['list','structured-list','formation', 'boolean'].includes(field.type) && !field.formationSource && values[field.name] == null) {
       values[field.name] = field.type !== 'boolean' ? [] : false;
     }
   }
@@ -1083,7 +1083,7 @@ async function renderEditor() {
     }),'quiet','trash'));
     $('record-actions').append(button('Duplicate',safe(async()=>{
       if (!canLeave()) return;
-      const copy=structuredClone(current.data); delete copy.id; delete copy.slug; for(const f of schema.fields.filter(f=>f.type==='incrementing'))delete copy[f.name];
+      const copy=structuredClone(current.data); delete copy.id; delete copy.slug; for(const f of schema.fields.filter(f=>f.type==='incrementing'||f.formationSource))delete copy[f.name];
       const primary=schema.presentation?.primary;
       if (primary && typeof copy[primary] === 'string') copy[primary] += ' (copy)';
       await openRecord(copy,true,true);
@@ -1242,7 +1242,7 @@ async function renderStructure(current,ticket) {
     const index=current.openField, field=structure.fields[index];
     if(!field){root.append(el('p','Select a field','muted'));return;}
     const body=el('div',null,'structure-field-body');
-    if(localStructure&&current.originalKeys.has(field.name)){for(const [name,value] of [['Label',field.label||field.name],['Field key',field.name],['Type',field.type],['Required',field.required?'Yes':'No']])body.append(formField(name,value,()=>{},{readOnly:true}).wrapper);for(const [property,path] of Object.entries(field.bindings||{}))body.append(formField(({min:'Minimum source',max:'Maximum source',options:'Options source',minItems:'Minimum instances source',maxItems:'Maximum instances source'})[property]||property,path,()=>{},{readOnly:true}).wrapper);if(field.type==='incrementing')for(const [name,value] of [['Scope',field.sequence.scope||'Current String'],['Starting value',field.sequence.start],['Step',field.sequence.step],['Reuse',field.sequence.reuse?'Yes':'No']])body.append(formField(name,String(value),()=>{},{readOnly:true}).wrapper);body.append(el('p','Existing Fields are read-only in this checkpoint. Add a new Field instead.','hint'));root.append(body);return;}
+    if(localStructure&&current.originalKeys.has(field.name)){for(const [name,value] of [['Label',field.label||field.name],['Field key',field.name],['Type',field.type],['Required',field.required?'Yes':'No']])body.append(formField(name,value,()=>{},{readOnly:true}).wrapper);for(const [property,path] of Object.entries(field.bindings||{}))body.append(formField(({min:'Minimum source',max:'Maximum source',options:'Options source',minItems:'Minimum instances source',maxItems:'Maximum instances source'})[property]||property,path,()=>{},{readOnly:true}).wrapper);if(field.type==='formation')body.append(formField('Formation source',field.formationSource||'Define within each Knot',()=>{},{readOnly:true}).wrapper);if(field.type==='incrementing')for(const [name,value] of [['Scope',field.sequence.scope||'Current String'],['Starting value',field.sequence.start],['Step',field.sequence.step],['Reuse',field.sequence.reuse?'Yes':'No']])body.append(formField(name,String(value),()=>{},{readOnly:true}).wrapper);body.append(el('p','Existing Fields are read-only in this checkpoint. Add a new Field instead.','hint'));root.append(body);return;}
     // Existing Relations remain in the full schema and are still resolved in
     // record forms. Basic inspects their definition without rewriting it.
     const canConfigureRelation=experiencePreferences.allows('workbench.relations');
@@ -1257,7 +1257,7 @@ async function renderStructure(current,ticket) {
     const isExisting=current.originalKeys.has(field.name);
     const key=formField('Field key',field.name,value=>{field.name=value.trim();modified();},{readOnly:isExisting,hint:isExisting?'Saved field keys stay stable. Change the label instead.':'Use a key such as title or player_count.'});
     if(isExisting){key.wrapper.append(el('p','Saved key — change its label instead.','muted'));key.input.addEventListener('keydown',event=>{if((event.key.length===1||['Backspace','Delete'].includes(event.key))&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();notify('Field key cannot be changed. Change its label instead.','error');}});}
-    const type=formField('Type',field.type,value=>{field.type=value;delete field.sequence;if(value==='formation'){for(const k of ['min','max','integer','options','lessThanOrEqualTo'])delete field[k];}if(value==='incrementing'){field.sequence={scope:null,start:1,step:1,reuse:false};delete field.min;delete field.max;delete field.integer;delete field.options;delete field.visibleWhen;delete field.lessThanOrEqualTo;}delete field.bindings;delete field.minItems;delete field.maxItems;delete field.default;delete field.order;if(value!=='structured-list'){delete field.fields;delete field.itemFormat;}if(value!=='markdown')delete field.internalReferences;if(!['reference','relation'].includes(value)){delete field.string;delete field.display;delete field.filters;} if(value!=='reference')delete field.excludeSelf;if(value!=='relation'){delete field.reference;delete field.additionalReferences;delete field.perKnot;delete field.order;delete field.hideEmpty;}else{delete field.required;delete field.default;}modified();safe(renderEditor)();},{options:fieldTypes.filter(value=>value!=='relation'||canConfigureRelation).map(value=>({value,label:value==='structured-list'?'structured list':value})),hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
+    const type=formField('Type',field.type,value=>{field.type=value;delete field.sequence;delete field.formationSource;if(value==='formation'){for(const k of ['min','max','integer','options','lessThanOrEqualTo'])delete field[k];}if(value==='incrementing'){field.sequence={scope:null,start:1,step:1,reuse:false};delete field.min;delete field.max;delete field.integer;delete field.options;delete field.visibleWhen;delete field.lessThanOrEqualTo;}delete field.bindings;delete field.minItems;delete field.maxItems;delete field.default;delete field.order;if(value!=='structured-list'){delete field.fields;delete field.itemFormat;}if(value!=='markdown')delete field.internalReferences;if(!['reference','relation'].includes(value)){delete field.string;delete field.display;delete field.filters;} if(value!=='reference')delete field.excludeSelf;if(value!=='relation'){delete field.reference;delete field.additionalReferences;delete field.perKnot;delete field.order;delete field.hideEmpty;}else{delete field.required;delete field.default;}modified();safe(renderEditor)();},{options:fieldTypes.filter(value=>value!=='relation'||canConfigureRelation).map(value=>({value,label:value==='structured-list'?'structured list':value})),hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
     const flags=el('div',null,'checkbox-grid');flags.setAttribute('role','group');flags.setAttribute('aria-label','Field options');
     if(field.type!=='relation'&&(!localStructure||!knots.length))flags.append(toggle('Required',field.required===true,value=>{field.required=value;modified();}));
     if(field.type==='number')flags.append(toggle('Whole numbers only',field.integer===true,value=>{field.integer=value;modified();}));
@@ -1271,7 +1271,13 @@ async function renderStructure(current,ticket) {
       body.append(formField('Scope',seq.scope??'',v=>{seq.scope=v||null;modified();},{options:[{value:'',label:'Current String'},...structure.fields.filter(f=>f.type==='reference').map(f=>({value:f.name,label:f.label||f.name}))],hint:'Each selected Reference has an independent sequence.'}).wrapper);
       const limits=el('div',null,'field-row');for(const [property,label] of [['start','Starting value'],['step','Step']])limits.append(formField(label,seq[property],v=>{seq[property]=v===''?null:Number(v);modified();},{type:'number'}).wrapper);body.append(limits,toggle('Allow reuse of existing values',seq.reuse,v=>{seq.reuse=v;modified();}),el('p','The next value is derived from existing Knots. Removing the highest grouping makes its value available again.','muted'));
     }
-    if(field.type==='formation')body.append(el('p','Define ordered groups of typed Fields inside individual Knots. Formation values and resolution are not part of this checkpoint.','hint'));
+    if(field.type==='formation'){
+      const choices=[{value:'',label:'Define within each Knot'}];
+      for(const ref of structure.fields.filter(f=>f.type==='reference')){const target=ref.string===stringName?structure:await projectContext.records.schema(ref.string);for(const f of target.fields.filter(f=>f.type==='formation'&&!f.formationSource))choices.push({value:`${ref.name}.${f.name}`,label:`${ref.label||ref.name} → ${f.label||f.name}`});}
+      if(editor!==current||ticket!==renderTicket)return;
+      if(field.formationSource&&!choices.some(c=>c.value===field.formationSource))choices.push({value:field.formationSource,label:`${field.formationSource} — unavailable`});
+      body.append(formField('Formation source',field.formationSource||'',v=>{if(v)field.formationSource=v;else delete field.formationSource;modified();},{options:choices,hint:'Define groups inside this Knot, or record values against a referenced definition.'}).wrapper);
+    }
     if(field.type==='structured-list')body.append(structuredSchemaEditor(field,manifest.strings,modified));
     if(field.type==='markdown')body.append(toggle('Enable internal Field references',field.internalReferences===true,v=>{if(v)field.internalReferences=true;else delete field.internalReferences;modified();}));
     if(field.type==='list') body.append(formField('Item order',field.order || 'manual',value=>{if(value==='manual')delete field.order;else field.order=value;modified();},{options:[{value:'manual',label:'As entered'},{value:'alphabetical',label:'Alphabetical'}],hint:'Alphabetical lists are displayed sorted and saved in order when a knot is saved.'}).wrapper);

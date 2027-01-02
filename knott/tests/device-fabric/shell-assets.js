@@ -1,5 +1,5 @@
-// Exact static shell dependency list. No private data.
-export const version='1.6.0-alpha.4.6';
+// Exact static dependency closure; no records or API responses.
+export const version='1.6.0-alpha.4.7';
 export const assets=Object.freeze([
   "../../../fabric/style.css",
   "../../../fabric/weaves/aggregate-view.js?v=1.5.0-alpha.2",

@@ -1,3 +1,4 @@
+import {formationInstanceEditor} from './formation-instance-editor.js';
 import {formationEditor} from './formation-editor.js?v=1.6.0-alpha.4.6';
 import {sequenceGroups,nextSequence} from '../core/incrementing.js';
 import {bindingRows,resolveBoundField} from '../core/field-bindings.js?v=1.6.0-alpha.4.4';
@@ -98,7 +99,7 @@ export async function recordFields(schema, data, knott, onChange, {source, only,
   let checkboxGroup;
   const entries = [], groups = [], previews=[],boundControls=[];
   const getRows=await bindingRows(schema,n=>knott.get(n));
-  const lockedScope=field=>!newRecord&&schema.fields.some(f=>f.type==='incrementing'&&f.sequence.scope===field.name&&data[f.name]?.group);
+  const lockedScope=field=>!newRecord&&schema.fields.some(f=>f.type==='incrementing'&&f.sequence.scope===field.name&&data[f.name]?.group||f.type==='formation'&&f.formationSource?.split('.')[0]===field.name&&data[f.name]?.groups);
   const sequenceRows=source&&fields.some(f=>f.type==='incrementing')?await knott.get(source):[];
   const resolve=field=>resolveBoundField(field,schema,data,n=>(getRows(n)||[]).map(row=>n===source&&row.id===data.id?data:row));
   const refs=fields.some(field=>field.type==='markdown'&&field.internalReferences)?await referenceLabels(knott,source,schema,undefined,v=>Array.isArray(v)?v.join(', '):typeof v==='boolean'?(v?'Yes':'No'):String(v??'')):{};
@@ -137,7 +138,7 @@ export async function recordFields(schema, data, knott, onChange, {source, only,
       });
     }
     if(field.type==='formation'){
-      wrapper.append(await formationEditor(field,schema,data,knott,()=>{updateVisibility();onChange(field.name);},{source}));entries.push({field,wrapper});form.append(wrapper);checkboxGroup=undefined;continue;
+      const control=await (field.formationSource?formationInstanceEditor:formationEditor)(field,schema,data,knott,()=>{updateVisibility();onChange(field.name);},{source,newRecord});wrapper.append(control);if(control.refreshFormation)boundControls.push(()=>control.refreshFormation());entries.push({field,wrapper});form.append(wrapper);checkboxGroup=undefined;continue;
     }
     if(field.type==='incrementing'){
       const status=el('p',null,'muted');status.setAttribute('role','status');

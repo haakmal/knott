@@ -42,6 +42,7 @@ export function fieldInputText(field, value) {
 export function fieldLabel(value, fallback) {
   if (!hasFieldValue(value)) return String(fallback ?? '');
   if(Array.isArray(value)&&value.length&&value.every(v=>v&&typeof v==='object'&&typeof v.label==='string'&&Array.isArray(v.fields)&&typeof v.repeat==='boolean'))return value.map(v=>v.label).join(' · ');
+  if(value?.groups&&Array.isArray(value.groups)&&value.values)return value.groups.map(g=>`${g.label} (${value.values[g.id]?.length??0})`).join(' · ');
   if(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===2&&Number.isSafeInteger(value.number)&&typeof value.group==='string')return String(value.number);
   return Array.isArray(value) ? value.join(', ') : String(value);
 }

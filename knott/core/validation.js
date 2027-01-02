@@ -1,4 +1,4 @@
-import {assertFormationField,assertFormation,assertFormationContext} from './formation.js';
+import {assertFormationField,assertFormation,assertFormationContext,assertFormationSources,formationSource,assertFormationInstance,assertFormationSessions} from './formation.js';
 import {assertSequenceSchema,assertSequenceValue,assertSequenceCollections} from './incrementing.js';
 import {assertBindings,resolveBoundField,bindingRows} from './field-bindings.js?v=1.6.0-alpha.4.4';
 import { assertVisibility, fieldVisible } from './visibility.js';
@@ -59,6 +59,7 @@ export function assertSchema(schema, {nested=false}={}) {
     if (Object.hasOwn(field, 'default')) assertField(field, field.default, { defaults: true });
   }
   for (const field of schema.fields) if (field.lessThanOrEqualTo && !seen.has(field.lessThanOrEqualTo)) throw new Error(`${field.name}: comparison field does not exist.`);
+  for(const field of schema.fields){if(field.type==='formation')formationSource(field,schema);else if(field.formationSource!==undefined)throw Error('Formation source requires Formation.');}
   assertBindings(schema,{nested});
   assertSequenceSchema(schema,{nested});
   assertVisibility(schema);
@@ -107,12 +108,13 @@ export function assertSchema(schema, {nested=false}={}) {
 export function assertField(field, value, { defaults = false, required = field.required } = {}) {
   const label = field.label || field.name;
   if (field.type==='relation') { if (value !== undefined) throw new Error(`${label} is computed; do not store a relation list in a knot.`); return; }
-  if(field.type==='formation'&&value!=null&&!Array.isArray(value))throw Error(`${label} must be a list of group definitions.`);
+  if(field.type==='formation'&&field.formationSource!==undefined&&value!=null&&value!==''&&!isObject(value))throw Error(`${label} must contain a resolved formation.`);
+  if(field.type==='formation'&&field.formationSource===undefined&&value!=null&&!Array.isArray(value))throw Error(`${label} must be a list of group definitions.`);
   if(field.type==='structured-list'&&value!=null&&!Array.isArray(value))throw new Error(`${label} must be a structured list.`);
   if(field.type==='structured-list'){const count=Array.isArray(value)?value.length:0;if(field.minItems!==undefined&&count<field.minItems)throw Error(`${label} must contain at least ${field.minItems} items.`);if(field.maxItems!==undefined&&count>field.maxItems)throw Error(`${label} must contain at most ${field.maxItems} items.`);}
   if (!present(value)) { if (required && !defaults) throw new Error(`${label} is required.`); return; }
   switch (field.type) {
-    case 'formation': assertFormation(value,field); break;
+    case 'formation': if(field.formationSource!==undefined)assertFormationInstance(value,field);else assertFormation(value,field); break;
     case 'incrementing': assertSequenceValue(field,value); break;
     case 'number':
       if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`${label} must be a number.`);
@@ -153,6 +155,7 @@ export async function assertRecords(records, schema, getReference, getSchema) {
   const seen = new Set(), referenceCache = new Map(), specs=referenceSpecs(schema);
   const readReference=async name=>{if(!referenceCache.has(name))referenceCache.set(name,await getReference(name));return referenceCache.get(name);};
   const getRows=await bindingRows(schema,readReference);
+  await assertFormationSources(schema,getSchema);
   for (const record of records) {
     if (!isObject(record) || typeof record.id !== 'string' || !record.id.trim()) throw new Error('Every knot needs a non-empty text id.');
     if (seen.has(record.id)) throw new Error(`Duplicate knot id: ${record.id}.`);
@@ -164,7 +167,12 @@ export async function assertRecords(records, schema, getReference, getSchema) {
       const resolved=(visible&&(present(value)||field.required||field.type==='structured-list'))||present(value)?resolveBoundField(field,schema,record,getRows):field;
       const effective=!visible&&!present(value)&&field.type==='structured-list'?{...resolved,minItems:undefined}:resolved;
       try{assertField(effective, value, {required: field.required && visible});}catch(error){if(Object.keys(field.bindings||{}).length)throw Error(`${record.id} / ${error.message}`);throw error;}
-      if(field.type==='formation'&&present(value))await assertFormationContext(value,field,schema,getSchema);
+      if(field.type==='formation'&&present(value)){
+        if(field.formationSource===undefined)await assertFormationContext(value,field,schema,getSchema);
+        else {const src=formationSource(field,schema);if(value.source.string!==src.string||value.source.key!==src.key||value.source.id!==record[src.ref])throw Error(`${field.name}: recorded formation belongs to a different Reference.`);
+          for(const g of value.groups)for(const f of g.fields.filter(f=>f.type==='reference'))for(const item of value.values[g.id])if(present(item[f.name])&&!(await readReference(f.string)).some(r=>r.id===item[f.name]))throw Error(`${field.name} / ${f.label}: referenced Knot is unavailable.`);
+        }
+      }
       if(field.type==='markdown'&&field.internalReferences&&present(value))renderMarkdown(value,{resolveReference:token=>resolveInternalReference(token,schema,record),onMissingReference:token=>{throw new Error(`${record.id} / ${field.label||field.name}: unresolved internal reference [[${token}]].`);}});
       if (field.lessThanOrEqualTo && present(value) && present(record[field.lessThanOrEqualTo]) && value > record[field.lessThanOrEqualTo]) throw new Error(`${field.label || field.name} cannot exceed ${schema.fields.find(f => f.name === field.lessThanOrEqualTo)?.label || field.lessThanOrEqualTo}.`);
     }
@@ -175,5 +183,6 @@ export async function assertRecords(records, schema, getReference, getSchema) {
     }
   }
   assertSequenceCollections(schema,records);
+  assertFormationSessions(schema,records);
   return records;
 }

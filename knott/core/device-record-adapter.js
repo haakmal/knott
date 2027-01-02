@@ -1,4 +1,4 @@
-import {hasFormations} from './formation.js';
+import {hasFormations,assertFormationWrites} from './formation.js';
 import {allocateSequences,assertSequenceEdits} from './incrementing.js';
 import {assertBindingSchemas,hasBindings} from './field-bindings.js?v=1.6.0-alpha.4.4';
 import {createRecordEvents,recordOrigin} from './record-events.js?v=1.5.0-alpha.3';
@@ -92,8 +92,10 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
     for(let attempt=0;attempt<5;attempt++){
       const snapshot=await read(),before=snapshot.revision;
       const prior=recordEvents.observed?copy(snapshot.records[name]):null;
+      const formationBefore=hasFormations(structures[name])?copy(snapshot.records[name]):[];
       const result=operation(snapshot.records[name],snapshot);
       if(result.unchanged)return copy(result.value);
+      await assertFormationWrites(structures[name],formationBefore,result.records,n=>snapshot.records[n],n=>structures[n]);
       snapshot.records[name]=result.records;
       const entries=snapshot.provenance;
       const id=kind==='remove'?removedId:result.value.id;
