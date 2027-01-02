@@ -1,5 +1,5 @@
 // Exact static dependency closure; no records or API responses.
-export const version='1.6.0-alpha.4.8.1';
+export const version='1.6.0-alpha.4.9';
 export const assets=Object.freeze([
   "../../../fabric/weaves/aggregate-view.js?v=1.5.0-alpha.2",
   "../../../fabric/weaves/chain-embed.js?v=1.5.0-alpha.4",

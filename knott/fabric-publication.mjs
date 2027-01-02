@@ -8,7 +8,7 @@ import {inspectFabricPublication} from './core/fabric-publication.js';
 import {deviceBackupLimit} from './core/device-backup.js';
 import {assets as fixtureAssets} from './tests/device-fabric/shell-assets.js';
 const root=await realpath(fileURLToPath(new URL('../',import.meta.url)));
-const version='1.6.0-alpha.4.8.1';
+const version='1.6.0-alpha.4.9';
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const outside=p=>p!==root&&!p.startsWith(root+sep);
 const json=value=>Buffer.from(JSON.stringify(value,null,2)+'\n');
@@ -20,7 +20,7 @@ async function reviewed(filename,name){
   const bytes=await readFile(p);if(bytes.length>deviceBackupLimit)throw Error('Definitions export is too large.');
   const {snapshot,definitions,plan}=await inspectFabricPublication(bytes.toString('utf8'));
   const reviewToken=hash(json({version,name,source:hash(bytes)}));
-  return {snapshot,definitions,summary:{name,core:version,storage:'local-device',strings:Object.keys(snapshot.schemas),pages:plan.routes.map(({id,title,path})=>({id,title,path})),navigation:plan.navigation,records:0,reviewToken}};
+  return {snapshot,definitions,summary:{name,core:version,storage:'local-device',strings:Object.keys(snapshot.schemas),pages:plan.routes.map(({id,title,path})=>({id,title,path})),navigation:plan.navigation,records:Object.values(snapshot.records).reduce((n,rows)=>n+rows.length,0),selected:Object.entries(snapshot.records).flatMap(([string,rows])=>rows.map(({id})=>({string,id}))),reviewToken}};
 }
 export async function reviewFabric(filename,name){return (await reviewed(filename,name)).summary;}
 export async function publishFabric(filename,name,destination,reviewToken){
@@ -53,9 +53,9 @@ export async function publishFabric(filename,name,destination,reviewToken){
   for(const ref of assets){const path=ref==='./'?template+'/index.html':posix.normalize(template+'/'+ref.split('?')[0]);if(!files.has(path))throw Error('Missing publication shell asset: '+path);}
   files.set('index.html',Buffer.from('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Knott application</title></head><body><main><a href="knott/apps/fabric/">Open application</a> · <a href="knott/?context=application">Open Knott</a></main></body></html>\n'));
   files.set('package.json',json({name:'knott-local-fabric',private:true,type:'module',engines:{node:'>=24'},scripts:{dev:'node knott/dev.mjs'}}));
-  files.set('README.md',Buffer.from(`# Local application Fabric\n\nDevelopment checkpoint ${version}. Run \`npm run dev -- --port 8801\` on this computer only. Open http://localhost:8801/knott/apps/fabric/ and use Open Knott for authoring. Choose a unique unused port and retain that exact origin and directory. No data copied from the source; first launch needs the local server. Records and later definition changes stay in this browser. Back up using Settings → Storage. Do not serve this package remotely, reverse proxy it, commit private definitions/backups or use real sensitive information. Local loopback is not remote authentication. No connected storage or in-place update is supported.\n`));
+  files.set('README.md',Buffer.from(`# Local application Fabric\n\nDevelopment checkpoint ${version}. Run \`npm run dev -- --port 8801\` on this computer only. Open http://localhost:8801/knott/apps/fabric/ and use Open Knott for authoring. Choose a unique unused port and retain that exact origin and directory. This package contains ${summary.records} explicitly selected seed Knot(s), including their complete values. Unselected records and provenance are excluded. First launch needs the local server. The seed is served on loopback, not encrypted or cached. Records and later definition changes stay in this browser. Back up using Settings → Storage. Do not serve this package remotely, reverse proxy it, commit private definitions/backups or use real sensitive information. Local loopback is not remote authentication. No connected storage or in-place update is supported.\n`));
   const manifest={format:1,starter:'fabric',core:version,version,files:[...files].sort(([a],[b])=>a.localeCompare(b)).map(([path,b])=>({path,sha256:hash(b)}))};
   files.set('starter-manifest.json',json(manifest));
   await mkdir(dest,{mode:0o700});try{for(const [p,b] of files){const target=join(dest,p);await mkdir(dirname(target),{recursive:true});await writeFile(target,b,{flag:'wx',mode:0o600});}}catch(e){await rm(dest,{recursive:true,force:true});throw e;}
-  return {manifest,projectKey:identity.projectKey};
+  return {manifest,projectKey:identity.projectKey,records:summary.records};
 }

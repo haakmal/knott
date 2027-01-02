@@ -1,3 +1,4 @@
+import {reviewKnotRemoval,removalWarnings} from './knot-removal-review.js?v=1.6.0-alpha.4.9';
 import {formationText} from '../core/formation.js';
 import {fieldBindingEditor} from './field-binding-editor.js?v=1.6.0-alpha.4.6';
 import {createExperience, authoringLevels, allowsAuthoring, experienceComparison} from './experience.js?v=1.5.0-alpha.1';
@@ -840,7 +841,8 @@ function checkSelectionReview(current){
 async function deleteSelected(current){
   checkSelectionReview(current);const records=current.items.filter(item=>item.kind==='record');if(!records.length)return;
   if(!canLeave())return;
-  if(!confirm(`Stage deletion of ${records.length} selected knot(s)? Unfinished drafts are not discarded. Publish remains separate.`))return;
+  const review=await reviewKnotRemoval(projectContext.records,current.string,records.map(item=>item.record.id));
+  if(!confirm([`Stage deletion of ${records.length} selected knot(s)? Unfinished drafts are not discarded. Publish remains separate.`,...removalWarnings(review)].join('\n')))return;
   await operation(async()=>{
     checkSelectionReview(current);
     // A single managed file operation validates all remaining records and incoming references.
@@ -1077,8 +1079,9 @@ async function renderEditor() {
   const actions = $('inspector-actions');
   if (isRecord && current.originalId && !current.draftId) {
     $('record-menu').hidden = false;
-    if(!direct||localStructure&&schema.fields.some(f=>f.type==='incrementing'))$('record-actions').append(button('Delete',safe(async()=>{
-      const sequences=schema.fields.filter(f=>f.type==='incrementing'&&current.data[f.name]?.group);const consequences=sequences.filter(f=>!knots.some(r=>r.id!==current.originalId&&r[f.name]?.group===current.data[f.name].group)).map(f=>`${f.label||f.name} ${current.data[f.name].number} will no longer exist in this grouping.`);if (!confirm([`Delete “${titleOf(current.data)}”?`,direct?'This removes the Knot from this device.': 'This change will be a local draft until committed.',...consequences].join('\n'))) return;
+    if(!direct||localStructure&&schema.fields.some(f=>['incrementing','formation'].includes(f.type)))$('record-actions').append(button('Delete',safe(async()=>{
+      const review=await reviewKnotRemoval(projectContext.records,stringName,[current.originalId]);if(editor!==current)return;
+      if (!confirm([`Delete “${titleOf(current.data)}”?`,direct?'This removes the Knot from this device.': 'This change will be a local draft until committed.',...removalWarnings(review)].join('\n'))) return;
       await operation(async()=>{await projectContext.records.remove(stringName,current.originalId,{provenance:{source:'workbench',origin:'remove'}}); editor = null; dismiss(true); await reloadCollection();}); notify(draftNotice('Knot removal saved'),'success');
     }),'quiet','trash'));
     $('record-actions').append(button('Duplicate',safe(async()=>{
@@ -1713,7 +1716,7 @@ function openStorage(){
     const fabric=el('div',null,'settings-field-group'),fabricActions=el('div',null,'structure-actions');
     const link=el('a','Open application Fabric','button');link.href=publishedApplication?'apps/fabric/':'tests/device-fabric/';link.target='_blank';link.rel='noopener noreferrer';link.prepend(icon('arrow-up-right-from-square'));fabricActions.append(link);
     fabricActions.append(button('Export application definitions',safe(async()=>{const {exportFabricPublication}=await import('../core/fabric-publication.js?v=1.6.0-alpha.4.3');const text=await exportFabricPublication(await projectContext.exportBackup());download('knott-fabric.definitions.json',text,'application/json');}),'','file-export'));
-    fabric.append(el('h3','Application Fabric'),fabricActions,el('p',publishedApplication?'Open the local application, or export its definitions for a new publication. Records (including Knot-owned formations) and unsaved edits are excluded. Review fixed values for private information.':'Open saved Pages and Weaves in the fictional local application. Export saved definitions for a new local publication. Records (including Knot-owned formations) and unsaved edits are excluded. Review fixed values for private information.','hint'));
+    fabric.append(el('h3','Application Fabric'),fabricActions,el('p',publishedApplication?'Open the local application, or export its definitions for a new publication. Records (including Knot-owned formations) and unsaved edits are excluded by default. For an explicit seed selection, export a private backup and use the reviewed select-fabric terminal workflow. Review fixed values for private information.':'Open saved Pages and Weaves in the fictional local application. Export saved definitions for a new local publication. Records (including Knot-owned formations) and unsaved edits are excluded by default. For an explicit seed selection, export a private backup and use the reviewed select-fabric terminal workflow. Review fixed values for private information.','hint'));
     section.append(active,fabric,backups);root.append(section);return;
   }
   const applications=el('div',null,'settings-field-group');

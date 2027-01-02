@@ -138,3 +138,7 @@ The existing create Form Input now supports live Number/Select bindings, Structu
 ### Contextual operations (alpha.4.8.1)
 
 Existing Filtered list, Counter, Aggregate and create Form Input interpret contextual information through explicit typed Formation operands, stable sequence identities and optional authored continuation order. Read operations use retained snapshots; list grouping preserves flat result contracts. See `docs/contextual-operations.md`. No new workspace or persistence format.
+
+### Fabric publication and relational integrity (alpha.4.9)
+
+Record-free publication remains default. `applications.mjs select-fabric` exports an explicit list of complete source Knots from a private backup, strips provenance and refuses incomplete Reference dependencies. Review lists exact selected identities and token; publication seeds the independent app atomically and does not cache seed JSON. Existing Workbench deletion confirmations report affected stored References and disappearing sequence groups; validation still blocks dangling References. `review-sequences` / `resolve-sequences` review independent allocations using three private backups and produce a separate validated recovery backup. Common ancestry is supplied by the author, not inferred. No live mutation, pairing changes or automatic merge. See `docs/relational-integrity.md`.

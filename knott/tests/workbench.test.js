@@ -1647,7 +1647,7 @@ await test('multi-select preserves hidden rows, supports list/table and range, a
   confirmAnswer=false;await click($('inspector-actions'),'Delete 2 selected knots');assert.deepEqual(knott.changes(),[]);
   confirmAnswer=true;await click($('inspector-actions'),'Delete 2 selected knots');await settleUI();assert.equal(knott.changes().length,1);assert.equal((await knott.get('games')).some(r=>r.id==='carcassonne'||r.id==='wingspan'),false);
   await knott.resetDrafts();await settleUI();await click($('selection-bar'),'Clear');await $('table-view').fire('click');await pick('Azul').fire('click');await pick('Codenames').fire('click',{shiftKey:true});assert.match($('selection-bar').textContent,/3 selected/);
-  await click($('inspector-actions'),'Delete 3 selected knots');assert.match($('toast-message').textContent,/referenced/);assert.deepEqual(knott.changes(),[]);
+  await click($('inspector-actions'),'Delete 3 selected knots');assert.match(confirmations.at(-1),/stored Reference relationship/);assert.match($('toast-message').textContent,/referenced/);assert.deepEqual(knott.changes(),[]);
   await dispatch(documentEvents,'keydown',{key:'Escape'});assert.equal($('select-mode').getAttribute('aria-pressed'),'false');assert.equal($('selection-bar').hidden,true);assert.equal($('inspector').hidden,true);
 });
 
