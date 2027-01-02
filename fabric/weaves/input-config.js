@@ -1,3 +1,4 @@
+import {contextualInput,complexInputField,inputFields} from './contextual-input.js';
 /** Shared Input configuration and explicit page values. No DOM or data writes. */
 import { assertField, assertSchema, validKey } from '../../knott/core/validation.js?v=1.5.0-alpha.2';
 import { fieldDefaults } from '../../knott/core/field-values.js?v=04.14.1';
@@ -117,13 +118,15 @@ export function validateInputWeave(config, schema) {
   }
   if (!schema) return config;
   assertSchema(schema);
-  if(schema.fields.some(f=>f.type==='formation'))throw Error('This String defines Formations. Author them through Workbench.');
-  if(schema.fields.some(f=>f.type==='incrementing'))throw Error("This String uses Incrementing Fields. Record through Workbench until contextual Input is supported.");
-  if(schema.fields.some(f=>Object.keys(f.bindings||{}).length))throw Error("This String uses Field bindings. Record through Workbench until contextual Input is supported.");
+  const contextual=contextualInput(schema);
+  if(schema.fields.some(f=>f.type==='formation'&&!f.formationSource))throw Error('This String defines Formations. Author them through Workbench.');
+  if(contextual&&(control!=='form'||mode!=='create'||config.relatedSelection))throw Error('Contextual Fields require a create Form. Other controls remain in Workbench.');
   const fields = new Map(schema.fields.filter(field=>field.type!=='relation').map(field => [field.name, field]));
-  const selected = new Set(buttonCreate ? [] : config.fields || [...fields.values()].filter(field=>field.type!=='structured-list').map(field=>field.name));
+  const selected = new Set(buttonCreate ? [] : config.fields || inputFields(schema).map(field=>field.name));
+  if(contextual)for(const f of fields.values())if((f.type==='formation'||f.type==='incrementing')&&!selected.has(f.name))throw Error(`Include ${f.label||f.name}: contextual Fields must be recorded explicitly.`);
+  if(contextual)for(const f of fields.values()){const via=f.type==='incrementing'?f.sequence.scope:f.type==='formation'?f.formationSource?.split('.')[0]:null;if(via&&!selected.has(via)&&!Object.hasOwn(config.values||{},via)&&!fields.get(via)?.default)throw Error(`Show or supply ${fields.get(via)?.label||via}: it controls ${f.label||f.name}.`);}
   if (!buttonCreate && !selected.size) throw new Error('This String needs at least one field for an input form.');
-  for (const name of selected) {if (!fields.has(name)) throw new Error(`Input field not found: ${name}.`);if(fields.get(name).type==='structured-list')throw new Error(`${name}: edit Structured lists in Workbench or use a supplied value.`);}
+  for (const name of selected) {if (!fields.has(name)) throw new Error(`Input field not found: ${name}.`);if(!contextual&&fields.get(name).type==='structured-list')throw new Error(`${name}: edit Structured lists in Workbench or use a supplied value.`);}
   if (config.relatedSelection) {
     const {via}=relatedSelectionFields(schema,config.relatedSelection);
     if(!selected.has(via.name)&&!Object.hasOwn(config.values||{},via.name)&&!via.default) throw Error('Show or supply the controlling Reference Field.');
@@ -133,6 +136,7 @@ export function validateInputWeave(config, schema) {
     for (const [name, value] of Object.entries(config.values || {})) {
       const field = fields.get(name);
       if (!field) throw new Error(`Input field not found: ${name}.`);
+      if(contextual&&complexInputField(field))throw Error('Record contextual groups through the form, not supplied values.');
       const kind = binding(value);
       if (kind === 'today' && field.type !== 'date') throw new Error(`${field.label || name}: Today needs a date field.`);
       if (!kind) assertField(field, value, {required: field.required && !field.visibleWhen?.length});

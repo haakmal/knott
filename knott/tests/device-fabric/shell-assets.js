@@ -1,5 +1,5 @@
 // Exact static dependency closure; no records or API responses.
-export const version='1.6.0-alpha.4.7';
+export const version='1.6.0-alpha.4.8';
 export const assets=Object.freeze([
   "../../../fabric/style.css",
   "../../../fabric/weaves/aggregate-view.js?v=1.5.0-alpha.2",
@@ -7,6 +7,7 @@ export const assets=Object.freeze([
   "../../../fabric/weaves/chain-view.js?v=1.5.0-alpha.4",
   "../../../fabric/weaves/chain.css?v=04.20.7",
   "../../../fabric/weaves/chain.js?v=1.5.0-alpha.4",
+  "../../../fabric/weaves/contextual-input.js",
   "../../../fabric/weaves/filter.js?v=0.6.0-rc.5&patch=1.1.0",
   "../../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2",
   "../../../fabric/weaves/input.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3",
@@ -26,6 +27,7 @@ export const assets=Object.freeze([
   "../../core/device-record-adapter.js?v=1.5.0-alpha.4",
   "../../core/device-structure.js?v=1.6.0-alpha.4",
   "../../core/device-sync.js?v=1.5.0-alpha.4",
+  "../../core/field-bindings.js",
   "../../core/field-bindings.js?v=1.6.0-alpha.4.4",
   "../../core/field-values.js?v=04.14.1",
   "../../core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1",

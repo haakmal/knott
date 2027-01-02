@@ -1,3 +1,4 @@
+import {assertSequenceValue} from '../../knott/core/incrementing.js';
 import {aggregateKnots,aggregateReferenceLabels,aggregateRelatedKnots,loadAggregateRelation} from '../../knott/core/aggregate.js?v=1.5.0-alpha.2';
 import {aggregateConfig,validateAggregateWeave,renderAggregate} from './aggregate-view.js?v=1.5.0-alpha.2';
 /** Small data operations shared by the Loom and ordinary HTML pages. */
@@ -56,6 +57,7 @@ export function validateWeave(config, schema) {
   // settings for type switches without making hidden conditions block a form.
   validateConditions(creating ? [] : config.filters || [], schema, {allowContext: true});
   if (config.hideEmpty !== undefined && typeof config.hideEmpty !== 'boolean') throw new Error('Hide empty must be true or false.');
+  if(config.type==='counter'&&config.distinctBy!==undefined){if(typeof config.distinctBy!=='string'||!config.distinctBy.trim()||(schema&&fields.get(config.distinctBy)?.type!=='incrementing'))throw Error('Count distinct needs an Incrementing Field.');}
   if (config.type === 'form') validateInputWeave(config, schema);
   if (config.type === MATCHER_WEAVE) validateMatcher(config, schema);
   if (config.type === 'aggregate') validateAggregateWeave(config,schema);
@@ -129,7 +131,7 @@ export function runWeave(config, knots, options = {}) {
     if (!Number.isInteger(count) || count < 1 || count > 100) throw new RangeError('Result count must be a whole number from 1 to 100.');
     result = count === 1 ? randomPick(matches, options) : randomPicks(matches, count, options);
   }
-  else if (config.type === 'counter') result = counter(matches);
+  else if (config.type === 'counter') {if(config.distinctBy){const field=options.schema?.fields.find(f=>f.name===config.distinctBy);if(field?.type!=='incrementing')throw Error('Count distinct needs an Incrementing Field.');const groups=new Set();for(const row of matches){const value=row[field.name];if(value==null||value==='')continue;assertSequenceValue(field,value);groups.add(value.group);}result=groups.size;}else result=counter(matches);}
   else if (config.type === 'filter') result = matches;
   else throw new Error(`Unknown weave type: ${config.type}`);
   return {inputCount: knots.length, matchingCount: matches.length, matches, result};
@@ -335,7 +337,7 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
       } else result=runWeave(config,knots,{context,schema,referenceLabels:aggregateLabels,...aggregateRelated});
       const {matches}=result;
       if (!headless) {
-        status.textContent = `${matches.length} matching ${matches.length === 1 ? 'knot' : 'knots'} of ${knots.length}`;
+        status.textContent = `${config.type==='counter'&&config.distinctBy?`${result.result} distinct groups · `:''}${matches.length} matching ${matches.length === 1 ? 'knot' : 'knots'} of ${knots.length}`;
         if (config.type === 'randomiser') {
           const selection = make('p', undefined, 'knott-weave-selection');
           if (Array.isArray(result.result) && result.result.length) {

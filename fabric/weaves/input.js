@@ -1,3 +1,7 @@
+import {contextualInput,complexInputField,inputFields,contextualControl} from './contextual-input.js';
+import {bindingRows,resolveBoundField} from '../../knott/core/field-bindings.js';
+import {allocateSequences} from '../../knott/core/incrementing.js';
+import {assertFormationWrites} from '../../knott/core/formation.js';
 /** Schema-driven Input controls. Save drafts first; optional explicit direct push. */
 import {createSitePublisher} from "../../knott/core/site-publisher.js?v=04.14.1";
 import {siteToast} from "../../knott/core/toast.js?v=04.9";
@@ -27,6 +31,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
   let direct=false;
   let suppliedContext, fixedTarget, valueOutput, simulated, syncTicket = 0, unsubscribe, publisher, receipt;
   const notifications = preview ? null : siteToast(doc);
+  let contextualRows=[], boundRows=()=>undefined;
   let controls = new Map(), touched = new Set(), fieldListeners = [], groups = [];
   let related = null, relatedOptions = null, relatedOwner, relatedIds = new Set(), relatedRows = [], relatedError = '';
   const listeners = [];
@@ -101,15 +106,18 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
 
   function draftValues(data = baseline || {}) {
     const draft = {...data};
-    for (const [name, {field,node}] of controls) {
-      if (touched.has(name)) draft[name] = fieldInputValue(field,node);
+    for (const [name, {field,node,custom}] of controls) {
+      if (custom) draft[name]=custom.read();
+      else if (touched.has(name)) draft[name] = fieldInputValue(field,node);
     }
     return draft;
   }
   function updateVisibility(data = baseline || {}) {
     if (control !== 'form') return;
     const draft = draftValues(data);
-    for (const {field,node,row} of controls.values()) {
+    for (const {field,node,row,custom} of controls.values()) {
+      if(custom)custom.refresh(draft,boundRows);
+      else if(Object.keys(field.bindings||{}).length){try{const effective=resolveBoundField(field,schema,draft,boundRows);if(field.type==='select')fillChoices(node,effective.options.map(v=>({value:v,label:v})),draft[field.name],{missingLabel:'unavailable'});else{node.min=effective.min??'';node.max=effective.max??'';}row.dataset.bindingStatus='';if(row.bindingHint)row.bindingHint.textContent=field.type==='number'?`Resolved limits: ${effective.min??'—'} to ${effective.max??'—'}`:'Options resolved from source.';}catch(e){row.dataset.bindingStatus=e.message;if(row.bindingHint)row.bindingHint.textContent=e.message;}}
       row.hidden = !fieldVisible(field,draft,schema);
       node.required = !row.hidden && field.required === true && field.type !== 'boolean';
       node.disabled = row.hidden || busy || completed || !schema || !baseline;
@@ -176,7 +184,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
   }
   function showChoicesAction() {
     const referenceFields = control === 'form' && schema?.fields.some(field => field.type === 'reference' && (!config.fields || config.fields.includes(field.name)));
-    refreshChoices.hidden = !schema || (!referenceFields && !config.relatedSelection && !(mode === 'update' && !fixedTarget));
+    refreshChoices.hidden = !schema || (!contextualInput(schema) && !referenceFields && !config.relatedSelection && !(mode === 'update' && !fixedTarget));
   }
   function numericValue(field, record, required = false) {
     const value = record?.[field.name];
@@ -213,7 +221,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
       }
       return;
     }
-    const wanted = config.fields || schema.fields.filter(field=>!['relation','structured-list'].includes(field.type)).map(field => field.name);
+    const wanted = config.fields || inputFields(schema).map(field => field.name);
     const definitions = wanted.map(name => schema.fields.find(field => field.name === name));
     const referenceOptions = new Map();
     await Promise.all(definitions.filter(field => field.type === 'reference').map(async field => {
@@ -228,12 +236,16 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
       const label = make('label', `${field.label || field.name}${field.required ? ' *' : ''}`); label.htmlFor = id;
       const head = make('div', undefined, 'knott-weave-field-head');
       let node;
+      if(contextualInput(schema)&&complexInputField(field)){
+        const custom=contextualControl({field,schema,client,source:config.source,make,data,rows:contextualRows,active:()=>current()&&ticket===loadTicket,changed:()=>{touched.add(field.name);updateVisibility();}});
+        row.append(head);head.append(label);row.append(custom.node);controls.set(field.name,{field,node:custom.node,row,custom});fieldsArea.append(row);continue;
+      }
       if (control === 'textarea' || ['textarea', 'markdown', 'list'].includes(field.type)) {
         node = make('textarea'); node.rows = field.type === 'list' ? 3 : 4;
         node.value = fieldInputText(field, data[field.name]);
       } else if (['select', 'reference'].includes(field.type)) {
         node = make('select');
-        const options = field.type === 'reference' ? referenceOptions.get(field.name) : field.options.map(value => ({value, label: value}));
+        const options = field.type === 'reference' ? referenceOptions.get(field.name) : (field.options||[]).map(value => ({value, label: value}));
         fillChoices(node, options, data[field.name]);
       } else {
         node = make('input'); node.type = field.type === 'boolean' ? 'checkbox' : field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text';
@@ -256,7 +268,8 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
         const hint = make('details', undefined, 'knott-weave-hint'), toggle = make('summary', '?'); toggle.setAttribute('aria-label', `Help: ${field.label || field.name}`);
         const text = make('p', help); text.id = `${id}-help`; node.setAttribute('aria-describedby', text.id); hint.append(toggle, text); head.append(hint);
       }
-      row.append(head); if (field.type !== 'boolean') row.append(node);
+      if(Object.keys(field.bindings||{}).length){row.bindingHint=make('p','','knott-weave-note');}
+      row.append(head); if (field.type !== 'boolean') row.append(node);if(row.bindingHint)row.append(row.bindingHint);
       const change = () => { if (!busy && !completed) { touched.add(field.name); updateVisibility(); } };
       listen(node, 'input', change, true);
       listen(node, 'change', event => { change(); if (control === 'toggle') return submitInput(event); }, true);
@@ -280,6 +293,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
         if (!record) throw new Error(id ? 'This entry is no longer available to this form. Choose another entry or review its conditions.' : 'Choose an entry to edit.');
         nextBaseline = copy(record);
       } else nextBaseline = resolveInputValues(config, schema, suppliedContext);
+      if(contextualInput(schema)){contextualRows=records;boundRows=await bindingRows(schema,n=>client.get(n));}
       await renderFields(nextBaseline, ticket);
       if (!current() || ticket !== loadTicket) return;
       baseline = nextBaseline; activeId = mode === 'update' ? id : '';
@@ -306,12 +320,13 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
     try {
       storageCheck();
       const nextSchema = await client.schema(config.source); validate(config, nextSchema);
+      if(contextualInput(nextSchema)&&!sameData(nextSchema,schema))throw Error('The String structure changed. Your input is kept; reopen the form.');
       const values = mode === 'create' ? resolveInputValues(config, nextSchema, suppliedContext) : {}, expected = {};
-      for (const [name, {field, node, row}] of controls) {
+      for (const [name, {field, node, row, custom}] of controls) {
         if (row.hidden && !touched.has(name)) continue;
-        const value = fieldInputValue(field, node);
+        custom?.check?.();const value = custom?custom.read():fieldInputValue(field, node);
         if (mode === 'create' || (touched.has(name) && !sameData(value, baseline[name]))) {
-          values[name] = value; expected[name] = copy(baseline[name]);
+          if(value===undefined)delete values[name];else values[name] = value; expected[name] = copy(baseline[name]);
         }
       }
       if(config.relatedSelection){
@@ -344,10 +359,12 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
         candidate = {...latest, ...values};
       } else {
         let id = 'input-preview'; while (records.some(record => record.id === id)) id += '-new';
-        candidate = {...values, id};
+        candidate = {...copy(values), id};
+        if(contextualInput(nextSchema))allocateSequences(nextSchema,records,candidate);
       }
       const checked = mode === 'create' ? [...records, candidate] : records.map(record => record.id === activeId ? candidate : record);
-      await assertRecords(checked, nextSchema, name => client.get(name));
+      await assertRecords(checked, nextSchema, name => client.get(name), name=>client.schema(name));
+      if(mode==='create'&&contextualInput(nextSchema))await assertFormationWrites(nextSchema,records,checked,n=>client.get(n),n=>client.schema(n));
       if (!current()) return;
       if (preview) {
         if (compact && mode === 'update') {
@@ -398,6 +415,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
         const display = config.display || structure.presentation?.primary || structure.fields?.[0]?.name || 'id';
         choices.push({node: selector, options: select(records, config).map(record => ({value: record.id, label: fieldLabel(record[display], record.id)})), target: true});
       }
+      if(contextualInput(schema)){boundRows=await bindingRows(schema,n=>client.get(n));contextualRows.splice(0,contextualRows.length,...await client.get(config.source));updateVisibility();await Promise.all([...controls.values()].map(c=>c.custom?.reloadChoices?.()));}
       const nextRelated=config.relatedSelection?await loadRelatedSelection(client,schema,config):null;
       if (!current()) return;
       if(nextRelated){relatedOptions=nextRelated;updateRelated(draftValues(),true);}

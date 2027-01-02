@@ -61,6 +61,7 @@ test('local additive structure can author bindings and reopen with definitions p
  await ctx.structure.apply(await ctx.structure.review({kind:'add-string',id:'entries',label:'Entries',fields:entrySchema.fields}));ctx.close();ctx=await openAuthoringFixture({indexedDB:db});await ctx.records.add('entries',entry);assert.deepEqual(await ctx.records.get('entries'),[entry]);assert.deepEqual((await ctx.records.schema('entries')).fields,entrySchema.fields);
  }finally{ctx.close();}
 });
-test('contextual Input Weaves fail explicitly until their editing support is implemented',()=>{
- assert.throws(()=>validateInputWeave({type:'input',source:'entries',control:'form',mode:'create',fields:['profile','value','choice']},entrySchema),/Field bindings/);
+test('contextual create forms are accepted; compact controls remain refused',()=>{
+ assert.doesNotThrow(()=>validateInputWeave({type:'input',source:'entries',control:'form',mode:'create',fields:['profile','value','choice']},entrySchema));
+ assert.throws(()=>validateInputWeave({type:'input',source:'entries',control:'number',mode:'update',fields:['value']},entrySchema),/Contextual Fields/);
 });

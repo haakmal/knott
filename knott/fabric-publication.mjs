@@ -8,7 +8,7 @@ import {inspectFabricPublication} from './core/fabric-publication.js';
 import {deviceBackupLimit} from './core/device-backup.js';
 import {assets as fixtureAssets} from './tests/device-fabric/shell-assets.js';
 const root=await realpath(fileURLToPath(new URL('../',import.meta.url)));
-const version='1.6.0-alpha.4.7';
+const version='1.6.0-alpha.4.8';
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const outside=p=>p!==root&&!p.startsWith(root+sep);
 const json=value=>Buffer.from(JSON.stringify(value,null,2)+'\n');

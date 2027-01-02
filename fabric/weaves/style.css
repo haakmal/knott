@@ -204,3 +204,11 @@
 .knott-aggregate-table th { font-weight:500; }
 .knott-aggregate-swatch { display:inline-block; vertical-align:middle; margin-inline-end:.4rem; }
 .knott-aggregate-legend li + li { margin-top:.3rem; }
+
+/* Contextual Input extends the ordinary form hierarchy; no new palette or layout. */
+.knott-weave-context { border:0; padding:0; margin:0; min-inline-size:0; gap:.75rem; }
+.knott-weave-context-group { border:1px solid var(--border, var(--line, currentColor)); border-radius:var(--radius, 5px); padding:.75rem; margin:0; min-inline-size:0; gap:.75rem; }
+.knott-weave-context-group legend { padding:0 .25rem; font-size:.85rem; font-weight:600; overflow-wrap:anywhere; max-width:100%; }
+.knott-weave-context-item { gap:.4rem; }
+.knott-weave-context-item + .knott-weave-context-item { border-top:1px solid var(--border, var(--line, currentColor)); padding-top:.75rem; }
+.knott-weave-context .knott-weave-actions > span { margin-right:auto; font-size:.8rem; color:var(--muted, inherit); }

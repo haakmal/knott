@@ -60,10 +60,11 @@ async function chooseKnot(view, id, checked = true) {
   node.checked = checked; await node.fire('change'); await settle();
   return node;
 }
-async function setup({ items = initial, path = 'data/weaves.yaml', raw, relation = false, getAuthoringLevel } = {}) {
+async function setup({ items = initial, path = 'data/weaves.yaml', raw, relation = false, sequences = false, getAuthoringLevel } = {}) {
   confirmation = true;
   const files = new Map(fixtures), manifest = parse(files.get('knott.yaml'));
   if(relation){const schema=parse(files.get('data/schemas/games.yaml'));schema.fields.push({name:'play_records',label:'Play records',type:'relation',string:'plays',reference:'game_id'});files.set('data/schemas/games.yaml',stringify(schema));}
+  if(sequences){const schema=parse(files.get('data/schemas/plays.yaml'));schema.fields.push({name:'session',label:'Session',type:'incrementing',sequence:{scope:'game_id',start:1,step:1,reuse:true}});files.set('data/schemas/plays.yaml',stringify(schema));}
   manifest.weaves = path; files.set('knott.yaml', stringify(manifest)); files.set(path, raw ?? stringify(items));
   const values = new Map(), storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
   const knott = createKnott({ base: new URL('https://loom.test/'), storage, fetcher: async url => { const source = files.get(new URL(url).pathname.slice(1)); return { ok: source !== undefined, status: source === undefined ? 404 : 200, text: async () => source ?? '' }; } });
@@ -1272,3 +1273,5 @@ await test('the existing Loom saves local definitions, hides repository embeds a
   controller.destroy();controller=await mountLoom({host,knott:a.definitionAuthoring});assert.equal([...host.querySelectorAll('input')].find(n=>n.name==='name').value,'Other tab name');assert.equal((await a.records.get('observations')).length,1);
  }finally{controller.destroy();a.close();b.close();}
 });
+
+await test('Counter distinct sequence configuration uses the existing inspector, persists and previews',async()=>{const view=await setup({sequences:true,items:[{id:'sessions',name:'Sessions',type:'counter',source:'plays'}]});try{const choice=view.input('distinctBy');assert.ok(choice&&!hidden(choice));assert.deepEqual(choice.children.map(n=>n.value),['','session']);await view.edit('distinctBy','session','change');await view.click('Save');assert.equal((await view.saved())[0].distinctBy,'session');assert.equal(view.host.querySelector('.knott-weave-count').textContent,'0');}finally{view.controller.destroy();}});

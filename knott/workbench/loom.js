@@ -1,3 +1,4 @@
+import {contextualInput,complexInputField,inputFields} from '../../fabric/weaves/contextual-input.js';
 import {allowsAuthoring} from './experience.js?v=1.5.0-alpha.1';
 import {validateAggregate} from '../core/aggregate.js?v=1.5.0-alpha.2';
 import {weaveKinds,weaveOptions,groupedOptions} from './authoring-choices.js?v=1.2.1';
@@ -225,7 +226,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   };
   function includeRequiredInputs() {
     if (!createsKnots() || inputControl(current) !== 'form' || !Array.isArray(current.fields)) return;
-    for (const item of schema.fields || []) if (item.type!=='structured-list'&&requiredInput(item) && !current.fields.includes(item.name)) current.fields.push(item.name);
+    for (const item of schema.fields || []) if (inputFields(schema).includes(item)&&requiredInput(item) && !current.fields.includes(item.name)) current.fields.push(item.name);
   }
   function compactFields() {
     const control = inputControl(current);
@@ -587,7 +588,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     heading.append(el('h3', 'Fields'), helpHint('Choose the fields shown in the form. Required fields stay included unless a default or supplied value covers them. Updates leave every other field unchanged. Labels, help, types and limits come from the String’s fields.', 'Help: Input fields'));
     const choices = el('div', null, 'loom-input-field-list checkbox-grid');
     choices.setAttribute('role', 'group'); choices.setAttribute('aria-label', 'Input fields');
-    const available = (schema.fields || []).filter(item=>!['relation','structured-list'].includes(item.type));
+    const available = inputFields(schema).filter(item=>item.type!=='formation'||item.formationSource);
     const shown = [...available];
     for (const name of current.fields || []) if (!available.some(item => item.name === name)) shown.push({name, label: `${name} — missing`});
     const rows = [];
@@ -633,7 +634,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     }, 'quiet', 'plus');
     const addValueGroup = el('div', null, 'loom-input-value-add');
     addValueGroup.append(field('Field', addValueField), addValueButton);
-    const valueFields = [...available];
+    const valueFields = available.filter(item=>!contextualInput(schema)||!complexInputField(item));
     const collectionFields=stageEdit?schema.fields.filter(item=>collectionItem(item)):[];
     for (const name of Object.keys(current.values || {})) if (!available.some(item => item.name === name)&&!collectionFields.some(item=>item.name===name)) valueFields.push({name, label: `${name} — missing`, type: 'text'});
     for (const item of valueFields) {
@@ -721,7 +722,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       targetContextField.hidden = !targetFromPage.checked;
       targetRetry.hidden = !recordsError;
       fields.hidden = chosenControl !== 'form';
-      relatedSection.hidden=chosenControl!=='form'||chosenMode!=='create';
+      relatedSection.hidden=chosenControl!=='form'||chosenMode!=='create'||contextualInput(schema);
       relatedChoice.value=key(current.relatedSelection);initialGroup.hidden=!current.relatedSelection;initial.value=current.relatedSelection?.initial||'none';
       compactGroup.hidden = chosenControl === 'form' || (chosenControl === 'button' && chosenMode === 'create');
       stepGroup.hidden = chosenControl !== 'button' || chosenMode !== 'update';
@@ -735,7 +736,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
         row.fixedGroup.hidden = row.source.value !== 'fixed';
         row.contextGroup.hidden = row.source.value !== 'context';
       }
-      const unconfigured = available.filter(item => !Object.hasOwn(current.values || {}, item.name));
+      const unconfigured = valueFields.filter(item => !Object.hasOwn(current.values || {}, item.name));
       const nextValueChoices = serialise(unconfigured);
       if (nextValueChoices !== valueChoicesFingerprint) {
         const selected = addValueField.value;
@@ -826,9 +827,9 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     sourceSelect.addEventListener('change', async () => {
       const next = sourceSelect.value;
       if (!alive || busy || chainPreviewBusy || refreshing || sourceLoading || next === current.source) { sourceSelect.value = current.source; return; }
-      if ((current.filters?.length || selectionMode === 'selected' || current.display || current.fields || current.targetId || current.targetContext || current.values || current.relatedSelection || current.controls?.length || current.thread || current.fromThread || current.matchField || current.aggregate?.field || current.aggregate?.groupBy || current.aggregate?.relation) && !globalThis.confirm('Changing the String clears this weave’s conditions, selected knots, result label, input fields, supplied values and Filter controls. Continue?')) { sourceSelect.value = current.source; return; }
+      if ((current.filters?.length || selectionMode === 'selected' || current.display || current.fields || current.targetId || current.targetContext || current.values || current.relatedSelection || current.controls?.length || current.thread || current.fromThread || current.matchField || current.aggregate?.field || current.aggregate?.groupBy || current.aggregate?.relation || current.distinctBy) && !globalThis.confirm('Changing the String clears this weave’s conditions, selected knots, result label, input fields, supplied values and Filter controls. Continue?')) { sourceSelect.value = current.source; return; }
       const form = current, ticket = sourceTicket + 1;
-      current.source = next; current.filters = []; delete current.selectedIds; delete current.display; delete current.fields; delete current.targetId; delete current.targetContext; delete current.values; delete current.relatedSelection; delete current.thread; delete current.fromThread; delete current.controls; delete current.matchField;delete current.aggregate;delete current.chart;
+      current.source = next; current.filters = []; delete current.selectedIds; delete current.display; delete current.fields; delete current.targetId; delete current.targetContext; delete current.values; delete current.relatedSelection; delete current.thread; delete current.fromThread; delete current.controls; delete current.matchField;delete current.aggregate;delete current.chart;delete current.distinctBy;
       if(current.type === FILTER_WEAVE){current.thread = `${next || "collection"}-view`;current.controls=[];}
       previewContext = {}; contextFingerprint = '';
       selectionMode = 'all'; selectionQuery = ''; resetRecords();
@@ -838,6 +839,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       renderConfig(); await changed(); await readRecords(); await changed();
     });
     configPane.append(field('String', sourceSelect, 'The collection this weave uses. Inputs write to this String; other weaves read it. Fields and conditions come from its structure.'));
+    const countDistinct=el('select');countDistinct.name='distinctBy';countDistinct.append(option('','Knots'));for(const f of schema.fields.filter(f=>f.type==='incrementing'))countDistinct.append(option(f.name,`${f.label||f.name} — distinct groups`));if(current.distinctBy&&!schema.fields.some(f=>f.name===current.distinctBy&&f.type==='incrementing'))countDistinct.append(option(current.distinctBy,`${current.distinctBy} — missing`));countDistinct.value=current.distinctBy||'';countDistinct.addEventListener('change',async()=>{if(countDistinct.value)current.distinctBy=countDistinct.value;else delete current.distinctBy;await changed();});const countDistinctGroup=field('Count',countDistinct,'Count matching Knots or distinct sequence identities.');configPane.append(countDistinctGroup);
     if (current.type === FILTER_WEAVE) {
       const filterSection = el('section', null, 'loom-conditions');
       configPane.append(filterSection);
@@ -949,7 +951,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     renderSelection();
     renderInputControls(inputSection, updateType);
     function updateType() {
-      conditions.hidden = createsKnots();hideEmpty.hidden=current.type!=='filter';
+      countDistinctGroup.hidden=current.type!=='counter'||(!current.distinctBy&&!schema.fields.some(f=>f.type==='incrementing'));conditions.hidden = createsKnots();hideEmpty.hidden=current.type!=='filter';
       threadSlot.hidden=!['filter','counter','randomiser','aggregate',MATCHER_WEAVE].includes(current.type);countSlot.hidden=current.type!=='randomiser';
       selectionUI?.update(); inputUI?.update();
     }
