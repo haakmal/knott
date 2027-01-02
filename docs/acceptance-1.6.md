@@ -1,6 +1,6 @@
 # Knott 1.6 alpha — clean acceptance run
 
-**Baseline:** 1.6.0-alpha.4.3. This exercise covers the cumulative 1.6 work up to local application publication. All data is fictional. The theme is neutral; Vitals is not deployed or upgraded. Connected structural evolution is a separate fixture, not connected authoring of the published application.
+**Baseline:** 1.6.0-alpha.4.10. This guide covers alpha.1–4.3 in sections 0–8, and alpha.4.4–4.9 through the linked cross-Fabric guide. Run both before Vitals. All data is fictional. The theme is neutral; Vitals is not deployed or upgraded. Connected structural evolution is a separate fixture, not connected authoring of the published application.
 
 ## 0 — Prepare an isolated environment
 
@@ -14,19 +14,19 @@ Use Node 24 and a recent browser with IndexedDB, Web Locks and service workers. 
 
 Use unused ports. If any have been used for earlier tests in the selected browser profile, choose a new unused port/profile and consistently substitute the URLs. Do not use your current 8000 origin, existing Vitals URL, old fixture database or homelab. Do not clear site data. Stop only the particular test server when instructed.
 
-Download `knott-1.6.0-alpha.4.3-clean-starter.tar` and `SHA256SUMS.txt` from the alpha.4.3 Library folder. On Linux verify the archive from Downloads with `grep '  knott-1.6.0-alpha.4.3-clean-starter.tar$' SHA256SUMS.txt | sha256sum -c -`; on macOS replace `sha256sum -c -` with `shasum -a 256 -c -`. Use a new folder:
+Download `knott-1.6.0-alpha.4.10-clean-starter.tar` and `SHA256SUMS.txt` from the alpha.4.10 Library folder. On Linux verify the archive from Downloads with `grep '  knott-1.6.0-alpha.4.10-clean-starter.tar$' SHA256SUMS.txt | sha256sum -c -`; on macOS replace `sha256sum -c -` with `shasum -a 256 -c -`. Use a new folder:
 
 ```sh
 mkdir -p "$HOME/Knott-Tests"
-test ! -e "$HOME/Knott-Tests/Knott-1.6-alpha-clean" && tar -xf "$HOME/Downloads/knott-1.6.0-alpha.4.3-clean-starter.tar" -C "$HOME/Knott-Tests"
-cd "$HOME/Knott-Tests/Knott-1.6-alpha-clean"
+test ! -e "$HOME/Knott-Tests/Knott-1.6-alpha410-clean" && tar -xf "$HOME/Downloads/knott-1.6.0-alpha.4.10-clean-starter.tar" -C "$HOME/Knott-Tests"
+cd "$HOME/Knott-Tests/Knott-1.6-alpha410-clean"
 cat knott/version.json
 nvm use
 node -v
 npm run check
 ```
 
-If `nvm use` reports Node 24 missing, run `nvm install` from this directory then `nvm use`. No npm dependencies are required. If the folder already exists, stop; choose a new parent folder rather than overlaying it. Confirm version alpha.4.3 and every automated test passes. `npm run check` also builds an isolated project-prefix site, not your live collection.
+If `nvm use` reports Node 24 missing, run `nvm install` from this directory then `nvm use`. No npm dependencies are required. If the folder already exists, stop; choose a new parent folder rather than overlaying it. Confirm version alpha.4.10 and every automated test passes. `npm run check` also builds an isolated project-prefix site, not your live collection.
 
 Optional local Git baseline (no remote, no public release):
 
@@ -48,7 +48,7 @@ Keep this terminal open. A browser used for the test must be on the same compute
 
 Open http://localhost:8800/knott/ without any query. This clean starter is based on the illustrative Recipe Book project; that is just the ordinary repository test, not the application theme.
 
-1. Confirm the status bar reports Knott 1.6.0-alpha.4.3. Browse Recipes and Ingredients; switch Table/List, search, sort, inspect Fields and a Knot's Source.
+1. Confirm the status bar reports Knott 1.6.0-alpha.4.10. Browse Recipes and Ingredients; switch Table/List, search, sort, inspect Fields and a Knot's Source.
 2. Change a harmless recipe title to `Fictional draft test`. Save draft. Reload and reopen; the unfinished edit is still a browser draft. Mark ready, then confirm that a pending change exists. Do not connect GitHub or commit/publish through Workbench. In Settings > Repository use Discard saved drafts after reviewing the confirmation (and discard the test unfinished draft if still present). Verify the original recipe title returns. `git status --short` in another terminal should still be clean if you made the baseline commit.
 3. Open Loom, inspect an existing Weave and preview; open Fabric and Settings. Verify the ordinary repository editors and publication controls are still available. Storage should report Repository with setup/backup inspection actions. Verify opening it stages no changes.
 4. Test Settings spacing, grouped sections, controls and focus; light/dark, comfortable/compact, Basic/Advanced, and narrow responsive layout. Settings > Preferences/Accessibility apply locally; return to settings you prefer.
@@ -228,7 +228,11 @@ Confirm the private pre-change backup path printed by apply; automated tests ver
 
 **Pass:** older offline record 20 survives, new record 40 and extended definitions arrive, and no real data is involved. New-device pairing against an already evolved server and distributed saved Weave/Fabric authority are NOT covered by this fixture.
 
-## 9 — Stable regression and closeout
+## 9 — Contextual Fields, Loom and cross-Fabric acceptance (alpha.4.4–4.10)
+
+Continue with [Cross-Fabric acceptance](cross-fabric-acceptance.md). Use its separate fresh origins 8802–8807 and build the game journal, preparation journal and neutral observation journal from scratch. Keep the earlier 8800/8801 data separate. This tests the new Field types, bindings, session continuity, Formation snapshots, contextual Input and read Weaves, selected-source publication, offline recording, relational warnings and backup recovery. Complete the three scenarios before closeout.
+
+## 10 — Stable regression and closeout
 
 From clean source root, verify `node knott/applications.mjs list` reports Vitals 01.0 / core 1.5.0. Optionally generate a separate untouched reference (new directory outside source):
 
@@ -249,6 +253,7 @@ Expect 74 verified files; do not deploy it. `npm run check` once more if desired
 | alpha.4.1 | existing Fabric Page/Navigation/Thread composition |
 | alpha.4.2 | shared live Input/Counter, local offline app, stale definition refusal |
 | alpha.4.3 | reviewed definition-only publication, independent dataset, Open Knott and extension inside published app |
+| alpha.4.4–4.10 | contextual Fields, Loom, selective publication and cross-Fabric guide |
 
 ### Limits before Vitals
 

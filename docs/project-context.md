@@ -142,3 +142,7 @@ Existing Filtered list, Counter, Aggregate and create Form Input interpret conte
 ### Fabric publication and relational integrity (alpha.4.9)
 
 Record-free publication remains default. `applications.mjs select-fabric` exports an explicit list of complete source Knots from a private backup, strips provenance and refuses incomplete Reference dependencies. Review lists exact selected identities and token; publication seeds the independent app atomically and does not cache seed JSON. Existing Workbench deletion confirmations report affected stored References and disappearing sequence groups; validation still blocks dangling References. `review-sequences` / `resolve-sequences` review independent allocations using three private backups and produce a separate validated recovery backup. Common ancestry is supplied by the author, not inferred. No live mutation, pairing changes or automatic merge. See `docs/relational-integrity.md`.
+
+### Cross-Fabric acceptance (alpha.4.10)
+
+The cumulative clean starter and cross-Fabric acceptance guide exercise ordinary repository authoring, device authoring, local publication and the contextual Field/Weave capabilities. Three automated acceptance scenarios use the same published neutral runtime for games, recipes and observation protocols; no domain-specific theme code is introduced. See [cross-Fabric acceptance](cross-fabric-acceptance.md). Existing direct Reference deletion guards, isolated connected structural fixture and offline backup recovery remain unchanged.
