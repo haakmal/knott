@@ -1,3 +1,4 @@
+import {allocateSequences,assertSequenceEdits,assertSequenceSchemaEdits} from './incrementing.js';
 import {assertBindingSchemas,hasBindings} from './field-bindings.js?v=1.6.0-alpha.4.4';
 import {createRecordEvents,recordOrigin} from './record-events.js?v=1.5.0-alpha.3';
 import {assertThreadSchemas,savedThreads} from './saved-threads.js?v=1.5.0-alpha.2';
@@ -354,8 +355,8 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       const value = parse(source), manifest = await config(); let topic = '*',events=[];
       if (path === 'knott.yaml') throw new Error('Edit project settings through the workbench or the configuration API.');
       for (const [name, def] of Object.entries(manifest.strings)) {
-        if (def.data === path) { await validateRecords(name, value); const previous=await get(name); await assertReferencesRetained(name, previous, value); topic = name; events=recordEvents.prepare(name,previous,value,origin); }
-        if (def.schema === path) { assertSchema(value); await validateRecords(name, await get(name), value); await assertRelationSchemas(Object.keys(manifest.strings),other=>other===name?value:schema(other)); topic = name; }
+        if (def.data === path) { await validateRecords(name, value); const previous=await get(name); assertSequenceEdits(await schema(name),previous,value); await assertReferencesRetained(name, previous, value); topic = name; events=recordEvents.prepare(name,previous,value,origin); }
+        if (def.schema === path) { assertSchema(value); assertSequenceSchemaEdits(await schema(name),value,await get(name)); await validateRecords(name, await get(name), value); await assertRelationSchemas(Object.keys(manifest.strings),other=>other===name?value:schema(other)); topic = name; }
       }
       if ((path === 'fabric/weaves/saved.yaml' || path === manifest.weaves) && !Array.isArray(value)) throw new Error('Saved weaves must be a list.');
       if(path===chainPath&&chainPathAvailable(manifest))assertSavedChains(value);
@@ -369,8 +370,10 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (!isObject(data)) throw new Error('A knot must be an object.');
       const structure = await schema(name);
       const record = { ...fieldDefaults(structure), ...copy(data), id: data.id || newId() }, existing = await get(name);
+      allocateSequences(structure,existing,record);
       if ((await definition(name)).publish?.enabled && !isEntryOnly(record) && !record.slug) {
-        const candidate = slugify(record[structure.presentation?.primary || structure.fields.find(field=>field.type!=='relation')?.name] || record.id) || slugify(record.id);
+        const primary=structure.fields.find(f=>f.name===(structure.presentation?.primary||structure.fields.find(field=>field.type!=='relation')?.name));
+        const candidate = slugify((primary?.type==='incrementing'?(record[primary.name]?.number??record.id):(record[primary?.name]||record.id))) || slugify(record.id);
         const occupied = new Set(existing.filter(item => !isEntryOnly(item)).map(knotSlug));
         let slug = candidate, suffix = 2;
         while (occupied.has(slug)) slug = `${candidate}-${suffix++}`;
@@ -413,6 +416,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       const updated = { ...records[index], ...copy(patch), id };
       if (sameData(updated, records[index])) return copy(records[index]);
       const previous=records[index];
+      assertSequenceEdits(await schema(name),[previous],[updated]);
       records[index] = updated;
       await validateRecords(name, records);
       await stageMany([{ path: (await definition(name)).data, source: stringify(records) }], name,recordEvents.prepare(name,[previous],[updated],origin)); return copy(records[index]);
@@ -431,7 +435,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
   }
   async function setSchema(name, structure) {
     return locked(async () => {
-      assertSchema(structure); await validateRecords(name, await get(name), structure);
+      assertSchema(structure); assertSequenceSchemaEdits(await schema(name),structure,await get(name)); await validateRecords(name, await get(name), structure);
       await assertRelationSchemas(Object.keys((await config()).strings),other=>other===name?structure:schema(other));
       await stageMany([{ path: (await definition(name)).schema, source: stringify(structure) }], name); return copy(structure);
     });

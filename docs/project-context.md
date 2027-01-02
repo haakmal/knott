@@ -118,3 +118,7 @@ Serve ONLY on loopback with the supplied local development server and a unique o
 ## 1.6.0-alpha.4.4 — Field bindings
 
 Existing Number, Select and Structured list Fields can bind compatible properties to a sibling Field or a Field through one Reference. The Workbench Field inspector retains fixed controls and an optional Field bindings disclosure. Both persistence paths validate live dependencies before committing. Incompatible source edits are rejected; historical formation snapshots, bound defaults, nested paths and Input Weave integration remain outstanding. See [Field bindings](field-bindings.md) for the fictional acceptance exercise. No separate workspace or registry; stable Vitals runtime remains pinned.
+
+## 1.6.0-alpha.4.5 — Incrementing Fields
+
+An optional top-level Incrementing Field allocates from surviving records on commit, scoped to the current String or one Reference. Optional reuse retains a stable group identity alongside the displayed number. Removing the highest grouping permits that number to be used again; existing values are not renumbered. Repository and device validation reject contradictory grouping identities, and merged device snapshots refuse semantic collisions. Existing Workbench inspector and form controls are reused. Sequence reassignment, contextual Input, Loom grouping, and reviewed conflict resolution are deferred. See [Incrementing Fields](incrementing-fields.md) for the acceptance exercise.

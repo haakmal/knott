@@ -1,3 +1,4 @@
+import {assertSequenceSchema,assertSequenceValue,assertSequenceCollections} from './incrementing.js';
 import {assertBindings,resolveBoundField,bindingRows} from './field-bindings.js?v=1.6.0-alpha.4.4';
 import { assertVisibility, fieldVisible } from './visibility.js';
 import { validateConditions } from './conditions.js?v=04.14.1';
@@ -56,6 +57,7 @@ export function assertSchema(schema, {nested=false}={}) {
   }
   for (const field of schema.fields) if (field.lessThanOrEqualTo && !seen.has(field.lessThanOrEqualTo)) throw new Error(`${field.name}: comparison field does not exist.`);
   assertBindings(schema,{nested});
+  assertSequenceSchema(schema,{nested});
   assertVisibility(schema);
   if (schema.presentation !== undefined) {
     if (!isObject(schema.presentation)) throw new Error('Presentation must be an object.');
@@ -106,6 +108,7 @@ export function assertField(field, value, { defaults = false, required = field.r
   if(field.type==='structured-list'){const count=Array.isArray(value)?value.length:0;if(field.minItems!==undefined&&count<field.minItems)throw Error(`${label} must contain at least ${field.minItems} items.`);if(field.maxItems!==undefined&&count>field.maxItems)throw Error(`${label} must contain at most ${field.maxItems} items.`);}
   if (!present(value)) { if (required && !defaults) throw new Error(`${label} is required.`); return; }
   switch (field.type) {
+    case 'incrementing': assertSequenceValue(field,value); break;
     case 'number':
       if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`${label} must be a number.`);
       if (field.min !== undefined && value < field.min) throw new Error(`${label} must be at least ${field.min}.`);
@@ -165,5 +168,6 @@ export async function assertRecords(records, schema, getReference) {
       if(!referenceCache.get(field.string)?.some(knot=>knot.id===value))throw new Error(`${spec.key.includes('.')?spec.key:(field.label||field.name)}: the referenced knot ${value} does not exist.`);
     }
   }
+  assertSequenceCollections(schema,records);
   return records;
 }

@@ -117,6 +117,7 @@ export function validateInputWeave(config, schema) {
   }
   if (!schema) return config;
   assertSchema(schema);
+  if(schema.fields.some(f=>f.type==='incrementing'))throw Error("This String uses Incrementing Fields. Record through Workbench until contextual Input is supported.");
   if(schema.fields.some(f=>Object.keys(f.bindings||{}).length))throw Error("This String uses Field bindings. Record through Workbench until contextual Input is supported.");
   const fields = new Map(schema.fields.filter(field=>field.type!=='relation').map(field => [field.name, field]));
   const selected = new Set(buttonCreate ? [] : config.fields || [...fields.values()].filter(field=>field.type!=='structured-list').map(field=>field.name));

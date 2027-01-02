@@ -42,7 +42,7 @@ import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js?v=04.14.1';
 import { orderedList } from '../core/list-order.js';
-import { recordFields, fieldTypes } from './fields.js?v=1.6.0-alpha.4.4';
+import { recordFields, fieldTypes } from './fields.js?v=1.6.0-alpha.4.5';
 import { createToast } from '../core/toast.js?v=04.9';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
@@ -187,7 +187,7 @@ $('local-lock-form').addEventListener('submit',async event=>{
 });
 const publishingEnabled = () => projectManifest?.publishing?.enabled === true;
 const safe = action => (...args) => Promise.resolve().then(() => action(...args)).catch(showError);
-const titleOf = record => display(record[schema?.presentation?.primary || schema?.fields?.find(field=>field.type!=='relation')?.name || 'id'] ?? record.id);
+const titleOf = record => {const key=schema?.presentation?.primary||schema?.fields?.find(field=>field.type!=='relation')?.name||'id';return display((schema?.fields?.find(f=>f.name===key)?.type==='incrementing'?record[key]?.number:record[key])??record.id);};
 function notify(message, kind = 'info') { toaster.show(message, { kind }); }
 function draftNotice(action = 'Draft saved') {
   return projectContext.records.status().storageAvailable ? `${action} locally.` : `${action} for this visit only. Export drafts before leaving.`;
@@ -544,7 +544,7 @@ async function flushBenchChanges() {
 async function referenceMap(name, structure, records) {
   return buildReferenceLabels(knott, name, structure, records, display);
 }
-function fieldValue(record, name) { if(relationLabels.has(name))return (relationLabels.get(name).get(record.id)||[]).map(item=>item.label).join(' · ')||'—';const field=schema?.fields.find(field=>field.name===name);if(field?.type==='structured-list')return structuredText(field,record[name],referenceLabels)||'—';return referenceLabels[name]?.[record[name]] ?? display(orderedList(field,record[name])); }
+function fieldValue(record, name) { if(relationLabels.has(name))return (relationLabels.get(name).get(record.id)||[]).map(item=>item.label).join(' · ')||'—';const field=schema?.fields.find(field=>field.name===name);if(field?.type==='incrementing')return record[name]?.number==null?'—':String(record[name].number);if(field?.type==='structured-list')return structuredText(field,record[name],referenceLabels)||'—';return referenceLabels[name]?.[record[name]] ?? display(orderedList(field,record[name])); }
 function emptyWorkspace() {
   resetSelection();
   request++;editor=null;selected=null;stringName=null;schema=null;knots=[];referenceLabels={};relationLabels=new Map();bench='knots';
@@ -1004,6 +1004,7 @@ async function quickAddToRecord(current, field, reference, trigger) {
   trigger.disabled=true;current.quickAddOpening=true;
   try{
     const targetSchema=await projectContext.records.schema(reference.string), label=manifest.strings[reference.string].label||reference.string;
+    if(targetSchema.fields.some(f=>f.type==='incrementing'))throw Error('Create this Knot through Workbench to choose its sequence. Quick Add does not allocate sequences yet.');
     if(editor!==current||stringName!==source)return;
     await openQuickAdd({host:$('inspector'),trigger,label,field,reference,targetSchema,source,parentId:current.data.id,client:knott,recordFields,previousValue:structured?undefined:current.data[field.name],rows:structured&&Array.isArray(current.data[field.name])?current.data[field.name]:[],isCurrent:()=>editor===current&&stringName===source&&current.tab==='form'&&$('detail').contains(trigger)&&scope===editorialScope(),
       save:async(target,item)=>{
@@ -1046,7 +1047,7 @@ async function renderEditor() {
     source.addEventListener('input',()=>{ current.source = source.value; modified(); });
     const head=el('div',null,'field-head');head.append(label,helpHint(localStructure&&!isRecord?'Only appended Fields can be saved. Existing definitions and stored values are retained.':direct?'Saving updates stored values. YAML comments are not stored.':'Saving normalises YAML formatting and removes comments.'));$('detail').append(head,source); 
   } else if (isRecord) {
-    const form = await recordFields(schema,current.data,knott,modified,{source:stringName,quickAdd:direct?undefined:{labels:Object.fromEntries(Object.entries(manifest.strings).map(([key,def])=>[key,def.label||key])),open:safe((field,reference,trigger)=>quickAddToRecord(current,field,reference,trigger))}});
+    const form = await recordFields(schema,current.data,knott,modified,{source:stringName,newRecord:current.originalId===null,quickAdd:direct?undefined:{labels:Object.fromEntries(Object.entries(manifest.strings).map(([key,def])=>[key,def.label||key])),open:safe((field,reference,trigger)=>quickAddToRecord(current,field,reference,trigger))}});
     if (editor !== current || ticket!==renderTicket || current.tab!=='form') return;
     current.form = form; $('detail').append(form);
     if(!direct){
@@ -1075,13 +1076,13 @@ async function renderEditor() {
   const actions = $('inspector-actions');
   if (isRecord && current.originalId && !current.draftId) {
     $('record-menu').hidden = false;
-    if(!direct)$('record-actions').append(button('Delete',safe(async()=>{
-      if (!confirm(`Delete “${titleOf(current.data)}”? This change will be a local draft until committed.`)) return;
+    if(!direct||localStructure&&schema.fields.some(f=>f.type==='incrementing'))$('record-actions').append(button('Delete',safe(async()=>{
+      const sequences=schema.fields.filter(f=>f.type==='incrementing'&&current.data[f.name]?.group);const consequences=sequences.filter(f=>!knots.some(r=>r.id!==current.originalId&&r[f.name]?.group===current.data[f.name].group)).map(f=>`${f.label||f.name} ${current.data[f.name].number} will no longer exist in this grouping.`);if (!confirm([`Delete “${titleOf(current.data)}”?`,direct?'This removes the Knot from this device.': 'This change will be a local draft until committed.',...consequences].join('\n'))) return;
       await operation(async()=>{await projectContext.records.remove(stringName,current.originalId,{provenance:{source:'workbench',origin:'remove'}}); editor = null; dismiss(true); await reloadCollection();}); notify(draftNotice('Knot removal saved'),'success');
     }),'quiet','trash'));
     $('record-actions').append(button('Duplicate',safe(async()=>{
       if (!canLeave()) return;
-      const copy=structuredClone(current.data); delete copy.id; delete copy.slug;
+      const copy=structuredClone(current.data); delete copy.id; delete copy.slug; for(const f of schema.fields.filter(f=>f.type==='incrementing'))delete copy[f.name];
       const primary=schema.presentation?.primary;
       if (primary && typeof copy[primary] === 'string') copy[primary] += ' (copy)';
       await openRecord(copy,true,true);
@@ -1240,7 +1241,7 @@ async function renderStructure(current,ticket) {
     const index=current.openField, field=structure.fields[index];
     if(!field){root.append(el('p','Select a field','muted'));return;}
     const body=el('div',null,'structure-field-body');
-    if(localStructure&&current.originalKeys.has(field.name)){for(const [name,value] of [['Label',field.label||field.name],['Field key',field.name],['Type',field.type],['Required',field.required?'Yes':'No']])body.append(formField(name,value,()=>{},{readOnly:true}).wrapper);for(const [property,path] of Object.entries(field.bindings||{}))body.append(formField(({min:'Minimum source',max:'Maximum source',options:'Options source',minItems:'Minimum instances source',maxItems:'Maximum instances source'})[property]||property,path,()=>{},{readOnly:true}).wrapper);body.append(el('p','Existing Fields are read-only in this checkpoint. Add a new Field instead.','hint'));root.append(body);return;}
+    if(localStructure&&current.originalKeys.has(field.name)){for(const [name,value] of [['Label',field.label||field.name],['Field key',field.name],['Type',field.type],['Required',field.required?'Yes':'No']])body.append(formField(name,value,()=>{},{readOnly:true}).wrapper);for(const [property,path] of Object.entries(field.bindings||{}))body.append(formField(({min:'Minimum source',max:'Maximum source',options:'Options source',minItems:'Minimum instances source',maxItems:'Maximum instances source'})[property]||property,path,()=>{},{readOnly:true}).wrapper);if(field.type==='incrementing')for(const [name,value] of [['Scope',field.sequence.scope||'Current String'],['Starting value',field.sequence.start],['Step',field.sequence.step],['Reuse',field.sequence.reuse?'Yes':'No']])body.append(formField(name,String(value),()=>{},{readOnly:true}).wrapper);body.append(el('p','Existing Fields are read-only in this checkpoint. Add a new Field instead.','hint'));root.append(body);return;}
     // Existing Relations remain in the full schema and are still resolved in
     // record forms. Basic inspects their definition without rewriting it.
     const canConfigureRelation=experiencePreferences.allows('workbench.relations');
@@ -1255,7 +1256,7 @@ async function renderStructure(current,ticket) {
     const isExisting=current.originalKeys.has(field.name);
     const key=formField('Field key',field.name,value=>{field.name=value.trim();modified();},{readOnly:isExisting,hint:isExisting?'Saved field keys stay stable. Change the label instead.':'Use a key such as title or player_count.'});
     if(isExisting){key.wrapper.append(el('p','Saved key — change its label instead.','muted'));key.input.addEventListener('keydown',event=>{if((event.key.length===1||['Backspace','Delete'].includes(event.key))&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();notify('Field key cannot be changed. Change its label instead.','error');}});}
-    const type=formField('Type',field.type,value=>{field.type=value;delete field.bindings;delete field.minItems;delete field.maxItems;delete field.default;delete field.order;if(value!=='structured-list'){delete field.fields;delete field.itemFormat;}if(value!=='markdown')delete field.internalReferences;if(!['reference','relation'].includes(value)){delete field.string;delete field.display;delete field.filters;} if(value!=='reference')delete field.excludeSelf;if(value!=='relation'){delete field.reference;delete field.additionalReferences;delete field.perKnot;delete field.order;delete field.hideEmpty;}else{delete field.required;delete field.default;}modified();safe(renderEditor)();},{options:fieldTypes.filter(value=>value!=='relation'||canConfigureRelation).map(value=>({value,label:value==='structured-list'?'structured list':value})),hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
+    const type=formField('Type',field.type,value=>{field.type=value;delete field.sequence;if(value==='incrementing'){field.sequence={scope:null,start:1,step:1,reuse:false};delete field.min;delete field.max;delete field.integer;delete field.options;delete field.visibleWhen;delete field.lessThanOrEqualTo;}delete field.bindings;delete field.minItems;delete field.maxItems;delete field.default;delete field.order;if(value!=='structured-list'){delete field.fields;delete field.itemFormat;}if(value!=='markdown')delete field.internalReferences;if(!['reference','relation'].includes(value)){delete field.string;delete field.display;delete field.filters;} if(value!=='reference')delete field.excludeSelf;if(value!=='relation'){delete field.reference;delete field.additionalReferences;delete field.perKnot;delete field.order;delete field.hideEmpty;}else{delete field.required;delete field.default;}modified();safe(renderEditor)();},{options:fieldTypes.filter(value=>value!=='relation'||canConfigureRelation).map(value=>({value,label:value==='structured-list'?'structured list':value})),hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
     const flags=el('div',null,'checkbox-grid');flags.setAttribute('role','group');flags.setAttribute('aria-label','Field options');
     if(field.type!=='relation'&&(!localStructure||!knots.length))flags.append(toggle('Required',field.required===true,value=>{field.required=value;modified();}));
     if(field.type==='number')flags.append(toggle('Whole numbers only',field.integer===true,value=>{field.integer=value;modified();}));
@@ -1264,6 +1265,11 @@ async function renderStructure(current,ticket) {
     const bindingControls=await fieldBindingEditor(field,structure,n=>n===stringName?structure:projectContext.records.schema(n),modified);
     if(editor!==current||ticket!==renderTicket)return;
     if(bindingControls)body.append(bindingControls);
+    if(field.type==='incrementing'){
+      const seq=field.sequence??={scope:null,start:1,step:1,reuse:false};
+      body.append(formField('Scope',seq.scope??'',v=>{seq.scope=v||null;modified();},{options:[{value:'',label:'Current String'},...structure.fields.filter(f=>f.type==='reference').map(f=>({value:f.name,label:f.label||f.name}))],hint:'Each selected Reference has an independent sequence.'}).wrapper);
+      const limits=el('div',null,'field-row');for(const [property,label] of [['start','Starting value'],['step','Step']])limits.append(formField(label,seq[property],v=>{seq[property]=v===''?null:Number(v);modified();},{type:'number'}).wrapper);body.append(limits,toggle('Allow reuse of existing values',seq.reuse,v=>{seq.reuse=v;modified();}),el('p','The next value is derived from existing Knots. Removing the highest grouping makes its value available again.','muted'));
+    }
     if(field.type==='structured-list')body.append(structuredSchemaEditor(field,manifest.strings,modified));
     if(field.type==='markdown')body.append(toggle('Enable internal Field references',field.internalReferences===true,v=>{if(v)field.internalReferences=true;else delete field.internalReferences;modified();}));
     if(field.type==='list') body.append(formField('Item order',field.order || 'manual',value=>{if(value==='manual')delete field.order;else field.order=value;modified();},{options:[{value:'manual',label:'As entered'},{value:'alphabetical',label:'Alphabetical'}],hint:'Alphabetical lists are displayed sorted and saved in order when a knot is saved.'}).wrapper);
@@ -1282,12 +1288,12 @@ async function renderStructure(current,ticket) {
       if(editor!==current || ticket!==renderTicket)return;
       body.append(relationEditor(field,target,stringName,modified));
     }
-    if(!['boolean','reference','relation','structured-list'].includes(field.type)) body.append(formField('Default value',field.type==='list'?(field.default||[]).join('\n'):field.default,value=>{
+    if(!['boolean','reference','relation','structured-list','incrementing'].includes(field.type)) body.append(formField('Default value',field.type==='list'?(field.default||[]).join('\n'):field.default,value=>{
       if(value==='')delete field.default;
       else field.default=field.type==='number'?Number(value):field.type==='list'?value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean):value;
       modified();
     },{type:field.type==='number'?'number':field.type==='date'?'date':['list','textarea','markdown'].includes(field.type)?'textarea':'text',hint:'Optional. Used for new knots.'}).wrapper);
-    body.append(visibilityEditor(field,structure,modified));
+    if(field.type!=='incrementing')body.append(visibilityEditor(field,structure,modified));
     const controls=el('div',null,'structure-actions');
     controls.append(button('Remove field',()=>{
       if (isExisting && !confirm('Remove this field from the editing form? Its stored values will remain in the YAML.')) return;

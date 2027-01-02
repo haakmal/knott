@@ -1,5 +1,5 @@
 // Exact static shell dependency list. No private data.
-export const version='1.6.0-alpha.4.4';
+export const version='1.6.0-alpha.4.5';
 export const assets=Object.freeze([
   "../../../fabric/weaves/aggregate-view.js?v=1.5.0-alpha.2",
   "../../../fabric/weaves/chain-embed.js?v=1.5.0-alpha.4",
@@ -26,6 +26,7 @@ export const assets=Object.freeze([
   "../../core/field-values.js?v=04.14.1",
   "../../core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1",
   "../../core/github.js?v=0.6.0-rc.5&patch=04.14.1",
+  "../../core/incrementing.js",
   "../../core/layout.js",
   "../../core/list-order.js",
   "../../core/navigation.js?v=1.5.0-alpha.2",

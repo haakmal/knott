@@ -2264,3 +2264,17 @@ await test('Loom authors a related selection from existing Reference and Relatio
   const before=JSON.stringify(knott.changes());await change('basic');await settleUI();assert.equal(field('relatedSelection'),undefined);assert.match(host.textContent,/Advanced/);assert.equal(JSON.stringify(knott.changes()),before);await change('advanced');await settleUI();assert.equal(field('relatedSelection').value,'expansions_used/game_id/expansions');
  }finally{confirmAnswer=true;if(projectOpen())await $('project-close').fire('click');await change('advanced');await $('workbench-view').fire('click');await knott.resetDrafts();await settleUI();}
 });
+
+test('Incrementing Field form resolves scoped choices without allocating before commit',async()=>{
+  const {recordFields}=await import('../workbench/fields.js');
+  const s={fields:[{name:'game',label:'Game',type:'reference',string:'games'},{name:'session',label:'Session',type:'incrementing',required:true,sequence:{scope:'game',start:1,step:1,reuse:true}}]};
+  const rows=[{id:'a1',game:'a',session:{number:1,group:'group-a'}},{id:'a2',game:'a',session:{number:2,group:'group-b'}},{id:'b1',game:'b',session:{number:1,group:'group-c'}}];
+  const client={get:async n=>n==='games'?[{id:'a',title:'Game A'},{id:'b',title:'Game B'}]:rows,schema:async()=>({presentation:{primary:'title'},fields:[{name:'title',type:'text'}]})};
+  const draft={game:'a'},changed=[];const form=await recordFields(s,draft,client,k=>changed.push(k),{source:'states',newRecord:true});
+  const ref=form.querySelectorAll('select').find(e=>e.name==='game'),seq=form.querySelectorAll('select').find(e=>e.name==='session');
+  assert.ok(ref&&seq);assert.match(seq.textContent,/New value \(3\)/);assert.match(seq.textContent,/Use existing value \(2\)/);
+  seq.value='reuse:group-a';await seq.fire('change');assert.deepEqual(draft.session,{allocate:'reuse',group:'group-a'});
+  ref.value='b';await ref.fire('input');assert.match(seq.textContent,/New value \(2\)/);assert.match(seq.textContent,/Current selection — unavailable/);assert.deepEqual(draft.session,{allocate:'reuse',group:'group-a'});
+  seq.value='new';await seq.fire('change');assert.deepEqual(draft.session,{allocate:'new'});assert.deepEqual(changed,['session','game','session']);
+  const saved=await recordFields(s,structuredClone(rows[0]),client,()=>{},{source:'states',newRecord:false});assert.equal(saved.querySelectorAll('select').find(e=>e.name==='session'),undefined);assert.match(saved.textContent,/Saved sequence and scope/);assert.equal(saved.querySelectorAll('select').find(e=>e.name==='game').disabled,true);
+});
